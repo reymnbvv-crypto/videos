@@ -58,20 +58,20 @@ Agent 完成後會自動執行驗證並擷取 6 格關鍵影格拼貼圖（Conta
 
 完整協作規範請見 [`docs/VOICEOVER.md`](docs/VOICEOVER.md)。凡涉及人聲配音，系統預設採用 **先有聲、再配畫（Voice-First）** 原則；若為既有影片補配音，預設採 **模式 A（依真實人聲長度彈性微調分鏡切點與總時長）**。
 
-### 1. 前置環境檢查與安裝
+### 1. 前置環境一鍵安裝與檢測
+> 註：在 Antigravity Remote 中，每個新開對話都會配發全新的乾淨 VM，系統層套件不會跨對話保留；執行以下一鍵腳本即可自動補裝並探測可用聲線（已安裝時會自動跳過）。
+
 ```bash
-# 安裝 edge-tts（建議同時安裝 ffmpeg 以獲得毫秒級零漂移混音）
-pip install edge-tts
+# 一鍵冪等安裝 edge-tts 與 ffmpeg，並即時探測各推薦中文神經語音的可用狀態
+bash scripts/setup_voiceover.sh
 
-# 檢查環境並即時探測各推薦中文神經語音的微軟端點可用狀態
+# 若環境已就緒，也可單獨執行探測或查看聲線代碼
 python3 scripts/tts.py --check-env
-
-# 查看內建推薦聲線代碼（hsiaochen / hsiaoyu / yunjhe / yunyang / yunxi / yunjian）
 python3 scripts/tts.py --list-voices
 ```
 
 ### 2. AI 協作 2 階段對齊流程
-請 AI 製作配音片時，AI 會先完成兩次確認才生成音檔（除非你主動指定「全部由你決定並直接生成」）：
+請 AI 製作配音片時，AI 會先自動執行 `bash scripts/setup_voiceover.sh` 確保環境就緒並探測此刻可用聲線，再完成兩次確認才生成音檔（除非你主動指定「全部由你決定並直接生成」）：
 1. **Checkpoint 1（聲線與風格定位）**：對齊聲線角色、語速（`-5%`～`+15%`）、既有影片時間軸策略（預設模式 A）與 BGM 搭配。
 2. **Checkpoint 2（口播稿 × 畫面字幕審核）**：列出逐句對照表，分離「給 TTS 唸的口播稿 `text`」與「畫面上顯示的精簡高亮字幕 `display`」以及句尾停頓 `pauseAfter`。
 
@@ -136,6 +136,7 @@ videos/
 │   ├── DIRECTOR.md             # AI 導演與高質感程式碼影片創作手冊
 │   └── VOICEOVER.md            # 人聲配音工作流、2 階段協作檢查點與對拍規範
 ├── scripts/
+│   ├── setup_voiceover.sh      # 一鍵冪等補裝 edge-tts / ffmpeg 並執行聲線探測
 │   ├── verify.py               # Playwright 無錯誤驗證、旁白檢查與 6 格關鍵影格視覺自檢
 │   └── tts.py                  # edge-tts 人聲旁白生成、環境探測、零漂移混音與對拍腳本
 ├── videos/
