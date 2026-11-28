@@ -185,7 +185,7 @@ export const AIRPORTS = {
   MIA: { code: 'MIA', name: '邁阿密', lat: 25.79, lon: -80.29, labelDir: 'left' },
   ORD: { code: 'ORD', name: '芝加哥', lat: 41.97, lon: -87.91, labelDir: 'left' },
   // 太平洋與亞洲
-  LAX: { code: 'LAX', name: '洛杉磯', lat: 33.94, lon: -118.41, labelDir: 'bottom-left' },
+  LAX: { code: 'LAX', name: '洛杉磯', lat: 33.94, lon: -118.41, labelDir: 'right' },
   SFO: { code: 'SFO', name: '舊金山', lat: 37.62, lon: -122.38, labelDir: 'top-left' },
   ANC: { code: 'ANC', name: '安克拉治', lat: 61.17, lon: -150.00, labelDir: 'right' },
   HNL: { code: 'HNL', name: '檀香山', lat: 21.32, lon: -157.92, labelDir: 'right' },
@@ -214,7 +214,7 @@ export const AIRPORTS = {
   SVO: { code: 'SVO', name: '莫斯科', lat: 55.97, lon: 37.41, labelDir: 'top' },
   NOZ: { code: 'NOZ', name: '西伯利亞', lat: 53.81, lon: 86.88, labelDir: 'top' },
   YZF: { code: 'YZF', name: '耶洛奈夫', lat: 62.46, lon: -114.44, labelDir: 'left' },
-  LYR: { code: 'LYR', name: '斯瓦爾巴', lat: 78.25, lon: 15.47, labelDir: 'right' },
+  LYR: { code: 'LYR', name: '斯瓦爾巴', lat: 78.25, lon: 15.47, labelDir: 'bottom-right' },
   PKC: { code: 'PKC', name: '堪察加', lat: 53.17, lon: 158.45, labelDir: 'right' },
 };
 

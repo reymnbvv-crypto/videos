@@ -1,7 +1,8 @@
 /**
- * 003-etops-history — 雙發動機延程飛行（ETOPS）歷史（8 幕・273.5s・人聲旁白定軌版）
- * 階段 3A：第 1～4 幕（0.00s–126.17s）完整電影級視覺動畫與細節音效已實作完成。
- * 階段 3B 將接續實作第 5～8 幕（126.17s–273.50s）精緻動畫並轉為 published。
+ * 003-etops-history — 雙發動機延程飛行（ETOPS）歷史（8 幕・273.5s・人聲旁白完整正式版）
+ * 全片 8 幕（0.00s–273.50s）皆採純決定性 Canvas 2D 渲染與真實人聲毫秒級對拍：
+ *  - 第 1～4 幕：scenes-part1.js（四發→雙發、1953 規則、三巨頭代表機型、渦扇革命與 1985 破冰）
+ *  - 第 5～8 幕：scenes-part2.js（系統備援與維修防呆、1988 180m 與命運分岔、330/370m 極限、四發謝幕與全球航網）
  */
 
 import {
@@ -9,35 +10,27 @@ import {
   clamp,
   createPRNG,
   createTimeline,
-  ease,
-  invLerp,
   lerp,
 } from '../../engine/core.js';
 import { drawThemeBackground, getTheme, withAlpha } from '../../engine/themes.js';
 import {
   FONT_FAMILIES,
   drawAmbientParticles,
-  drawSurfaceCard,
-  drawTag,
-  drawTitleBlock,
-  drawWrappedText,
   getSafeArea,
 } from '../../engine/components.js';
-import {
-  AIRPORT_GROUPS,
-  createMapProjection,
-  createMapScratchCanvas,
-  drawAirportMarkers,
-  drawAviationMapBase,
-  drawEtopsCoverageLayer,
-  drawGreatCircleRoute,
-} from './map-data.js';
+import { createMapScratchCanvas } from './map-data.js';
 import {
   renderScene01Hook,
   renderScene02Rule60,
   renderScene03Trijet,
   renderScene04Breakthrough,
 } from './scenes-part1.js';
+import {
+  renderScene05Redundancy,
+  renderScene06Reshuffle,
+  renderScene07Extreme,
+  renderScene08Legacy,
+} from './scenes-part2.js';
 
 /** 依 scripts/tts.py 真實人聲時間碼鎖定之 8 幕章節切點 */
 export const chapters = [
@@ -104,19 +97,38 @@ export const audioCues = [
   { at: 112.0, sfx: 'rise', gain: 0.28, pitch: 1.08 },
   { at: 117.75, sfx: 'chime', gain: 0.32, pitch: 1.16 },
 
-  // 第 5～8 幕基礎轉場打點（階段 3B 深化）
+  // 第 5 幕：系統備援 X 光透視、單發飄降、APU 備電、獨立液壓與貨艙抑火、維修防呆
   { at: 126.17, sfx: 'whoosh', gain: 0.36 },
-  { at: 138.9, sfx: 'pop', gain: 0.28, pitch: 1.05 },
-  { at: 153.8, sfx: 'notify', gain: 0.3, pitch: 1.02 },
+  { at: 132.8, sfx: 'tick', gain: 0.28, pitch: 0.88 },
+  { at: 138.92, sfx: 'pop', gain: 0.28, pitch: 1.05 },
+  { at: 146.6, sfx: 'pop', gain: 0.26, pitch: 1.12 },
+  { at: 153.75, sfx: 'notify', gain: 0.3, pitch: 1.0 },
+
+  // 第 6 幕：1988 太平洋 180m、MD-11 逆風與 1997 合併、空巴雙線、1995 波音 777-200
   { at: 161.44, sfx: 'whoosh', gain: 0.36 },
-  { at: 178.5, sfx: 'impact', gain: 0.34, pitch: 0.9 },
-  { at: 194.0, sfx: 'chime', gain: 0.34, pitch: 1.12 },
+  { at: 163.2, sfx: 'chime', gain: 0.28, pitch: 1.04 },
+  { at: 169.85, sfx: 'slide', gain: 0.28, pitch: 0.96 },
+  { at: 178.55, sfx: 'impact', gain: 0.34, pitch: 0.88 },
+  { at: 186.45, sfx: 'pop', gain: 0.28, pitch: 1.06 },
+  { at: 194.02, sfx: 'chime', gain: 0.34, pitch: 1.14 },
+  { at: 198.4, sfx: 'tick', gain: 0.22, pitch: 1.2 },
+
+  // 第 7 幕：2007 極區、2011 B777 / 2014 B787 330m、2014 EASA A350-900 370m
   { at: 202.45, sfx: 'whoosh', gain: 0.36 },
-  { at: 211.5, sfx: 'rise', gain: 0.34 },
-  { at: 219.8, sfx: 'chime', gain: 0.34, pitch: 1.18 },
+  { at: 205.2, sfx: 'pop', gain: 0.24, pitch: 1.08 },
+  { at: 211.55, sfx: 'rise', gain: 0.32, pitch: 1.02 },
+  { at: 215.9, sfx: 'tick', gain: 0.24, pitch: 1.14 },
+  { at: 219.85, sfx: 'chime', gain: 0.34, pitch: 1.18 },
+  { at: 228.35, sfx: 'sparkle', gain: 0.26, pitch: 1.04 },
+
+  // 第 8 幕：機隊世代更迭、A380 / 747-8F 最後交付、樞紐×點對點全球航網、高空巡航收尾
   { at: 236.45, sfx: 'whoosh', gain: 0.36 },
-  { at: 244.7, sfx: 'slide', gain: 0.32 },
-  { at: 265.8, sfx: 'sparkle', gain: 0.34, pitch: 1.04 },
+  { at: 244.7, sfx: 'slide', gain: 0.3, pitch: 0.94 },
+  { at: 248.4, sfx: 'slide', gain: 0.28, pitch: 0.88 },
+  { at: 253.15, sfx: 'pop', gain: 0.28, pitch: 1.04 },
+  { at: 255.5, sfx: 'chime', gain: 0.28, pitch: 1.12 },
+  { at: 261.55, sfx: 'rise', gain: 0.26, pitch: 0.95 },
+  { at: 265.85, sfx: 'sparkle', gain: 0.34, pitch: 1.04 },
 ];
 
 export function setup(env) {
@@ -171,12 +183,14 @@ export function render(ctx, t, env, state) {
     renderScene03Trijet(ctx, t, scene, safe, theme);
   } else if (scene.id === '04-breakthrough') {
     renderScene04Breakthrough(ctx, t, scene, safe, theme, mapScratch);
+  } else if (scene.id === '05-redundancy') {
+    renderScene05Redundancy(ctx, t, scene, safe, theme);
   } else if (scene.id === '06-reshuffle') {
-    renderPacificPreview(ctx, t, scene, safe, theme, mapScratch);
+    renderScene06Reshuffle(ctx, t, scene, safe, theme, mapScratch);
   } else if (scene.id === '07-extreme') {
-    renderExtremePreview(ctx, t, scene, safe, theme, mapScratch);
+    renderScene07Extreme(ctx, t, scene, safe, theme, mapScratch);
   } else {
-    renderStage2SkeletonCard(ctx, t, scene, safe, theme);
+    renderScene08Legacy(ctx, t, scene, safe, theme);
   }
 
   ctx.restore();
@@ -231,148 +245,4 @@ function drawTopHudBar(ctx, safe, scene, theme) {
   ctx.fillStyle = withAlpha(theme.textMuted, 0.85);
   ctx.fillText(scene.title || '', safe.x + safe.width, y);
   ctx.restore();
-}
-
-/* ==================== 第 5～8 幕暫存預覽（將於階段 3B 全面展開） ==================== */
-
-function renderPacificPreview(ctx, t, scene, safe, theme, mapScratch) {
-  const mapRect = {
-    x: safe.x,
-    y: safe.y + 150,
-    w: safe.width,
-    h: safe.height - 170,
-  };
-  const proj = createMapProjection('pacific', mapRect);
-  const expand = ease.outCubic(clamp(invLerp(162.0, 169.5, t)));
-  const minutes = lerp(120, 180, expand);
-
-  drawTitleBlock(ctx, {
-    kicker: '1988–1997 · ETOPS-180 & TRI-GIANT RESHUFFLE',
-    title: '1988 年 **ETOPS-180** 與三巨頭命運分岔',
-    x: safe.x,
-    y: safe.y + 12,
-    maxWidth: safe.width,
-    theme,
-    localTime: scene.localTime,
-    titleSize: 56,
-  });
-
-  drawAviationMapBase(ctx, proj, theme, { badgeText: `太平洋走廊示意 · ${Math.round(minutes)} 分鐘覆蓋` });
-  drawEtopsCoverageLayer(ctx, proj, AIRPORT_GROUPS.pacific, minutes, {
-    scratchCanvas: mapScratch,
-    theme,
-    showUncovered: true,
-    ringColor: '#38BDF8',
-    uncoveredAlpha: 0.3,
-  });
-  const routeProg = ease.outCubic(clamp(invLerp(164.0, 172.0, t)));
-  drawGreatCircleRoute(ctx, proj, ['HND', 'SFO'], { progress: routeProg, color: '#38BDF8', lineWidth: 3.4 });
-  drawGreatCircleRoute(ctx, proj, ['LAX', 'HNL', 'SYD'], { progress: routeProg, color: theme.accentSecondary, lineWidth: 3.0 });
-  drawAirportMarkers(ctx, proj, AIRPORT_GROUPS.pacific, {
-    highlightCodes: ['HND', 'SFO', 'LAX', 'HNL', 'SYD', 'ANC'],
-  });
-}
-
-function renderExtremePreview(ctx, t, scene, safe, theme, mapScratch) {
-  let minutes = 180;
-  let badgeLabel = '2007 · FAA Extended Operations (極區與多發納管)';
-  if (t >= 211.6) {
-    const p330 = ease.inOutCubic(clamp(invLerp(211.6, 219.4, t)));
-    minutes = lerp(180, 330, p330);
-    badgeLabel = '2011 B777 / 2014 B787 · FAA 330 分鐘';
-  }
-  if (t >= 219.9) {
-    const p370 = ease.inOutCubic(clamp(invLerp(219.9, 227.5, t)));
-    minutes = lerp(330, 370, p370);
-    badgeLabel = '2014 A350-900 · EASA 最高 370 分鐘（6h10m）';
-  }
-
-  drawTitleBlock(ctx, {
-    kicker: '2007–2014 · BEYOND 180 TO 370 MINUTES',
-    title: `全球遠洋直飛新極限 · **${Math.round(minutes)} 分鐘**`,
-    x: safe.x,
-    y: safe.y + 8,
-    maxWidth: safe.width,
-    theme,
-    localTime: scene.localTime,
-    titleSize: 54,
-  });
-
-  const mapRect = {
-    x: safe.x,
-    y: safe.y + 132,
-    w: safe.width,
-    h: safe.height - 148,
-  };
-  const proj = createMapProjection('global', mapRect);
-  drawAviationMapBase(ctx, proj, theme, {
-    gridStepLon: 30,
-    gridStepLat: 20,
-    badgeText: `${badgeLabel} · 全球覆蓋示意`,
-  });
-  drawEtopsCoverageLayer(ctx, proj, AIRPORT_GROUPS.global, minutes, {
-    scratchCanvas: mapScratch,
-    theme,
-    showUncovered: true,
-    ringColor: minutes >= 350 ? '#34D399' : '#38BDF8',
-    ringFillAlpha: 0.04,
-    ringStrokeAlpha: 0.24,
-    uncoveredAlpha: 0.34,
-  });
-
-  const polarProg = ease.outCubic(clamp(invLerp(205.0, 211.0, t)));
-  const southProg = ease.outCubic(clamp(invLerp(225.0, 234.5, t)));
-  drawGreatCircleRoute(ctx, proj, ['JFK', 'LYR', 'HND'], { progress: polarProg, color: '#38BDF8', lineWidth: 3.0 });
-  drawGreatCircleRoute(ctx, proj, ['AKL', 'EZE'], { progress: southProg, color: theme.accentSecondary, lineWidth: 3.6 });
-  drawGreatCircleRoute(ctx, proj, ['SYD', 'SCL'], { progress: southProg, color: '#34D399', lineWidth: 3.2 });
-  drawAirportMarkers(ctx, proj, ['JFK', 'HND', 'SYD', 'AKL', 'SCL', 'EZE', 'JNB', 'DXB', 'LHR'], {
-    showNames: true,
-    highlightCodes: ['AKL', 'EZE', 'SYD', 'SCL'],
-  });
-}
-
-function renderStage2SkeletonCard(ctx, t, scene, safe, theme) {
-  const details = {
-    '05-redundancy': {
-      kicker: 'CHAPTER 05 · SYSTEM REDUNDANCY',
-      title: '不只是引擎耐用\n**單發改降的系統備援哲學**',
-      body: '階段 3B 預定視覺：雙發客機大型 X 光透視圖、單發失效高度下降剖面（示意）、APU 備用電源匯流排、獨立電力／液壓與貨艙抑火時限條、以及雙重維修分工／監督驗證圖卡。',
-    },
-    '08-legacy': {
-      kicker: 'CHAPTER 08 · LEGACY & NETWORK',
-      title: '四發謝幕與\n**點對點直飛**共存時代',
-      body: '階段 3B 預定視覺：最後交付雙卡（2021 A380 → 阿聯酋航空／2023 747-8F → Atlas Air）、轉機樞紐與點對點直飛共存航網，以及高空雙發客機巡航金句收尾。',
-    },
-  };
-  const info = details[scene.id] || details['05-redundancy'];
-
-  drawTitleBlock(ctx, {
-    kicker: info.kicker,
-    title: info.title,
-    x: safe.x,
-    y: safe.y + 70,
-    maxWidth: safe.width * 0.85,
-    theme,
-    localTime: scene.localTime,
-    titleSize: 68,
-  });
-
-  drawSurfaceCard(ctx, safe.x, safe.y + 390, safe.width * 0.82, 220, {
-    theme,
-    radius: 18,
-    accentBar: true,
-    accentColor: theme.accent,
-  });
-
-  drawTag(ctx, 'STAGE 3B UPCOMING SCENE', safe.x + 32, safe.y + 422, {
-    theme,
-    color: theme.accentSecondary,
-    fontSize: 18,
-  });
-
-  drawWrappedText(ctx, info.body, safe.x + 32, safe.y + 474, safe.width * 0.82 - 64, {
-    fontSize: 27,
-    color: theme.text,
-    lineHeight: 1.55,
-  });
 }

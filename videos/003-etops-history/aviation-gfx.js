@@ -231,7 +231,7 @@ export function drawAirlinerSideProfile(ctx, cx, cy, scale = 1, {
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // 2. 機身（依 747 雙層駝峰 vs 一般寬體區分）
+  // 2. 機身（依 747 雙層駝峰、A380 全長雙層、一般寬體區分）
   ctx.beginPath();
   if (variant === '747') {
     // 波音 747 標誌性上層客艙駝峰
@@ -246,6 +246,17 @@ export function drawAirlinerSideProfile(ctx, cx, cy, scale = 1, {
     ctx.lineTo(-94, 14);
     ctx.lineTo(108, 14);
     ctx.quadraticCurveTo(136, 14, 140, 6);
+  } else if (variant === 'a380') {
+    // 空巴 A380 標誌性全長雙層寬厚機身
+    ctx.moveTo(140, 5);
+    ctx.quadraticCurveTo(138, -12, 114, -22);
+    ctx.quadraticCurveTo(96, -28, 72, -28);
+    ctx.lineTo(-82, -26);
+    ctx.quadraticCurveTo(-108, -22, -134, -8);
+    ctx.lineTo(-134, 6);
+    ctx.lineTo(-94, 16);
+    ctx.lineTo(108, 16);
+    ctx.quadraticCurveTo(136, 16, 140, 5);
   } else {
     ctx.moveTo(134, 6);
     ctx.quadraticCurveTo(132, -10, 104, -15);
@@ -272,6 +283,10 @@ export function drawAirlinerSideProfile(ctx, cx, cy, scale = 1, {
     for (let wx = 34; wx <= 96; wx += 10) {
       ctx.fillRect(wx, -19, 4.5, 3);
     }
+  } else if (variant === 'a380') {
+    for (let wx = -74; wx <= 90; wx += 11) {
+      ctx.fillRect(wx, -18, 5, 3);
+    }
   }
 
   // 3. 翼根示意與翼下發動機吊艙
@@ -296,7 +311,7 @@ export function drawAirlinerSideProfile(ctx, cx, cy, scale = 1, {
   ctx.fillStyle = '#244A75';
   ctx.fill();
 
-  if (variant === '747') {
+  if (variant === '747' || variant === 'a380') {
     drawSidePod(20, 24, false);
     drawSidePod(-6, 22, false);
   } else {
