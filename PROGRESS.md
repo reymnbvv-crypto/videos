@@ -23,8 +23,9 @@
 - **影片製片計畫與素材工作區規範（完成）**：建立 `workspace/README.md`（含 `PLAN.md` 標準範本與 `assets/` 外部素材流向規則），並串聯至 `AGENTS.md`、`docs/DIRECTOR.md`、`docs/VOICEOVER.md` 與 `README.md`（凡開始計畫即預設建立 `workspace/<NNN-slug>/`，待使用者明確確認完成後再刪除二級資料夾）。
 
 ## 3. 進行中與待辦事項（Next Steps）
+- [ ] **進行中影片 — `003-etops-history`（雙發動機延程飛行 ETOPS 歷史，約 4 分鐘・`yunyang` 配音・`science-blue`）**：已完成階段 0 企劃定位、環境就緒檢測與 7 幕三巨頭（波音／空巴／麥道）架構定案；下一步進入階段 1（撰寫逐句口播稿 × 畫面字幕對照表 Checkpoint 2 並測試航空縮寫發音）。
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
 - [ ] **持續創作**：透過 Antigravity Remote 依 `workspace/README.md`、`docs/DIRECTOR.md` 與 `docs/VOICEOVER.md` 製作更多不同主題、風格比例或含 AI 人聲旁白的程式碼影片。
 
 ## 4. 活躍文件導航
-- 目前無進行中的影片工作區或臨時規劃檔（日後進行中的 `workspace/<NNN-slug>/PLAN.md` 皆列於此）。
+- [`workspace/003-etops-history/PLAN.md`](workspace/003-etops-history/PLAN.md)：`003-etops-history`（ETOPS 雙發延程飛行歷史 4 分鐘配音科普長片）製片計畫與進度追蹤（目前狀態：`配音對齊中`）。
