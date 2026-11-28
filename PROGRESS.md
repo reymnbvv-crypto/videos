@@ -2,7 +2,7 @@
 
 ## 1. 目前檔案架構
 - `README.md`：繁體中文專案說明、快速預覽、GitHub Pages 部署、AI 創作範例與驗證指令。
-- `AGENTS.md` / `docs/DIRECTOR.md`：專案最高開發規範與 AI 導演高質感影片創作手冊。
+- `AGENTS.md` / `docs/DIRECTOR.md` / `docs/VOICEOVER.md`：專案最高開發規範、AI 導演創作手冊與人聲配音工作流協作規範。
 - `index.html` / `styles.css`：零建置單頁應用入口與亮暗雙主題設計系統（放映室炭黑／編輯桌紙白）。
 - `app/`：`main.js`（狀態持久化與 Hash 路由）、`gallery.js`（片庫篩選、真實縮圖與懸停預覽、提示詞彈窗）、`player.js`（劇院播放器、章節條、逐格/倍速、三軌音量、4 分頁側欄、瀏覽器匯出）。
 - `engine/`：`core.js`、`themes.js`（6 套美學主題）、`components.js`、`audio.js`（三軌混音與 10 種合成 SFX）、`subtitles.js`、`exporter.js`。
@@ -20,11 +20,12 @@
 - **播放器音訊倍速與全螢幕 HUD 修復（完成）**：
   - 音訊引擎改採「變速不變調（方案 A）」：程式合成 SFX 時長與內部延遲、程式 BGM 和弦節拍與即時變速重排皆依 `playbackRate` 縮放且保留原音高；外部人聲／BGM 於即時播放器優先以 `<audio>` + `preservesPitch` 接入 Web Audio；雜訊緩衝區改為循環避免慢放截斷。
   - 全螢幕目標改為同時包裹畫布與控制列的 `#stage-viewport`，全螢幕下控制列化為底部漸層懸浮 HUD（附明確「退出全螢幕」圖示與文字），播放中靜止 2.5 秒自動淡出與隱藏游標，移動滑鼠即浮現，暫停／懸停控制列／拖曳進度條／開啟音量或下拉選單時維持常駐。
+- **人聲配音工作流規範（階段 ① 完成）**：建立 `docs/VOICEOVER.md`（2 階段對齊檢查點、口播稿 vs 字幕分軌寫法、`voiceover-script.json` 契約、模式 A 預設對拍與重配流程），並已串聯至 `AGENTS.md` 與 `docs/DIRECTOR.md`。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- [ ] **人聲配音工具鏈完善（`edge-tts` 全自動路線）**：確認 `edge-tts` 與 `ffmpeg` 環境並補強 `scripts/tts.py` 無 `ffmpeg` 時的靜音對拍補償與動態 Ducking。
+- [ ] **階段 ② — 人聲配音系統建置**：升級 `scripts/tts.py`、動態 Ducking、片庫旁白徽章、播放器聲線資訊與 `verify.py` 旁白檢核。
+- [ ] **階段 ③ — 引擎校準片配音示範**：依新規範為 `000-studio-welcome`（雲哲男聲、模式 A、維持 `draft`）完成口播稿對齊與人聲配音示範。
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
-- [ ] **持續創作**：透過 Antigravity Remote 依 `docs/DIRECTOR.md` 製作更多不同主題、主題風格與比例（如 `1:1`、`21:9`）或加配 TTS 旁白的程式碼影片。
 
 ## 4. 活躍文件導航
 - 無臨時規劃檔。

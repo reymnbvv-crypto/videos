@@ -10,7 +10,7 @@
 2. **幀率與時長**：預設 **`60 fps`**；未指定時長時，科普/解說片建議 **20–30 秒**，短影音建議 **15–22 秒**。
 3. **音訊策略**：
    - **預設模式（無旁白）**：動態視覺 ＋ **適時程式合成音效（`audioCues`）** ＋ 柔和氛圍背景音（`bgm.preset`）＋ 時間軸字幕（`subtitles.json`）。
-   - **選配模式（有人聲旁白）**：僅在使用者明確要求「加旁白 / 配音 / TTS」時，使用 `scripts/tts.py` 產出 `audio/voiceover.mp3` 與句級時間碼，**先鎖定人聲秒數再對齊分鏡與字幕**。
+   - **選配模式（有人聲旁白）**：僅在使用者明確要求「加旁白 / 配音 / TTS」時啟用，**必須先閱讀 [`docs/VOICEOVER.md`](VOICEOVER.md)** 與使用者對齊聲線與口播稿，再使用 `scripts/tts.py` 產出 `audio/voiceover.mp3` 與句級時間碼（保留 `voiceover-script.json`），**先鎖定人聲秒數再對齊分鏡與字幕**（既有影片預設採模式 A 彈性微調畫面時間軸）。
 4. **語言與文案**：介面文字、畫面標題與字幕一律使用自然流暢的**繁體中文（台灣用語）**。
 
 ---
@@ -77,10 +77,11 @@
 
 ```text
 videos/003-tcp-handshake/
-├── meta.json        # 必填：標題、狀態、比例、時長、模型與 Prompt 紀錄
-├── video.js         # 必填：匯出 chapters, audioCues, setup(env), render(ctx, t, env, state)
-├── subtitles.json   # 建議必填：[{ "start": 0.4, "end": 4.2, "text": "字幕支援**重點高亮**" }]
-└── audio/           # 選配：僅在要求加旁白時放置 voiceover.mp3
+├── meta.json              # 必填：標題、狀態、比例、時長、模型與 Prompt 紀錄
+├── video.js               # 必填：匯出 chapters, audioCues, setup(env), render(ctx, t, env, state)
+├── subtitles.json         # 建議必填：[{ "start": 0.4, "end": 4.2, "text": "字幕支援**重點高亮**" }]
+├── voiceover-script.json  # 選配：含旁白時留存之口播腳本（詳見 docs/VOICEOVER.md）
+└── audio/                 # 選配：僅在要求加旁白時放置 voiceover.mp3
 ```
 
 ### `meta.json` 標準欄位

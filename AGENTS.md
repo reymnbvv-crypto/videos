@@ -64,5 +64,6 @@
 - **介面與語言規範**：預設使用繁體中文（台灣用語）撰寫介面文字、影片文案、字幕與程式碼註解。
 - **專案特定限制**：
   1. 凡新建或修改程式碼影片時，**必須先閱讀 [`docs/DIRECTOR.md`](docs/DIRECTOR.md)**，遵守決定性渲染（禁止在 `render()` 內使用非決定性狀態）、安全邊距、適時音效打點（`audioCues`）與預設比例（未指定則 `16:9`、未指定旁白則純視覺＋程式音效＋字幕）。
-  2. 每支影片獨立存放於 `videos/<NNN-slug>/` 並同步註冊於 `videos/manifest.json`。
-  3. 影片製作完成推送前，必須透過 `scripts/verify.py` 執行無錯誤驗證與關鍵影格截圖視覺自檢。
+  2. 凡新建配音影片、替既有影片加配音或修改人聲旁白時，**必須先閱讀 [`docs/VOICEOVER.md`](docs/VOICEOVER.md)**，遵守開工前 2 階段對齊（聲線與風格定位 → 口播稿與字幕審核，預設採 `edge-tts` 與既有影片模式 A 彈性對拍），並保留 `voiceover-script.json`。
+  3. 每支影片獨立存放於 `videos/<NNN-slug>/` 並同步註冊於 `videos/manifest.json`。
+  4. 影片製作完成推送前，必須透過 `scripts/verify.py` 執行無錯誤驗證與關鍵影格截圖視覺自檢。
