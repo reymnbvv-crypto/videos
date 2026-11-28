@@ -131,13 +131,13 @@ function renderHookScene(ctx, _t, scene, safe, theme) {
   if (cardP > 0.05) {
     ctx.save();
     ctx.globalAlpha *= cardP;
-    drawMetricCounter(ctx, safe.centerX, cardY + 86, {
+    drawMetricCounter(ctx, safe.centerX, cardY + 84, {
       value: 23,
       suffix: ' 分鐘',
-      label: '每次中斷後，重回深度專注的平均復原時間',
-      progress: clamp((scene.localTime - 0.55) / 1.15),
+      label: '每次中斷後重回深度專注的平均時間',
+      progress: clamp((scene.localTime - 0.45) / 1.1),
       theme,
-      fontSize: 132,
+      fontSize: 112,
       align: 'center',
       color: theme.accent,
     });
@@ -146,7 +146,7 @@ function renderHookScene(ctx, _t, scene, safe, theme) {
     const stripX = safe.x + 56;
     const stripW = safe.width - 112;
     const stripY = cardY + 372;
-    const fillP = ease.outExpo(clamp((scene.localTime - 1.1) / 1.1));
+    const fillP = ease.outExpo(clamp((scene.localTime - 0.95) / 1.1));
 
     ctx.font = `600 24px ${FONT_FAMILIES.sans}`;
     ctx.fillStyle = theme.textMuted;
@@ -191,7 +191,7 @@ function renderCurveScene(ctx, _t, scene, safe, theme) {
 
   const cardY = safe.y + 310;
   const cardH = 820;
-  const cardP = ease.outExpo(clamp((scene.localTime - 0.15) / 0.65));
+  const cardP = ease.outExpo(clamp((scene.localTime - 0.12) / 0.55));
   drawSurfaceCard(ctx, safe.x, cardY, safe.width, cardH, { theme, radius: 30, alpha: cardP });
 
   if (cardP <= 0.04) return;
@@ -210,7 +210,7 @@ function renderCurveScene(ctx, _t, scene, safe, theme) {
   // 心流黃金區間底色（10m ~ 25m 對應 x: 28.6% ~ 71.4%）
   const zoneStart = gx + gw * (10 / 35);
   const zoneEnd = gx + gw * (25 / 35);
-  const zoneP = ease.outCubic(clamp((scene.localTime - 1.3) / 0.8));
+  const zoneP = ease.outCubic(clamp((scene.localTime - 0.8) / 0.75));
   if (zoneP > 0.01) {
     ctx.fillStyle = withAlpha(theme.accent, 0.11 * zoneP);
     ctx.fillRect(zoneStart, gy, zoneEnd - zoneStart, gh);
@@ -232,15 +232,15 @@ function renderCurveScene(ctx, _t, scene, safe, theme) {
     ctx.stroke();
   }
 
-  // 專注曲線數學函式 u in [0, 1] -> [0..35m]
+  // 專注曲線：平滑單峰不對稱鐘形曲線（0→10m 暖機爬升、10→25m 高原心流、25m+ 緩降）
   const focusDepth = (u) => {
     const mins = u * 35;
-    if (mins < 10) return 0.14 + 0.56 * ease.inOutCubic(mins / 10);
-    if (mins <= 25) return 0.70 + 0.24 * Math.sin(((mins - 10) / 15) * Math.PI * 0.82);
-    return 0.83 - 0.36 * ease.outQuad((mins - 25) / 10);
+    const warmUp = 1 / (1 + Math.exp(-(mins - 6.8) * 0.42));
+    const fatigue = 1 / (1 + Math.exp((mins - 27.5) * 0.34));
+    return clamp(0.12 + 0.82 * warmUp * fatigue, 0.1, 0.94);
   };
 
-  const drawProgress = ease.inOutCubic(clamp((scene.localTime - 0.45) / 3.4));
+  const drawProgress = ease.inOutCubic(clamp((scene.localTime - 0.12) / 3.4));
   const samples = 140;
   const maxSample = Math.max(1, Math.floor(samples * drawProgress));
 

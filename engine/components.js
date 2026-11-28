@@ -380,10 +380,10 @@ export function drawProgressRing(ctx, cx, cy, radius, progress, {
   }
   if (sublabel) {
     ctx.fillStyle = theme.textMuted;
-    ctx.font = `500 ${Math.round(radius * 0.2)}px ${FONT_FAMILIES.sans}`;
+    ctx.font = `600 ${Math.round(radius * 0.145)}px ${FONT_FAMILIES.mono}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(sublabel, cx, cy + radius * 0.26);
+    ctx.fillText(sublabel, cx, cy + radius * 0.28);
   }
   ctx.restore();
 }

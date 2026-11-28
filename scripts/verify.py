@@ -123,7 +123,7 @@ def build_contact_sheet(frames, out_path: Path, title: str):
     sheet_h = header_h + pad + rows * (cell_h + label_h + pad)
     sheet = Image.new("RGB", (sheet_w, sheet_h), (18, 17, 16))
     draw = ImageDraw.Draw(sheet)
-    draw.text((pad, 16), f"CodeReel QA Contact Sheet — {title}", fill=(244, 241, 234))
+    draw.text((pad, 16), f"CodeReel QA Contact Sheet - {title}", fill=(244, 241, 234))
 
     for idx, (caption, img) in enumerate(frames[: cols * rows]):
         r = idx // cols
