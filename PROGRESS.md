@@ -8,7 +8,7 @@
 - `engine/`：`core.js`、`themes.js`（6 套美學主題）、`components.js`、`audio.js`（三軌混音與 10 種合成 SFX）、`subtitles.js`、`exporter.js`。
 - `workspace/`：`README.md` 規範與範本；存放製作中影片之專屬臨時工作區 `workspace/<NNN-slug>/`（含 `PLAN.md` 與選配外部素材 `assets/`），待使用者明確確認完成後刪除。
 - `scripts/`：`setup_voiceover.sh`（新對話 VM 一鍵冪等補裝 `edge-tts`/`ffmpeg` 與聲線探測）、`verify.py`（Playwright 零錯誤驗證與 3×2 關鍵影格 Contact Sheet 視覺自檢）、`tts.py`（`edge-tts` 人聲旁白與字幕對拍腳本）。
-- `videos/`：`manifest.json` 索引、`001-quantum-superposition`（16:9 科普藍）、`002-deep-work-rule`（9:16 暖編輯風）、`000-studio-welcome`（16:9 草稿校準與 `edge-tts` 人聲旁白示範片）。
+- `videos/`：`manifest.json` 索引、`003-etops-history`（16:9 航空航圖藍・277.5s `yunyang` 人聲長片・製作中草稿）、`001-quantum-superposition`（16:9 科普藍）、`002-deep-work-rule`（9:16 暖編輯風）、`000-studio-welcome`（16:9 草稿校準與 `edge-tts` 人聲旁白示範片）。
 - `.gitignore` / `PROGRESS.md`：忽略 Python 快取雜檔與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
@@ -23,9 +23,9 @@
 - **影片製片計畫與素材工作區規範（完成）**：建立 `workspace/README.md`（含 `PLAN.md` 標準範本與 `assets/` 外部素材流向規則），並串聯至 `AGENTS.md`、`docs/DIRECTOR.md`、`docs/VOICEOVER.md` 與 `README.md`（凡開始計畫即預設建立 `workspace/<NNN-slug>/`，待使用者明確確認完成後再刪除二級資料夾）。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- [ ] **進行中影片 — `003-etops-history`（雙發動機延程飛行 ETOPS 歷史，約 4 分半・`yunyang` 配音・`science-blue`）**：已完成階段 0、獨立事實查證（交叉核對 FAA/EASA/Boeing/Airbus/NTSB 史料）與階段 1 **v2 嚴謹修訂版** 8 幕・36 句逐字一致對照表；待使用者審核定稿 Checkpoint 2 後，即進入階段 2 生成音檔與建置骨架。
+- [ ] **進行中影片 — `003-etops-history`（雙發動機延程飛行 ETOPS 歷史，277.5s・`yunyang` 配音・`science-blue`）**：已完成階段 0～2（完成獨立事實查證、生成 36 句逐字一致人聲旁白 `audio/voiceover.mp3` 與 `subtitles.json`、建立球面大圓航圖模組 `map-data.js` 與 8 幕精準對拍 `draft` 骨架）；下一步進入**階段 3A**（實作第 1～4 幕精緻動畫）與**階段 3B**（第 5～8 幕並轉 `published`）。
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
 - [ ] **持續創作**：透過 Antigravity Remote 依 `workspace/README.md`、`docs/DIRECTOR.md` 與 `docs/VOICEOVER.md` 製作更多不同主題、風格比例或含 AI 人聲旁白的程式碼影片。
 
 ## 4. 活躍文件導航
-- [`workspace/003-etops-history/PLAN.md`](workspace/003-etops-history/PLAN.md)：`003-etops-history`（ETOPS 雙發延程飛行歷史配音科普長片）製片計畫與 v2 查證修訂版 36 句對照表（目前狀態：`配音對齊中`）。
+- [`workspace/003-etops-history/PLAN.md`](workspace/003-etops-history/PLAN.md)：`003-etops-history`（ETOPS 雙發延程飛行歷史 277.5s 配音長片）製片計畫與定軌時間碼（目前狀態：`製作中`）。
