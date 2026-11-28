@@ -22,21 +22,23 @@ import {
 } from '../../engine/components.js';
 
 export const chapters = [
-  { id: 'boot', title: '引擎啟動校準', start: 0, end: 4.0 },
-  { id: 'pipeline', title: '決定性渲染管線', start: 4.0, end: 8.5 },
-  { id: 'ready', title: '三軌音畫就緒', start: 8.5, end: 12.0 },
+  { id: 'boot', title: '引擎啟動校準', start: 0, end: 5.83 },
+  { id: 'pipeline', title: '決定性渲染管線', start: 5.83, end: 14.81 },
+  { id: 'ready', title: '三軌音畫就緒', start: 14.81, end: 25.0 },
 ];
 
 export const audioCues = [
-  { at: 0.12, sfx: 'rise', gain: 0.42 },
-  { at: 1.15, sfx: 'chime', gain: 0.35, pitch: 1.0 },
-  { at: 4.0, sfx: 'whoosh', gain: 0.5 },
-  { at: 4.7, sfx: 'pop', gain: 0.36, pitch: 0.95 },
-  { at: 5.2, sfx: 'pop', gain: 0.36, pitch: 1.08 },
-  { at: 5.7, sfx: 'pop', gain: 0.36, pitch: 1.2 },
-  { at: 8.5, sfx: 'whoosh', gain: 0.48 },
-  { at: 9.1, sfx: 'impact', gain: 0.42 },
-  { at: 10.6, sfx: 'sparkle', gain: 0.38 },
+  { at: 0.08, sfx: 'rise', gain: 0.36 },
+  { at: 1.5, sfx: 'chime', gain: 0.3, pitch: 1.0 },
+  { at: 5.83, sfx: 'whoosh', gain: 0.44 },
+  { at: 6.55, sfx: 'pop', gain: 0.3, pitch: 0.95 },
+  { at: 7.4, sfx: 'pop', gain: 0.3, pitch: 1.08 },
+  { at: 8.25, sfx: 'pop', gain: 0.3, pitch: 1.2 },
+  { at: 9.8, sfx: 'slide', gain: 0.28 },
+  { at: 14.81, sfx: 'whoosh', gain: 0.44 },
+  { at: 15.6, sfx: 'impact', gain: 0.34 },
+  { at: 18.2, sfx: 'pop', gain: 0.28, pitch: 1.05 },
+  { at: 23.6, sfx: 'sparkle', gain: 0.36 },
 ];
 
 export function setup(env) {
@@ -109,7 +111,7 @@ function renderBootScene(ctx, t, scene, safe, theme) {
   const cardY = safe.y + 96;
   const cardW = safe.width * 0.38;
   const cardH = 560;
-  const cardP = stagger(scene.localTime, 2, 0.14, 0.65, ease.outExpo);
+  const cardP = stagger(scene.localTime, 2, 0.16, 0.75, ease.outExpo);
 
   ctx.save();
   ctx.translate(0, (1 - cardP) * 32);
@@ -123,7 +125,7 @@ function renderBootScene(ctx, t, scene, safe, theme) {
 
   const cx = cardX + cardW / 2;
   const cy = cardY + 235;
-  const ringProgress = ease.outExpo(clamp((scene.localTime - 0.35) / 2.2));
+  const ringProgress = ease.outExpo(clamp((scene.localTime - 0.35) / 2.8));
   drawProgressRing(ctx, cx, cy, 132, ringProgress, {
     theme,
     lineWidth: 18,
@@ -147,11 +149,11 @@ function renderBootScene(ctx, t, scene, safe, theme) {
   ctx.restore();
 }
 
-function renderPipelineScene(ctx, t, scene, safe, theme) {
+function renderPipelineScene(ctx, _t, scene, safe, theme) {
   drawTag(ctx, 'SCENE 02 · WORKFLOW', safe.x, safe.y + 20, {
     theme,
     fontSize: 22,
-    alpha: ease.outCubic(clamp(scene.localTime / 0.45)),
+    alpha: ease.outCubic(clamp(scene.localTime / 0.55)),
   });
 
   drawWrappedText(ctx, '從一句簡短想法到**可播放、可匯出**的程式碼影片', safe.x, safe.y + 84, safe.width * 0.85, {
@@ -160,7 +162,7 @@ function renderPipelineScene(ctx, t, scene, safe, theme) {
     fontFamily: FONT_FAMILIES.display,
     color: theme.text,
     highlightColor: theme.accent,
-    alpha: ease.outCubic(clamp((scene.localTime - 0.1) / 0.5)),
+    alpha: ease.outCubic(clamp((scene.localTime - 0.15) / 0.65)),
   });
 
   const midY = safe.y + 390;
@@ -177,15 +179,15 @@ function renderPipelineScene(ctx, t, scene, safe, theme) {
     { from: 2, to: 3, color: theme.success },
   ];
 
-  drawFlowNodes(ctx, nodes, edges, clamp((scene.localTime - 0.25) / 2.2), {
+  drawFlowNodes(ctx, nodes, edges, clamp((scene.localTime - 0.35) / 3.2), {
     theme,
     nodeWidth: 310,
     nodeHeight: 132,
   });
 
-  // 下方動態時間軸檢驗條
+  // 下方動態時間軸檢驗條（對齊人聲「隨時拖曳進度條或逐格檢查」段落進場）
   const barY = safe.y + 580;
-  const barP = ease.outCubic(clamp((scene.localTime - 1.2) / 0.7));
+  const barP = ease.outCubic(clamp((scene.localTime - 3.4) / 0.9));
   drawSurfaceCard(ctx, safe.x, barY, safe.width, 130, { theme, radius: 20, alpha: barP });
   if (barP > 0.05) {
     ctx.save();
@@ -202,7 +204,7 @@ function renderPipelineScene(ctx, t, scene, safe, theme) {
     ctx.fillStyle = withAlpha(theme.text, 0.1);
     ctx.fillRect(trackX, trackY, trackW, 12);
 
-    const sweep = 0.5 + 0.45 * Math.sin((t - 4.0) * 1.4);
+    const sweep = 0.5 + 0.45 * Math.sin(scene.localTime * 1.15);
     ctx.fillStyle = theme.accent;
     ctx.fillRect(trackX, trackY, trackW * sweep, 12);
 
@@ -218,7 +220,7 @@ function renderReadyScene(ctx, _t, scene, safe, theme) {
   drawTitleBlock(ctx, {
     kicker: 'SYSTEM READY',
     title: '系統校準完成，**準備好創作了**',
-    subtitle: '支援 16:9 / 9:16 / 1:1 多比例 · 亮暗雙主題 · 收藏與狀態管理',
+    subtitle: '支援 16:9 / 9:16 / 1:1 多比例 · 亮暗雙主題 · 三軌人聲混音與一鍵匯出',
     x: safe.centerX,
     y: safe.y + 52,
     maxWidth: safe.width * 0.85,
@@ -241,7 +243,7 @@ function renderReadyScene(ctx, _t, scene, safe, theme) {
   const cardH = 270;
 
   cards.forEach((item, idx) => {
-    const p = stagger(scene.localTime, idx + 1, 0.16, 0.6, ease.outExpo);
+    const p = stagger(scene.localTime, idx + 1, 0.35, 0.75, ease.outExpo);
     const cx = safe.x + idx * (cardW + gap);
     ctx.save();
     ctx.translate(0, (1 - p) * 28);
@@ -256,7 +258,7 @@ function renderReadyScene(ctx, _t, scene, safe, theme) {
       value: item.value,
       suffix: item.suffix,
       label: item.label,
-      progress: clamp((scene.localTime - 0.35 - idx * 0.14) / 1.1),
+      progress: clamp((scene.localTime - 0.65 - idx * 0.32) / 1.6),
       theme,
       fontSize: 78,
       color: item.color,
