@@ -1,0 +1,972 @@
+/**
+ * CodeReel Studio 專業劇院播放器與檢視側欄
+ * 完整支援：決定性時間軸渲染、進度條拖曳（Scrubbing）與分鏡章節標記、
+ * 逐格預覽（Frame Stepping）、多段倍速、三軌音量混音、互動字幕與 .srt 下載、
+ * Prompt 與原始碼檢視，以及瀏覽器端一鍵錄製匯出。
+ */
+
+import { AudioEngine } from '../engine/audio.js';
+import { clamp, formatTimecode, resolveVideoDimensions } from '../engine/core.js';
+import { exportVideoToFile, getSupportedExportFormat } from '../engine/exporter.js';
+import { drawSubtitleOverlay, exportToSRT, getActiveSubtitle } from '../engine/subtitles.js';
+import { getTheme } from '../engine/themes.js';
+
+const STATUS_LABELS = {
+  published: '已完成',
+  draft: '草稿',
+  archived: '封存',
+};
+
+const SPEEDS = [0.25, 0.5, 1, 1.25, 1.5, 2];
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export class PlayerController {
+  constructor(container, app) {
+    this.container = container;
+    this.app = app;
+
+    this.videoId = null;
+    this.meta = null;
+    this.videoModule = null;
+    this.subtitles = [];
+    this.chapters = [];
+    this.audioCues = [];
+    this.env = null;
+    this.renderState = null;
+    this.theme = null;
+
+    this.sourceFiles = { videoJs: '', metaJson: '' };
+    this.activeTab = 'subtitles'; // 'subtitles' | 'chapters' | 'info' | 'source'
+    this.activeSourceFile = 'videoJs';
+
+    this.audio = new AudioEngine({ outputToSpeakers: true });
+    this.currentTime = 0;
+    this.isPlaying = false;
+    this.playbackRate = 1;
+    this.loop = true;
+    this.subtitleMode = 'auto'; // 'off' | 'auto' | 'cinema' | 'bold-card'
+
+    this.rafId = null;
+    this.lastPerf = 0;
+    this.resizeObserver = null;
+    this.isDragging = false;
+    this.wasPlayingBeforeDrag = false;
+    this.lastActiveSubIndex = -2;
+    this.lastActiveChapterIndex = -2;
+    this.exportAbortController = null;
+
+    this._onKeyDown = this._handleKeyDown.bind(this);
+    this._onDocClick = this._handleDocClick.bind(this);
+  }
+
+  async mount(videoId) {
+    this.destroy();
+    this.videoId = videoId;
+    const baseMeta = this.app.videos.find((v) => v.id === videoId);
+    if (!baseMeta) {
+      this.container.innerHTML = `
+        <div class="empty-state">
+          <h2>找不到指定的影片（${escapeHtml(videoId)}）</h2>
+          <p>該影片可能尚未註冊於 manifest.json，或連結已失效。</p>
+          <button type="button" class="btn btn-primary" id="not-found-back-btn">返回片庫</button>
+        </div>
+      `;
+      this.container.querySelector('#not-found-back-btn')?.addEventListener('click', () => this.app.navigateHome());
+      return;
+    }
+
+    const basePath = `./videos/${videoId}`;
+    // 並行載入完整 meta、video.js、字幕與原始碼文字
+    const [fullMeta, mod, subs, rawVideoJs, rawMetaJson] = await Promise.all([
+      fetch(`${basePath}/meta.json`).then((r) => (r.ok ? r.json() : baseMeta)).catch(() => baseMeta),
+      import(`../videos/${videoId}/video.js`),
+      fetch(`${basePath}/subtitles.json`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+      fetch(`${basePath}/video.js`).then((r) => (r.ok ? r.text() : '')).catch(() => ''),
+      fetch(`${basePath}/meta.json`).then((r) => (r.ok ? r.text() : JSON.stringify(baseMeta, null, 2))).catch(() => ''),
+    ]);
+
+    this.meta = { ...baseMeta, ...fullMeta };
+    this.videoModule = mod;
+    this.subtitles = Array.isArray(subs) ? subs : [];
+    this.chapters = Array.isArray(mod.chapters) ? mod.chapters : [];
+    this.audioCues = Array.isArray(mod.audioCues) ? mod.audioCues : [];
+    this.sourceFiles = { videoJs: rawVideoJs, metaJson: rawMetaJson };
+
+    const dim = resolveVideoDimensions(this.meta);
+    this.meta.width = dim.width;
+    this.meta.height = dim.height;
+    this.meta.aspectRatio = dim.aspectRatio;
+    this.env = {
+      width: dim.width,
+      height: dim.height,
+      fps: this.meta.fps || 60,
+      duration: Number(this.meta.duration) || 10,
+      meta: this.meta,
+    };
+    this.theme = getTheme(this.meta.theme);
+    this.renderState = typeof mod.setup === 'function' ? mod.setup(this.env) : {};
+    this.currentTime = 0;
+    this.isPlaying = false;
+
+    this.audio = new AudioEngine({ outputToSpeakers: true });
+    await this.audio.configure(this.meta.audio || {}, basePath);
+
+    this.renderLayout();
+    this.bindEvents();
+    this._setupCanvasSizing();
+    this.renderFrame(0);
+    this._syncReadout();
+    this._exposeQaHook();
+  }
+
+  destroy() {
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
+    if (this.exportAbortController) {
+      this.exportAbortController.abort();
+      this.exportAbortController = null;
+    }
+    this.audio?.destroy();
+    this.isPlaying = false;
+    window.removeEventListener('keydown', this._onKeyDown);
+    document.removeEventListener('click', this._onDocClick);
+    delete window.__CODEREEL_PLAYER__;
+  }
+
+  _exposeQaHook() {
+    window.__CODEREEL_PLAYER__ = {
+      seek: (t) => this.seek(t),
+      stepFrame: (delta) => this.stepFrame(delta),
+      play: () => this.play(),
+      pause: () => this.pause(),
+      setSpeed: (s) => this.setSpeed(s),
+      setTab: (tab) => this.switchTab(tab),
+      getState: () => ({
+        videoId: this.videoId,
+        currentTime: this.currentTime,
+        duration: this.env.duration,
+        fps: this.env.fps,
+        frame: Math.round(this.currentTime * this.env.fps),
+        isPlaying: this.isPlaying,
+        playbackRate: this.playbackRate,
+        chaptersCount: this.chapters.length,
+        subtitlesCount: this.subtitles.length,
+        audioCuesCount: this.audioCues.length,
+      }),
+    };
+  }
+
+  renderLayout() {
+    const status = this.app.getEffectiveStatus(this.meta);
+    const fav = this.app.isFavorite(this.meta.id);
+    const isPortrait = this.env.height > this.env.width;
+
+    this.container.innerHTML = `
+      <div class="player-topbar">
+        <div class="player-topbar-left">
+          <button type="button" class="btn" id="back-to-gallery-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg>
+            <span>返回片庫</span>
+          </button>
+          <div class="player-title-group">
+            <h1>${escapeHtml(this.meta.title)}</h1>
+            <div class="player-title-meta">
+              <span class="status-badge status-${escapeHtml(status)}" id="player-status-badge">${STATUS_LABELS[status] || status}</span>
+              <span>${escapeHtml(this.meta.aspectRatio)} · ${this.env.width}×${this.env.height} · ${this.env.fps}fps</span>
+              <span>${escapeHtml(this.meta.category || '未分類')}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="player-topbar-right">
+          <button type="button" class="btn btn-star ${fav ? 'is-active' : ''}" id="player-fav-btn" aria-pressed="${fav}">
+            <span>${fav ? '★ 已收藏' : '☆ 收藏'}</span>
+          </button>
+          <button type="button" class="btn" id="player-share-btn">複製連結</button>
+          <button type="button" class="btn btn-primary" id="open-export-btn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            <span>匯出影片</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="player-workspace">
+        <!-- 左側：放映舞台與精準控制列 -->
+        <div class="stage-column">
+          <div class="theater-frame ${isPortrait ? 'is-portrait' : ''}" id="theater-frame">
+            <canvas class="player-canvas" id="player-canvas" aria-label="影片播放畫布"></canvas>
+            <div class="stage-play-overlay is-visible" id="stage-play-overlay">
+              <div class="stage-play-circle">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"></polygon></svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="transport-deck">
+            <div class="scrubber-wrap" id="scrubber-wrap" role="slider" aria-label="影片時間軸" aria-valuemin="0" aria-valuemax="${this.env.duration}" aria-valuenow="0" tabindex="0">
+              <div class="scrubber-tooltip hidden" id="scrubber-tooltip"></div>
+              <div class="scrubber-track" id="scrubber-track">
+                <div class="scrubber-fill" id="scrubber-fill"></div>
+                <div class="scrubber-chapters" id="scrubber-chapters">
+                  ${this.chapters.slice(1).map((ch) => {
+                    const leftPct = clamp(ch.start / this.env.duration, 0, 1) * 100;
+                    return `<span class="scrubber-chapter-divider" style="left:${leftPct.toFixed(3)}%"></span>`;
+                  }).join('')}
+                </div>
+                <div class="scrubber-thumb" id="scrubber-thumb"></div>
+              </div>
+              <div class="chapter-bar-label">
+                <span class="active-chapter-name" id="active-chapter-label">${escapeHtml(this.chapters[0]?.title || '主時間軸')}</span>
+                <span>${this.chapters.length ? `共 ${this.chapters.length} 個分鏡 · ` : ''}${this.audioCues.length} 個音效點</span>
+              </div>
+            </div>
+
+            <div class="transport-controls">
+              <div class="transport-left">
+                <button type="button" class="btn btn-primary btn-sm" id="play-pause-btn" title="播放 / 暫停 (Space)">
+                  <span id="play-pause-label">▶ 播放</span>
+                </button>
+                <button type="button" class="btn btn-icon" id="prev-frame-btn" title="上一格 (←)">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="19 20 9 12 19 4 19 20"></polygon><line x1="5" y1="19" x2="5" y2="5"></line></svg>
+                </button>
+                <button type="button" class="btn btn-icon" id="next-frame-btn" title="下一格 (→)">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg>
+                </button>
+                <div class="timecode-readout" id="timecode-readout">
+                  <span id="timecode-text">00:00.00 / ${formatTimecode(this.env.duration, this.env.fps).text}</span>
+                  <span class="timecode-frame" id="frame-text">F0 / ${Math.round(this.env.duration * this.env.fps)}</span>
+                </div>
+              </div>
+
+              <div class="transport-right">
+                <select id="speed-select" class="speed-select" title="播放倍速" aria-label="播放倍速">
+                  ${SPEEDS.map((sp) => `<option value="${sp}" ${sp === this.playbackRate ? 'selected' : ''}>${sp}x</option>`).join('')}
+                </select>
+
+                <select id="subtitle-mode-select" class="sub-style-select" title="字幕顯示樣式 (C)" aria-label="字幕顯示樣式">
+                  <option value="auto" selected>字幕：自動</option>
+                  <option value="cinema">字幕：電影底條</option>
+                  <option value="bold-card">字幕：短影音字卡</option>
+                  <option value="off">字幕：關閉</option>
+                </select>
+
+                <button type="button" class="btn btn-sm ${this.loop ? 'btn-star is-active' : ''}" id="loop-toggle-btn" title="循環播放">循環</button>
+
+                <div class="mixer-anchor">
+                  <button type="button" class="btn btn-sm" id="mixer-toggle-btn" title="三軌音量與靜音 (M)">音量</button>
+                  <div class="mixer-popover hidden" id="mixer-popover">
+                    <div class="mixer-row">
+                      <div class="mixer-row-head"><span>總音量</span><span id="vol-master-val">90%</span></div>
+                      <input type="range" id="vol-master" min="0" max="1" step="0.05" value="0.9">
+                    </div>
+                    <div class="mixer-row">
+                      <div class="mixer-row-head"><span>程式音效 (SFX)</span><span id="vol-sfx-val">85%</span></div>
+                      <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="0.85">
+                    </div>
+                    <div class="mixer-row">
+                      <div class="mixer-row-head"><span>背景氛圍 (BGM)</span><span id="vol-bgm-val">35%</span></div>
+                      <input type="range" id="vol-bgm" min="0" max="1" step="0.05" value="0.35">
+                    </div>
+                    <div class="mixer-row">
+                      <div class="mixer-row-head"><span>人聲旁白 ${this.meta.hasVoiceover ? '' : '(無音軌)'}</span><span id="vol-voice-val">100%</span></div>
+                      <input type="range" id="vol-voice" min="0" max="1" step="0.05" value="1" ${this.meta.hasVoiceover ? '' : 'disabled'}>
+                    </div>
+                    <button type="button" class="btn btn-sm" id="mute-toggle-btn">靜音切換 (M)</button>
+                  </div>
+                </div>
+
+                <button type="button" class="btn btn-icon" id="fullscreen-btn" title="全螢幕 (F)" aria-label="切換全螢幕">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="shortcut-hint">
+            <span><kbd>Space</kbd>播放/暫停</span>
+            <span><kbd>←</kbd><kbd>→</kbd>逐格預覽</span>
+            <span><kbd>Shift</kbd>+<kbd>←/→</kbd>跳轉 1 秒</span>
+            <span><kbd>C</kbd>切換字幕</span>
+            <span><kbd>F</kbd>全螢幕</span>
+          </div>
+        </div>
+
+        <!-- 右側：4 分頁檢查側欄 -->
+        <aside class="inspector-panel" aria-label="影片檢視面板">
+          <div class="inspector-tabs" role="tablist">
+            <button type="button" class="inspector-tab is-active" data-tab="subtitles" role="tab" aria-selected="true" id="tab-subtitles">字幕</button>
+            <button type="button" class="inspector-tab" data-tab="chapters" role="tab" aria-selected="false" id="tab-chapters">分鏡</button>
+            <button type="button" class="inspector-tab" data-tab="info" role="tab" aria-selected="false" id="tab-info">創作資訊</button>
+            <button type="button" class="inspector-tab" data-tab="source" role="tab" aria-selected="false" id="tab-source">原始碼</button>
+          </div>
+          <div class="inspector-body" id="inspector-body"></div>
+        </aside>
+      </div>
+    `;
+
+    this.renderInspectorTab();
+  }
+
+  bindEvents() {
+    const q = (sel) => this.container.querySelector(sel);
+
+    q('#back-to-gallery-btn').addEventListener('click', () => this.app.navigateHome());
+    q('#player-fav-btn').addEventListener('click', () => {
+      const active = this.app.toggleFavorite(this.meta.id);
+      const btn = q('#player-fav-btn');
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+      btn.innerHTML = `<span>${active ? '★ 已收藏' : '☆ 收藏'}</span>`;
+    });
+
+    q('#player-share-btn').addEventListener('click', () => {
+      this.app.copyText(window.location.href, '已複製影片分享連結');
+    });
+
+    q('#open-export-btn').addEventListener('click', () => this.openExportModal());
+
+    // 畫布點擊播放/暫停
+    q('#player-canvas').addEventListener('click', () => this.togglePlay());
+    q('#play-pause-btn').addEventListener('click', () => this.togglePlay());
+    q('#prev-frame-btn').addEventListener('click', () => this.stepFrame(-1));
+    q('#next-frame-btn').addEventListener('click', () => this.stepFrame(1));
+
+    q('#speed-select').addEventListener('change', (e) => this.setSpeed(Number(e.target.value)));
+    q('#subtitle-mode-select').addEventListener('change', (e) => {
+      this.subtitleMode = e.target.value;
+      this.renderFrame(this.currentTime);
+    });
+
+    q('#loop-toggle-btn').addEventListener('click', (e) => {
+      this.loop = !this.loop;
+      e.currentTarget.classList.toggle('btn-star', this.loop);
+      e.currentTarget.classList.toggle('is-active', this.loop);
+    });
+
+    // 三軌音量浮層
+    const mixerBtn = q('#mixer-toggle-btn');
+    const mixerPop = q('#mixer-popover');
+    mixerBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      mixerPop.classList.toggle('hidden');
+    });
+
+    const bindVol = (id, track, valId) => {
+      const slider = q(id);
+      const label = q(valId);
+      slider.addEventListener('input', () => {
+        const val = Number(slider.value);
+        this.audio.setVolume(track, val);
+        label.textContent = `${Math.round(val * 100)}%`;
+      });
+    };
+    bindVol('#vol-master', 'master', '#vol-master-val');
+    bindVol('#vol-sfx', 'sfx', '#vol-sfx-val');
+    bindVol('#vol-bgm', 'bgm', '#vol-bgm-val');
+    bindVol('#vol-voice', 'voice', '#vol-voice-val');
+
+    q('#mute-toggle-btn').addEventListener('click', () => this.toggleMute());
+    q('#fullscreen-btn').addEventListener('click', () => this.toggleFullscreen());
+
+    // Scrubbing 進度條拖曳 + 章節懸停預覽
+    const scrubber = q('#scrubber-wrap');
+    const tooltip = q('#scrubber-tooltip');
+
+    const timeFromClientX = (clientX) => {
+      const rect = q('#scrubber-track').getBoundingClientRect();
+      const ratio = clamp((clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+      return { ratio, time: ratio * this.env.duration };
+    };
+
+    const updateTooltip = (clientX) => {
+      const { ratio, time } = timeFromClientX(clientX);
+      const ch = this._getChapterAt(time);
+      const tc = formatTimecode(time, this.env.fps).text;
+      tooltip.innerHTML = `<span class="tt-time">${tc}</span>${ch ? escapeHtml(ch.title) : ''}`;
+      tooltip.style.left = `${clamp(ratio * 100, 6, 94)}%`;
+      tooltip.classList.remove('hidden');
+    };
+
+    scrubber.addEventListener('pointerdown', (e) => {
+      scrubber.setPointerCapture(e.pointerId);
+      this.isDragging = true;
+      scrubber.classList.add('is-dragging');
+      this.wasPlayingBeforeDrag = this.isPlaying;
+      if (this.isPlaying) this.pause();
+      const { time } = timeFromClientX(e.clientX);
+      this.seek(time);
+      updateTooltip(e.clientX);
+    });
+
+    scrubber.addEventListener('pointermove', (e) => {
+      updateTooltip(e.clientX);
+      if (!this.isDragging) return;
+      const { time } = timeFromClientX(e.clientX);
+      this.seek(time);
+    });
+
+    const endDrag = () => {
+      if (!this.isDragging) return;
+      this.isDragging = false;
+      scrubber.classList.remove('is-dragging');
+      if (this.wasPlayingBeforeDrag) this.play();
+    };
+    scrubber.addEventListener('pointerup', endDrag);
+    scrubber.addEventListener('pointercancel', endDrag);
+    scrubber.addEventListener('pointerleave', () => {
+      if (!this.isDragging) tooltip.classList.add('hidden');
+    });
+
+    // 右側分頁切換
+    this.container.querySelectorAll('.inspector-tab').forEach((tabBtn) => {
+      tabBtn.addEventListener('click', () => this.switchTab(tabBtn.dataset.tab));
+    });
+
+    window.addEventListener('keydown', this._onKeyDown);
+    document.addEventListener('click', this._onDocClick);
+  }
+
+  _handleDocClick(e) {
+    const mixerPop = this.container.querySelector('#mixer-popover');
+    if (mixerPop && !mixerPop.classList.contains('hidden') && !e.target.closest('.mixer-anchor')) {
+      mixerPop.classList.add('hidden');
+    }
+  }
+
+  _handleKeyDown(e) {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+    if (!document.querySelector('#export-modal')?.classList.contains('hidden')) return;
+    if (!document.querySelector('#prompt-modal')?.classList.contains('hidden')) return;
+
+    if (e.code === 'Space') {
+      e.preventDefault();
+      this.togglePlay();
+    } else if (e.code === 'ArrowLeft') {
+      e.preventDefault();
+      if (e.shiftKey) this.seek(this.currentTime - 1);
+      else this.stepFrame(-1);
+    } else if (e.code === 'ArrowRight') {
+      e.preventDefault();
+      if (e.shiftKey) this.seek(this.currentTime + 1);
+      else this.stepFrame(1);
+    } else if (e.key === 'f' || e.key === 'F') {
+      e.preventDefault();
+      this.toggleFullscreen();
+    } else if (e.key === 'm' || e.key === 'M') {
+      e.preventDefault();
+      this.toggleMute();
+    } else if (e.key === 'c' || e.key === 'C') {
+      e.preventDefault();
+      const sel = this.container.querySelector('#subtitle-mode-select');
+      this.subtitleMode = this.subtitleMode === 'off' ? 'auto' : 'off';
+      if (sel) sel.value = this.subtitleMode;
+      this.renderFrame(this.currentTime);
+    }
+  }
+
+  _setupCanvasSizing() {
+    const frame = this.container.querySelector('#theater-frame');
+    const canvas = this.container.querySelector('#player-canvas');
+    if (!frame || !canvas) return;
+
+    const resize = () => {
+      const rect = frame.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const scale = Math.min(rect.width / this.env.width, rect.height / this.env.height);
+      const cssW = Math.max(160, Math.floor(this.env.width * scale));
+      const cssH = Math.max(120, Math.floor(this.env.height * scale));
+      canvas.style.width = `${cssW}px`;
+      canvas.style.height = `${cssH}px`;
+
+      // 上限鎖定邏輯解析度以維持 60fps 流暢度
+      const bufW = Math.min(this.env.width, Math.round(cssW * dpr));
+      const bufH = Math.min(this.env.height, Math.round(cssH * dpr));
+      if (canvas.width !== bufW || canvas.height !== bufH) {
+        canvas.width = bufW;
+        canvas.height = bufH;
+      }
+      this.renderFrame(this.currentTime);
+    };
+
+    this.resizeObserver = new ResizeObserver(resize);
+    this.resizeObserver.observe(frame);
+    resize();
+  }
+
+  renderFrame(t) {
+    const canvas = this.container.querySelector('#player-canvas');
+    if (!canvas || !this.videoModule) return;
+    const ctx = canvas.getContext('2d');
+    const { width, height } = this.env;
+
+    ctx.save();
+    ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    this.videoModule.render(ctx, t, this.env, this.renderState);
+
+    if (this.subtitleMode !== 'off' && this.subtitles.length) {
+      const sub = getActiveSubtitle(this.subtitles, t);
+      if (sub) {
+        drawSubtitleOverlay(ctx, width, height, sub, { theme: this.theme, style: this.subtitleMode });
+      }
+    }
+    ctx.restore();
+  }
+
+  async play() {
+    if (this.isPlaying) return;
+    if (this.currentTime >= this.env.duration - 0.01) {
+      this.currentTime = 0;
+    }
+    this.isPlaying = true;
+    this.lastPerf = performance.now();
+    this._syncPlayStateUI();
+
+    await this.audio.start(this.currentTime, this.playbackRate);
+    // 若剛好從 0 秒起播，觸發時間 0 的開場音效
+    if (this.currentTime === 0) {
+      this.audio.triggerCuesInRange(this.audioCues, -0.001, 0.001);
+    }
+
+    const tick = (now) => {
+      if (!this.isPlaying) return;
+      const dt = Math.min(0.1, (now - this.lastPerf) / 1000) * this.playbackRate;
+      this.lastPerf = now;
+
+      const prevT = this.currentTime;
+      let nextT = prevT + dt;
+
+      if (nextT >= this.env.duration) {
+        this.audio.triggerCuesInRange(this.audioCues, prevT, this.env.duration);
+        if (this.loop) {
+          this.currentTime = 0;
+          this.renderFrame(0);
+          this._syncReadout();
+          this.audio.start(0, this.playbackRate);
+          this.audio.triggerCuesInRange(this.audioCues, -0.001, 0.001);
+          this.rafId = requestAnimationFrame(tick);
+          return;
+        }
+        this.currentTime = this.env.duration;
+        this.renderFrame(this.currentTime);
+        this._syncReadout();
+        this.pause();
+        return;
+      }
+
+      this.currentTime = nextT;
+      this.audio.triggerCuesInRange(this.audioCues, prevT, nextT);
+      this.renderFrame(nextT);
+      this._syncReadout();
+      this.rafId = requestAnimationFrame(tick);
+    };
+
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  pause() {
+    this.isPlaying = false;
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.audio.stop();
+    this._syncPlayStateUI();
+  }
+
+  togglePlay() {
+    if (this.isPlaying) this.pause();
+    else this.play();
+  }
+
+  seek(targetSeconds) {
+    const t = clamp(Number(targetSeconds) || 0, 0, this.env.duration);
+    this.currentTime = t;
+    this.renderFrame(t);
+    this._syncReadout();
+    this._syncPlayStateUI();
+    if (this.isPlaying) {
+      this.audio.start(t, this.playbackRate);
+    }
+  }
+
+  stepFrame(delta) {
+    if (this.isPlaying) this.pause();
+    const fps = this.env.fps || 60;
+    const currentFrame = Math.round(this.currentTime * fps);
+    const maxFrame = Math.round(this.env.duration * fps);
+    const nextFrame = clamp(currentFrame + delta, 0, maxFrame);
+    this.seek(nextFrame / fps);
+  }
+
+  setSpeed(rate) {
+    this.playbackRate = rate;
+    this.audio.setPlaybackRate(rate);
+    const sel = this.container.querySelector('#speed-select');
+    if (sel) sel.value = String(rate);
+  }
+
+  toggleMute() {
+    this.audio.setMuted(!this.audio.muted);
+    const btn = this.container.querySelector('#mixer-toggle-btn');
+    if (btn) btn.textContent = this.audio.muted ? '已靜音' : '音量';
+    this.app.showToast(this.audio.muted ? '已靜音' : '已恢復音效');
+  }
+
+  toggleFullscreen() {
+    const frame = this.container.querySelector('#theater-frame');
+    if (!frame) return;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else frame.requestFullscreen?.().catch(() => {});
+  }
+
+  _getChapterAt(t) {
+    for (let i = 0; i < this.chapters.length; i++) {
+      const ch = this.chapters[i];
+      if (t >= ch.start && (t < ch.end || i === this.chapters.length - 1)) {
+        return { ...ch, index: i };
+      }
+    }
+    return this.chapters[0] ? { ...this.chapters[0], index: 0 } : null;
+  }
+
+  _syncPlayStateUI() {
+    const label = this.container.querySelector('#play-pause-label');
+    if (label) label.textContent = this.isPlaying ? '⏸ 暫停' : '▶ 播放';
+    const overlay = this.container.querySelector('#stage-play-overlay');
+    if (overlay) overlay.classList.toggle('is-visible', !this.isPlaying && this.currentTime < 0.01);
+  }
+
+  _syncReadout() {
+    const pct = clamp(this.currentTime / Math.max(0.001, this.env.duration), 0, 1) * 100;
+    const fill = this.container.querySelector('#scrubber-fill');
+    const thumb = this.container.querySelector('#scrubber-thumb');
+    const wrap = this.container.querySelector('#scrubber-wrap');
+    if (fill) fill.style.width = `${pct}%`;
+    if (thumb) thumb.style.left = `${pct}%`;
+    if (wrap) wrap.setAttribute('aria-valuenow', this.currentTime.toFixed(2));
+
+    const cur = formatTimecode(this.currentTime, this.env.fps);
+    const tot = formatTimecode(this.env.duration, this.env.fps);
+    const timeEl = this.container.querySelector('#timecode-text');
+    const frameEl = this.container.querySelector('#frame-text');
+    if (timeEl) timeEl.textContent = `${cur.text} / ${tot.text}`;
+    if (frameEl) frameEl.textContent = `F${cur.frame} / ${tot.frame}`;
+
+    const ch = this._getChapterAt(this.currentTime);
+    const chLabel = this.container.querySelector('#active-chapter-label');
+    if (ch && chLabel) chLabel.textContent = `分鏡 ${ch.index + 1}：${ch.title}`;
+
+    // 同步高亮右側字幕或分鏡清單
+    if (this.activeTab === 'subtitles') {
+      const activeSub = getActiveSubtitle(this.subtitles, this.currentTime);
+      const nextIdx = activeSub ? activeSub.index : -1;
+      if (nextIdx !== this.lastActiveSubIndex) {
+        this.lastActiveSubIndex = nextIdx;
+        this.container.querySelectorAll('[data-sub-index]').forEach((el) => {
+          const isCur = Number(el.dataset.subIndex) === nextIdx;
+          el.classList.toggle('is-active', isCur);
+          if (isCur && this.isPlaying) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        });
+      }
+    } else if (this.activeTab === 'chapters') {
+      const nextChIdx = ch ? ch.index : -1;
+      if (nextChIdx !== this.lastActiveChapterIndex) {
+        this.lastActiveChapterIndex = nextChIdx;
+        this.container.querySelectorAll('[data-ch-index]').forEach((el) => {
+          el.classList.toggle('is-active', Number(el.dataset.chIndex) === nextChIdx);
+        });
+      }
+    }
+  }
+
+  switchTab(tab) {
+    this.activeTab = tab;
+    this.lastActiveSubIndex = -2;
+    this.lastActiveChapterIndex = -2;
+    this.container.querySelectorAll('.inspector-tab').forEach((btn) => {
+      const active = btn.dataset.tab === tab;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    this.renderInspectorTab();
+    this._syncReadout();
+  }
+
+  renderInspectorTab() {
+    const body = this.container.querySelector('#inspector-body');
+    if (!body) return;
+
+    if (this.activeTab === 'subtitles') {
+      if (!this.subtitles.length) {
+        body.innerHTML = '<p class="modal-subtitle">這支影片尚未設定時間軸字幕。</p>';
+        return;
+      }
+      body.innerHTML = `
+        <div class="inspector-toolbar">
+          <span>共 ${this.subtitles.length} 句（點擊即跳轉）</span>
+          <button type="button" class="btn btn-sm" id="download-srt-btn">下載 .srt</button>
+        </div>
+        ${this.subtitles.map((sub, idx) => `
+          <button type="button" class="cue-item" data-sub-index="${idx}" data-seek="${sub.start}">
+            <span class="cue-time">${formatTimecode(sub.start, this.env.fps).text}</span>
+            <span class="cue-text">${escapeHtml(String(sub.text || '').replace(/\*\*/g, ''))}</span>
+          </button>
+        `).join('')}
+      `;
+      body.querySelector('#download-srt-btn').addEventListener('click', () => {
+        const blob = new Blob([exportToSRT(this.subtitles)], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${this.meta.id}.srt`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        this.app.showToast('已下載 .srt 字幕檔');
+      });
+      body.querySelectorAll('[data-seek]').forEach((el) => {
+        el.addEventListener('click', () => this.seek(Number(el.dataset.seek)));
+      });
+      return;
+    }
+
+    if (this.activeTab === 'chapters') {
+      body.innerHTML = `
+        <div class="inspector-toolbar">
+          <span>分鏡段落（${this.chapters.length}）</span>
+          <span>點擊跳轉</span>
+        </div>
+        ${this.chapters.map((ch, idx) => `
+          <button type="button" class="cue-item" data-ch-index="${idx}" data-seek="${ch.start}">
+            <span class="cue-time">${formatTimecode(ch.start, this.env.fps).text}</span>
+            <span class="cue-text">
+              ${idx + 1}. ${escapeHtml(ch.title)}
+              <span class="cue-sub">長度 ${(ch.end - ch.start).toFixed(1)} 秒</span>
+            </span>
+          </button>
+        `).join('')}
+
+        <div class="inspector-toolbar" style="margin-top: 8px;">
+          <span>音效事件點（${this.audioCues.length}）</span>
+          <span>SFX</span>
+        </div>
+        ${this.audioCues.map((cue) => `
+          <button type="button" class="cue-item" data-seek="${cue.at}">
+            <span class="cue-time">${formatTimecode(cue.at, this.env.fps).text}</span>
+            <span class="cue-text"><code>${escapeHtml(cue.sfx)}</code> <span class="cue-sub">gain ${cue.gain ?? 0.45} · pitch ${cue.pitch ?? 1.0}</span></span>
+          </button>
+        `).join('')}
+      `;
+      body.querySelectorAll('[data-seek]').forEach((el) => {
+        el.addEventListener('click', () => this.seek(Number(el.dataset.seek)));
+      });
+      return;
+    }
+
+    if (this.activeTab === 'info') {
+      const currentStatus = this.app.getEffectiveStatus(this.meta);
+      const gen = this.meta.generation || {};
+      body.innerHTML = `
+        <div class="info-section">
+          <span class="info-label">狀態標記（本機覆寫預覽）</span>
+          <select id="player-status-select" class="filter-select">
+            <option value="published" ${currentStatus === 'published' ? 'selected' : ''}>已完成 (published)</option>
+            <option value="draft" ${currentStatus === 'draft' ? 'selected' : ''}>草稿 (draft)</option>
+            <option value="archived" ${currentStatus === 'archived' ? 'selected' : ''}>封存 (archived)</option>
+          </select>
+        </div>
+
+        <div class="info-section">
+          <div class="inspector-toolbar" style="padding-bottom:0; border:none;">
+            <span class="info-label">生成提示詞（Prompt）</span>
+            <button type="button" class="btn btn-sm" id="copy-video-prompt-btn">複製</button>
+          </div>
+          <div class="prompt-box">${escapeHtml(gen.prompt || '（未填寫）')}</div>
+        </div>
+
+        <div class="info-section">
+          <span class="info-label">創作筆記與模型</span>
+          <div class="prompt-box"><strong>模型：</strong>${escapeHtml(gen.model || '未註明')}\n${escapeHtml(gen.notes || this.meta.description || '')}</div>
+        </div>
+
+        <div class="info-section">
+          <span class="info-label">技術規格</span>
+          <div class="spec-grid">
+            <div class="spec-cell"><span class="spec-cell-k">比例 / 解析度</span><span class="spec-cell-v">${escapeHtml(this.meta.aspectRatio)} (${this.env.width}×${this.env.height})</span></div>
+            <div class="spec-cell"><span class="spec-cell-k">幀率 / 時長</span><span class="spec-cell-v">${this.env.fps} fps · ${this.env.duration}s</span></div>
+            <div class="spec-cell"><span class="spec-cell-k">美學主題</span><span class="spec-cell-v">${escapeHtml(this.theme.name)}</span></div>
+            <div class="spec-cell"><span class="spec-cell-k">背景氛圍音</span><span class="spec-cell-v">${escapeHtml(this.meta.audio?.bgm?.preset || 'none')}</span></div>
+          </div>
+        </div>
+
+        <div class="info-section">
+          <span class="info-label">標籤</span>
+          <div class="tag-list">
+            ${(this.meta.tags || []).map((t) => `<span class="tag-chip">#${escapeHtml(t)}</span>`).join('')}
+          </div>
+        </div>
+      `;
+
+      body.querySelector('#player-status-select').addEventListener('change', (e) => {
+        const nextStatus = e.target.value;
+        this.app.setLocalStatus(this.meta.id, nextStatus);
+        const badge = this.container.querySelector('#player-status-badge');
+        if (badge) {
+          badge.className = `status-badge status-${nextStatus}`;
+          badge.textContent = STATUS_LABELS[nextStatus] || nextStatus;
+        }
+        this.app.showToast(`已更新本機狀態標記為「${STATUS_LABELS[nextStatus]}」`);
+      });
+
+      body.querySelector('#copy-video-prompt-btn').addEventListener('click', () => {
+        this.app.copyText(gen.prompt || '', '已複製此影片的生成 Prompt');
+      });
+      return;
+    }
+
+    if (this.activeTab === 'source') {
+      const code = this.activeSourceFile === 'videoJs' ? this.sourceFiles.videoJs : this.sourceFiles.metaJson;
+      body.innerHTML = `
+        <div class="inspector-toolbar">
+          <div class="pill-group">
+            <button type="button" class="pill-btn ${this.activeSourceFile === 'videoJs' ? 'is-active' : ''}" data-src="videoJs">video.js</button>
+            <button type="button" class="pill-btn ${this.activeSourceFile === 'metaJson' ? 'is-active' : ''}" data-src="metaJson">meta.json</button>
+          </div>
+          <button type="button" class="btn btn-sm" id="copy-source-btn">複製原始碼</button>
+        </div>
+        <pre class="source-code-box">${escapeHtml(code)}</pre>
+      `;
+      body.querySelectorAll('[data-src]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.activeSourceFile = btn.dataset.src;
+          this.renderInspectorTab();
+        });
+      });
+      body.querySelector('#copy-source-btn').addEventListener('click', () => {
+        this.app.copyText(code, `已複製 ${this.activeSourceFile === 'videoJs' ? 'video.js' : 'meta.json'}`);
+      });
+    }
+  }
+
+  openExportModal() {
+    if (this.isPlaying) this.pause();
+    const modal = document.querySelector('#export-modal');
+    const body = document.querySelector('#export-modal-body');
+    const hint = document.querySelector('#export-format-hint');
+    const fmt = getSupportedExportFormat();
+
+    hint.textContent = fmt
+      ? `偵測到瀏覽器支援格式：${fmt.label}（.${fmt.ext}），將以即時決定性時間軸混合畫面、字幕與三軌音訊錄製。`
+      : '此瀏覽器目前不支援 MediaRecorder 錄製。';
+
+    body.innerHTML = `
+      <div class="form-field">
+        <label for="export-scale-select">輸出解析度</label>
+        <select id="export-scale-select" class="filter-select">
+          <option value="1">原生高畫質（${this.env.width} × ${this.env.height}）</option>
+          <option value="0.667">快速輕量（約 720p）</option>
+        </select>
+      </div>
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="export-subtitles-check" ${this.subtitles.length && this.subtitleMode !== 'off' ? 'checked' : ''}>
+        <span>將字幕燒錄進匯出影片</span>
+      </label>
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="export-audio-check" checked>
+        <span>包含三軌音訊混音（SFX 音效 ＋ BGM ＋ 旁白）</span>
+      </label>
+
+      <div class="hidden" id="export-progress-area">
+        <div class="mixer-row-head" style="margin-bottom:6px;">
+          <span id="export-status-text">正在錄製中…</span>
+          <span id="export-pct-text">0%</span>
+        </div>
+        <div class="progress-bar-outer"><div class="progress-bar-inner" id="export-progress-bar"></div></div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn" id="export-cancel-btn">關閉</button>
+        <button type="button" class="btn btn-primary" id="export-start-btn" ${fmt ? '' : 'disabled'}>開始錄製並下載</button>
+      </div>
+    `;
+
+    modal.classList.remove('hidden');
+
+    const closeModal = () => {
+      if (this.exportAbortController) {
+        this.exportAbortController.abort();
+        this.exportAbortController = null;
+      }
+      modal.classList.add('hidden');
+    };
+
+    document.querySelector('#close-export-modal-btn').onclick = closeModal;
+    body.querySelector('#export-cancel-btn').onclick = closeModal;
+
+    body.querySelector('#export-start-btn').onclick = async () => {
+      const scale = Number(body.querySelector('#export-scale-select').value);
+      const burnSubtitles = body.querySelector('#export-subtitles-check').checked;
+      const includeAudio = body.querySelector('#export-audio-check').checked;
+      const startBtn = body.querySelector('#export-start-btn');
+      const cancelBtn = body.querySelector('#export-cancel-btn');
+      const progArea = body.querySelector('#export-progress-area');
+      const progBar = body.querySelector('#export-progress-bar');
+      const pctText = body.querySelector('#export-pct-text');
+      const statusText = body.querySelector('#export-status-text');
+
+      startBtn.disabled = true;
+      cancelBtn.textContent = '取消錄製';
+      progArea.classList.remove('hidden');
+      this.exportAbortController = new AbortController();
+
+      try {
+        const res = await exportVideoToFile({
+          meta: this.meta,
+          videoModule: this.videoModule,
+          subtitles: this.subtitles,
+          videoBaseUrl: `./videos/${this.videoId}`,
+          scale,
+          burnSubtitles,
+          subtitleStyle: this.subtitleMode === 'off' ? 'auto' : this.subtitleMode,
+          includeAudio,
+          volumes: { ...this.audio.volumes },
+          signal: this.exportAbortController.signal,
+          onProgress: (p, cur, dur) => {
+            const pct = Math.round(p * 100);
+            progBar.style.width = `${pct}%`;
+            pctText.textContent = `${pct}%`;
+            statusText.textContent = `錄製中 · ${cur.toFixed(1)}s / ${dur.toFixed(1)}s`;
+          },
+        });
+        this.exportAbortController = null;
+        modal.classList.add('hidden');
+        this.app.showToast(`匯出完成：${res.filename}`);
+      } catch (err) {
+        this.exportAbortController = null;
+        if (err?.name === 'AbortError') {
+          this.app.showToast('已取消影片匯出');
+        } else {
+          console.error('匯出失敗:', err);
+          this.app.showToast(`匯出失敗：${err.message || err}`);
+          startBtn.disabled = false;
+          cancelBtn.textContent = '關閉';
+        }
+      }
+    };
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "000-studio-welcome",
+  "title": "CodeReel Studio 引擎校準片",
+  "subtitle": "決定性時間軸、分鏡排程、合成音效與字幕同步測試",
+  "description": "驗證核心動畫引擎與劇院播放器的標準測試片，涵蓋 3 段分鏡、虛擬運鏡、流程節點、動態指標與 8 個程式合成音效點。",
+  "status": "draft",
+  "featured": true,
+  "category": "系統測試",
+  "tags": ["引擎校準", "決定性渲染", "測試片"],
+  "aspectRatio": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "duration": 12,
+  "posterTime": 2.2,
+  "theme": "cinema-dark",
+  "hasVoiceover": false,
+  "audio": {
+    "bgm": { "preset": "ambient-tech", "volume": 0.24 },
+    "voiceover": null
+  },
+  "createdAt": "2026-11-28",
+  "generation": {
+    "model": "Antigravity Agent",
+    "prompt": "製作一支 12 秒的 CodeReel Studio 引擎校準測試片，驗證分鏡時間軸、元件排版、音效打點與字幕疊加功能。",
+    "notes": "Phase 2 內建校準片（預設標記為草稿），用來驗證片庫縮圖、播放器進度條拖曳、逐格步進與匯出流程。"
+  }
+}
