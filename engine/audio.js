@@ -84,12 +84,17 @@ export class AudioEngine {
     this.bgmBaseVolume = 0.28;
     this.voiceBuffer = null;
     this.externalBgmBuffer = null;
+    this.voiceMedia = null;
+    this.bgmMedia = null;
 
     this.activeVoiceSource = null;
     this.activeBgmSource = null;
+    this.activeSfxNodes = new Set();
     this.bgmPadTimer = null;
     this.bgmPadNodes = [];
     this.bgmChordIndex = 0;
+    this.bgmStepMediaRemaining = 0;
+    this.bgmLastSchedulePerf = 0;
     this.isPlaying = false;
     this.playbackRate = 1;
     this.isDucked = false;
@@ -115,7 +120,7 @@ export class AudioEngine {
     }
 
     this._applyGains();
-    this.noiseBuffer = this._createNoiseBuffer(1.5);
+    this.noiseBuffer = this._createNoiseBuffer(2.5);
     return this.ctx;
   }
 
@@ -186,53 +191,153 @@ export class AudioEngine {
     this._applyGains();
   }
 
+  _releaseMedia(media) {
+    if (!media) return;
+    try {
+      media.el.pause();
+      if (media.onEnded) media.el.removeEventListener('ended', media.onEnded);
+      media.el.removeAttribute('src');
+      media.el.load();
+    } catch {}
+    if (media.source) {
+      try { media.source.disconnect(); } catch {}
+    }
+    if (media.blobUrl) {
+      try { URL.revokeObjectURL(media.blobUrl); } catch {}
+    }
+  }
+
+  _configurePitchPreservation(el) {
+    if ('preservesPitch' in el) el.preservesPitch = true;
+    if ('mozPreservesPitch' in el) el.mozPreservesPitch = true;
+    if ('webkitPreservesPitch' in el) el.webkitPreservesPitch = true;
+  }
+
   /** 載入影片音訊設定（BGM 預設或外部音檔、旁白音檔） */
   async configure(audioConfig = {}, baseUrl = '') {
     this.stop();
+    this._releaseMedia(this.voiceMedia);
+    this._releaseMedia(this.bgmMedia);
+    this.voiceMedia = null;
+    this.bgmMedia = null;
     this.voiceBuffer = null;
     this.externalBgmBuffer = null;
     this.bgmPreset = audioConfig?.bgm?.preset || 'none';
     this.bgmBaseVolume = audioConfig?.bgm?.volume ?? 0.3;
 
-    const loadAudio = async (relativePath) => {
+    const resolveUrl = (relativePath) => {
       if (!relativePath) return null;
-      const url = relativePath.startsWith('http') || relativePath.startsWith('/')
+      return relativePath.startsWith('http') || relativePath.startsWith('/')
         ? relativePath
         : `${baseUrl.replace(/\/$/, '')}/${relativePath.replace(/^\//, '')}`;
+    };
+
+    const loadAudio = async (relativePath, { loop = false } = {}) => {
+      const url = resolveUrl(relativePath);
+      if (!url) return { buffer: null, media: null };
       try {
         const res = await fetch(url);
-        if (!res.ok) return null;
+        if (!res.ok) return { buffer: null, media: null };
+
+        // 即時播放器優先使用 <audio> + preservesPitch，達成外部人聲／音樂變速不變調
+        if (this.outputToSpeakers && typeof Audio !== 'undefined') {
+          const blob = await res.blob();
+          const blobUrl = URL.createObjectURL(blob);
+          const el = new Audio();
+          el.preload = 'auto';
+          el.loop = loop;
+          this._configurePitchPreservation(el);
+          el.src = blobUrl;
+
+          const duration = await new Promise((resolve) => {
+            let done = false;
+            const finish = (dur) => {
+              if (done) return;
+              done = true;
+              resolve(Number.isFinite(dur) ? dur : 0);
+            };
+            el.addEventListener('loadedmetadata', () => finish(el.duration), { once: true });
+            el.addEventListener('error', () => finish(0), { once: true });
+            window.setTimeout(() => finish(el.duration), 2500);
+          });
+
+          if (duration > 0) {
+            return { buffer: null, media: { el, blobUrl, source: null, duration, onEnded: null } };
+          }
+          // 若 <audio> 元資料無法解析則回退為 AudioBuffer 解碼
+          URL.revokeObjectURL(blobUrl);
+          const arr = await blob.arrayBuffer();
+          const ctx = this.ensureContext();
+          return { buffer: ctx ? await ctx.decodeAudioData(arr) : null, media: null };
+        }
+
         const arr = await res.arrayBuffer();
         const ctx = this.ensureContext();
-        return ctx ? await ctx.decodeAudioData(arr) : null;
+        return { buffer: ctx ? await ctx.decodeAudioData(arr) : null, media: null };
       } catch {
-        return null;
+        return { buffer: null, media: null };
       }
     };
 
     if (audioConfig?.voiceover) {
-      this.voiceBuffer = await loadAudio(audioConfig.voiceover);
+      const loaded = await loadAudio(audioConfig.voiceover, { loop: false });
+      this.voiceBuffer = loaded.buffer;
+      this.voiceMedia = loaded.media;
     }
     if (audioConfig?.bgm?.src) {
-      this.externalBgmBuffer = await loadAudio(audioConfig.bgm.src);
+      const loaded = await loadAudio(audioConfig.bgm.src, { loop: true });
+      this.externalBgmBuffer = loaded.buffer;
+      this.bgmMedia = loaded.media;
     }
     this._applyGains();
   }
 
+  _ensureMediaConnected(media, targetGain) {
+    if (!media || !this.ctx) return false;
+    if (!media.source) {
+      try {
+        media.source = this.ctx.createMediaElementSource(media.el);
+        media.source.connect(targetGain);
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  }
+
   /** 開始同步播放（BGM + 旁白） */
   async start(fromSeconds = 0, playbackRate = 1) {
-    await this.resume();
+    const rate = clamp(Number(playbackRate) || 1, 0.25, 4);
     this.stop();
+    const token = (this._startToken = (this._startToken || 0) + 1);
     this.isPlaying = true;
-    this.playbackRate = playbackRate;
+    this.playbackRate = rate;
 
-    if (!this.ctx) return;
+    await this.resume();
+    if (!this.isPlaying || token !== this._startToken || !this.ctx) return;
 
-    // 1. 旁白音軌
-    if (this.voiceBuffer && fromSeconds < this.voiceBuffer.duration) {
+    // 1. 旁白音軌（播放器優先走 preservesPitch 媒體元素，匯出走 AudioBuffer）
+    if (this.voiceMedia && fromSeconds < this.voiceMedia.duration) {
+      this._ensureMediaConnected(this.voiceMedia, this.voiceGain);
+      const { el } = this.voiceMedia;
+      this._configurePitchPreservation(el);
+      el.playbackRate = rate;
+      try {
+        el.currentTime = Math.max(0, fromSeconds);
+      } catch {}
+      if (this.voiceMedia.onEnded) {
+        el.removeEventListener('ended', this.voiceMedia.onEnded);
+      }
+      this.voiceMedia.onEnded = () => {
+        this.setDucking(false);
+      };
+      el.addEventListener('ended', this.voiceMedia.onEnded, { once: true });
+      this.setDucking(true);
+      el.play().catch(() => {});
+    } else if (this.voiceBuffer && fromSeconds < this.voiceBuffer.duration) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.voiceBuffer;
-      src.playbackRate.value = playbackRate;
+      src.playbackRate.value = rate;
       src.connect(this.voiceGain);
       src.start(0, Math.max(0, fromSeconds));
       this.activeVoiceSource = src;
@@ -248,11 +353,21 @@ export class AudioEngine {
     }
 
     // 2. 背景音樂軌（外部音檔優先，否則程式合成氛圍和弦）
-    if (this.externalBgmBuffer) {
+    if (this.bgmMedia && this.bgmMedia.duration > 0) {
+      this._ensureMediaConnected(this.bgmMedia, this.bgmGain);
+      const { el, duration } = this.bgmMedia;
+      this._configurePitchPreservation(el);
+      el.playbackRate = rate;
+      const offset = ((fromSeconds % duration) + duration) % duration;
+      try {
+        el.currentTime = Math.max(0, offset);
+      } catch {}
+      el.play().catch(() => {});
+    } else if (this.externalBgmBuffer) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.externalBgmBuffer;
       src.loop = true;
-      src.playbackRate.value = playbackRate;
+      src.playbackRate.value = rate;
       src.connect(this.bgmGain);
       const offset = fromSeconds % this.externalBgmBuffer.duration;
       src.start(0, Math.max(0, offset));
@@ -263,13 +378,63 @@ export class AudioEngine {
   }
 
   setPlaybackRate(rate) {
-    this.playbackRate = rate;
-    if (this.activeVoiceSource) this.activeVoiceSource.playbackRate.value = rate;
-    if (this.activeBgmSource) this.activeBgmSource.playbackRate.value = rate;
+    const nextRate = clamp(Number(rate) || 1, 0.25, 4);
+    const prevRate = this.playbackRate || 1;
+    if (nextRate === prevRate) return;
+
+    // 計算程式 BGM 在舊倍速下剩餘的影片時間，再即時依新倍速重新排程
+    const hasProceduralBgm = (
+      this.isPlaying &&
+      !this.bgmMedia &&
+      !this.externalBgmBuffer &&
+      this.bgmPreset &&
+      this.bgmPreset !== 'none' &&
+      Boolean(BGM_PRESETS[this.bgmPreset])
+    );
+
+    let remainingMedia = 0;
+    if (hasProceduralBgm) {
+      const elapsedReal = Math.max(0, (performance.now() - this.bgmLastSchedulePerf) / 1000);
+      remainingMedia = this.bgmStepMediaRemaining - elapsedReal * prevRate;
+    }
+
+    this.playbackRate = nextRate;
+
+    if (this.voiceMedia) {
+      this._configurePitchPreservation(this.voiceMedia.el);
+      this.voiceMedia.el.playbackRate = nextRate;
+    }
+    if (this.bgmMedia) {
+      this._configurePitchPreservation(this.bgmMedia.el);
+      this.bgmMedia.el.playbackRate = nextRate;
+    }
+    if (this.activeVoiceSource) this.activeVoiceSource.playbackRate.value = nextRate;
+    if (this.activeBgmSource) this.activeBgmSource.playbackRate.value = nextRate;
+
+    if (hasProceduralBgm) {
+      const preset = BGM_PRESETS[this.bgmPreset];
+      if (this.bgmPadTimer) {
+        clearTimeout(this.bgmPadTimer);
+        this.bgmPadTimer = null;
+      }
+      this._fadeOutProceduralBgmNodes(0.045);
+      if (remainingMedia <= 0.08) {
+        this._scheduleProceduralChord((this.bgmChordIndex + 1) % preset.chords.length, preset.stepSeconds, false);
+      } else {
+        this._scheduleProceduralChord(this.bgmChordIndex, remainingMedia, true);
+      }
+    }
   }
 
   stop() {
     this.isPlaying = false;
+    this._startToken = (this._startToken || 0) + 1;
+    if (this.voiceMedia) {
+      try { this.voiceMedia.el.pause(); } catch {}
+    }
+    if (this.bgmMedia) {
+      try { this.bgmMedia.el.pause(); } catch {}
+    }
     if (this.activeVoiceSource) {
       try { this.activeVoiceSource.stop(); } catch {}
       this.activeVoiceSource.disconnect();
@@ -280,6 +445,7 @@ export class AudioEngine {
       this.activeBgmSource.disconnect();
       this.activeBgmSource = null;
     }
+    this._stopActiveSfx();
     this._stopProceduralBgm();
     this.setDucking(false);
   }
@@ -288,70 +454,127 @@ export class AudioEngine {
     const preset = BGM_PRESETS[this.bgmPreset];
     if (!preset || !preset.chords.length || !this.ctx) return;
 
-    this.bgmChordIndex = Math.floor(fromSeconds / preset.stepSeconds) % preset.chords.length;
+    const safeFrom = Math.max(0, Number(fromSeconds) || 0);
+    const stepMedia = preset.stepSeconds;
+    const stepIdx = Math.floor(safeFrom / stepMedia);
+    const phase = safeFrom - stepIdx * stepMedia;
+    const chordIndex = stepIdx % preset.chords.length;
+    const firstRemainMedia = Math.max(0.08, stepMedia - phase);
 
-    const triggerChord = () => {
-      if (!this.isPlaying || !this.ctx) return;
-      const chord = preset.chords[this.bgmChordIndex % preset.chords.length];
-      this.bgmChordIndex++;
-
-      const now = this.ctx.currentTime;
-      const dur = preset.stepSeconds + 0.6;
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(preset.cutoff * 0.7, now);
-      filter.frequency.linearRampToValueAtTime(preset.cutoff, now + dur * 0.45);
-      filter.frequency.linearRampToValueAtTime(preset.cutoff * 0.65, now + dur);
-
-      const chordGain = this.ctx.createGain();
-      chordGain.gain.setValueAtTime(0.0001, now);
-      chordGain.gain.linearRampToValueAtTime(0.22 / chord.length, now + 0.8);
-      chordGain.gain.setValueAtTime(0.20 / chord.length, now + dur - 1.1);
-      chordGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-
-      filter.connect(chordGain);
-      chordGain.connect(this.bgmGain);
-
-      const oscs = chord.map((freq, idx) => {
-        const osc = this.ctx.createOscillator();
-        osc.type = preset.wave;
-        osc.frequency.setValueAtTime(freq, now);
-        osc.detune.setValueAtTime((idx - 1.5) * 3.5, now);
-        osc.connect(filter);
-        osc.start(now);
-        osc.stop(now + dur + 0.05);
-        return osc;
-      });
-
-      this.bgmPadNodes.push({ oscs, gain: chordGain, filter });
-      // 定期清理已結束的節點引用
-      if (this.bgmPadNodes.length > 4) this.bgmPadNodes.shift();
-    };
-
-    triggerChord();
-    this.bgmPadTimer = window.setInterval(triggerChord, preset.stepSeconds * 1000);
+    this._scheduleProceduralChord(chordIndex, firstRemainMedia, false);
   }
 
-  _stopProceduralBgm() {
-    if (this.bgmPadTimer) {
-      clearInterval(this.bgmPadTimer);
+  _scheduleProceduralChord(chordIndex, remainMediaSec, fastAttack = false) {
+    const preset = BGM_PRESETS[this.bgmPreset];
+    if (!this.isPlaying || !this.ctx || !preset || !preset.chords.length) return;
+
+    const rate = clamp(this.playbackRate || 1, 0.25, 4);
+    const chordCount = preset.chords.length;
+    const normalizedIdx = ((chordIndex % chordCount) + chordCount) % chordCount;
+    const chord = preset.chords[normalizedIdx];
+
+    const now = this.ctx.currentTime;
+    const realStep = Math.max(0.05, remainMediaSec / rate);
+    const overlap = Math.min(0.6 / rate, realStep * 0.45);
+    const dur = realStep + overlap;
+    const fadeIn = fastAttack
+      ? Math.min(0.12, dur * 0.2)
+      : Math.min(0.8 / rate, dur * 0.28);
+    const releaseDur = Math.min(1.1 / rate, dur * 0.36);
+    const holdEnd = Math.max(fadeIn + 0.015, dur - releaseDur);
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(preset.cutoff * 0.7, now);
+    filter.frequency.linearRampToValueAtTime(preset.cutoff, now + dur * 0.45);
+    filter.frequency.linearRampToValueAtTime(preset.cutoff * 0.65, now + dur);
+
+    const chordGain = this.ctx.createGain();
+    chordGain.gain.setValueAtTime(0.0001, now);
+    chordGain.gain.linearRampToValueAtTime(0.22 / chord.length, now + fadeIn);
+    chordGain.gain.setValueAtTime(0.20 / chord.length, now + holdEnd);
+    chordGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    filter.connect(chordGain);
+    chordGain.connect(this.bgmGain);
+
+    // 方案 A：依倍速縮放和弦長度與節拍，但維持原始和弦頻率（變速不變調）
+    const oscs = chord.map((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = preset.wave;
+      osc.frequency.setValueAtTime(freq, now);
+      osc.detune.setValueAtTime((idx - 1.5) * 3.5, now);
+      osc.connect(filter);
+      osc.start(now);
+      osc.stop(now + dur + 0.05);
+      return osc;
+    });
+
+    this.bgmPadNodes = this.bgmPadNodes.filter((b) => b.endTime > now);
+    this.bgmPadNodes.push({ oscs, gain: chordGain, filter, endTime: now + dur + 0.05 });
+    if (this.bgmPadNodes.length > 6) this.bgmPadNodes.shift();
+
+    this.bgmChordIndex = normalizedIdx;
+    this.bgmStepMediaRemaining = remainMediaSec;
+    this.bgmLastSchedulePerf = performance.now();
+
+    if (this.bgmPadTimer) clearTimeout(this.bgmPadTimer);
+    this.bgmPadTimer = window.setTimeout(() => {
       this.bgmPadTimer = null;
-    }
+      if (!this.isPlaying) return;
+      this._scheduleProceduralChord((normalizedIdx + 1) % chordCount, preset.stepSeconds, false);
+    }, Math.max(20, Math.round(realStep * 1000)));
+  }
+
+  _fadeOutProceduralBgmNodes(tau = 0.03) {
     if (!this.ctx) {
       this.bgmPadNodes = [];
       return;
     }
     const now = this.ctx.currentTime;
+    const stopOffset = Math.max(0.1, tau * 4);
     for (const bundle of this.bgmPadNodes) {
       try {
         bundle.gain.gain.cancelScheduledValues(now);
-        bundle.gain.gain.setTargetAtTime(0.0001, now, 0.03);
+        bundle.gain.gain.setTargetAtTime(0.0001, now, tau);
         bundle.oscs.forEach((o) => {
-          try { o.stop(now + 0.12); } catch {}
+          try { o.stop(now + stopOffset); } catch {}
         });
       } catch {}
     }
     this.bgmPadNodes = [];
+  }
+
+  _stopProceduralBgm() {
+    if (this.bgmPadTimer) {
+      clearTimeout(this.bgmPadTimer);
+      this.bgmPadTimer = null;
+    }
+    this._fadeOutProceduralBgmNodes(0.03);
+  }
+
+  _registerSfxNode(sourceNode, gainNode) {
+    const entry = { sourceNode, gainNode };
+    this.activeSfxNodes.add(entry);
+    sourceNode.onended = () => {
+      this.activeSfxNodes.delete(entry);
+    };
+  }
+
+  _stopActiveSfx() {
+    if (!this.ctx || !this.activeSfxNodes.size) {
+      this.activeSfxNodes.clear();
+      return;
+    }
+    const now = this.ctx.currentTime;
+    for (const entry of this.activeSfxNodes) {
+      try {
+        entry.gainNode.gain.cancelScheduledValues(now);
+        entry.gainNode.gain.setTargetAtTime(0.0001, now, 0.015);
+        entry.sourceNode.stop(now + 0.06);
+      } catch {}
+    }
+    this.activeSfxNodes.clear();
   }
 
   /**
@@ -362,57 +585,64 @@ export class AudioEngine {
     for (const cue of cues) {
       const at = Number(cue.at);
       if (at > prevTime && at <= currentTime) {
-        this.playSfx(cue.sfx, { gain: cue.gain ?? 0.45, pitch: cue.pitch ?? 1.0 });
+        this.playSfx(cue.sfx, {
+          gain: cue.gain ?? 0.45,
+          pitch: cue.pitch ?? 1.0,
+          rate: this.playbackRate,
+        });
       }
     }
   }
 
-  /** 播放單一程式合成音效 */
-  playSfx(type = 'pop', { gain = 0.45, pitch = 1.0 } = {}) {
+  /** 播放單一程式合成音效（方案 A：依倍速縮放時長與內部間距，維持原音高） */
+  playSfx(type = 'pop', { gain = 0.45, pitch = 1.0, rate = this.playbackRate } = {}) {
     const ctx = this.ensureContext();
     if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
     const vol = clamp(gain, 0.02, 1.2);
     const p = clamp(pitch, 0.4, 2.5);
+    const speed = clamp(Number(rate) || 1, 0.25, 4);
+    const dur = (sec) => Math.max(0.015, sec / speed);
+    const delay = (sec) => sec / speed;
 
     switch (type) {
       case 'whoosh':
-        this._sfxNoiseSweep(now, 0.36, 280 * p, 1900 * p, 260 * p, vol * 0.7);
+        this._sfxNoiseSweep(now, dur(0.36), 280 * p, 1900 * p, 260 * p, vol * 0.7);
         break;
       case 'slide':
-        this._sfxNoiseSweep(now, 0.24, 500 * p, 1250 * p, 350 * p, vol * 0.5);
+        this._sfxNoiseSweep(now, dur(0.24), 500 * p, 1250 * p, 350 * p, vol * 0.5);
         break;
       case 'rise':
-        this._sfxToneSweep(now, 0.52, 'sine', 220 * p, 520 * p, vol * 0.42);
-        this._sfxNoiseSweep(now, 0.48, 300 * p, 1600 * p, 1800 * p, vol * 0.3);
+        this._sfxToneSweep(now, dur(0.52), 'sine', 220 * p, 520 * p, vol * 0.42);
+        this._sfxNoiseSweep(now, dur(0.48), 300 * p, 1600 * p, 1800 * p, vol * 0.3);
         break;
       case 'pop':
-        this._sfxToneSweep(now, 0.11, 'sine', 340 * p, 640 * p, vol * 0.55);
+        this._sfxToneSweep(now, dur(0.11), 'sine', 340 * p, 640 * p, vol * 0.55);
         break;
       case 'tick':
-        this._sfxToneSweep(now, 0.045, 'triangle', 1400 * p, 720 * p, vol * 0.4);
+        this._sfxToneSweep(now, dur(0.045), 'triangle', 1400 * p, 720 * p, vol * 0.4);
         break;
       case 'type':
-        this._sfxToneSweep(now, 0.03, 'triangle', 980 * p, 420 * p, vol * 0.25);
+        this._sfxToneSweep(now, dur(0.03), 'triangle', 980 * p, 420 * p, vol * 0.25);
         break;
       case 'impact':
-        this._sfxToneSweep(now, 0.34, 'sine', 110 * p, 38 * p, vol * 0.8);
-        this._sfxNoiseSweep(now, 0.14, 900 * p, 260 * p, 120 * p, vol * 0.35);
+        this._sfxToneSweep(now, dur(0.34), 'sine', 110 * p, 38 * p, vol * 0.8);
+        this._sfxNoiseSweep(now, dur(0.14), 900 * p, 260 * p, 120 * p, vol * 0.35);
         break;
       case 'chime':
-        this._sfxBell(now, [523.25 * p, 659.25 * p, 1046.5 * p], 0.85, vol * 0.35);
+        this._sfxBell(now, [523.25 * p, 659.25 * p, 1046.5 * p], dur(0.85), vol * 0.35);
         break;
       case 'notify':
-        this._sfxToneSweep(now, 0.14, 'sine', 523.25 * p, 523.25 * p, vol * 0.32);
-        this._sfxToneSweep(now + 0.09, 0.22, 'sine', 783.99 * p, 783.99 * p, vol * 0.34);
+        this._sfxToneSweep(now, dur(0.14), 'sine', 523.25 * p, 523.25 * p, vol * 0.32);
+        this._sfxToneSweep(now + delay(0.09), dur(0.22), 'sine', 783.99 * p, 783.99 * p, vol * 0.34);
         break;
       case 'sparkle':
         [587.33, 739.99, 880, 1174.66].forEach((f, idx) => {
-          this._sfxToneSweep(now + idx * 0.055, 0.32, 'sine', f * p, f * p, vol * 0.24);
+          this._sfxToneSweep(now + delay(idx * 0.055), dur(0.32), 'sine', f * p, f * p, vol * 0.24);
         });
         break;
       default:
-        this._sfxToneSweep(now, 0.1, 'sine', 420 * p, 620 * p, vol * 0.4);
+        this._sfxToneSweep(now, dur(0.1), 'sine', 420 * p, 620 * p, vol * 0.4);
     }
   }
 
@@ -420,16 +650,18 @@ export class AudioEngine {
     const ctx = this.ctx;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
+    const attack = Math.min(0.015, duration * 0.2);
     osc.type = wave;
     osc.frequency.setValueAtTime(Math.max(20, fStart), start);
     osc.frequency.exponentialRampToValueAtTime(Math.max(20, fEnd), start + duration);
 
     g.gain.setValueAtTime(0.0001, start);
-    g.gain.linearRampToValueAtTime(peak, start + Math.min(0.015, duration * 0.2));
+    g.gain.linearRampToValueAtTime(peak, start + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, start + duration);
 
     osc.connect(g);
     g.connect(this.sfxGain);
+    this._registerSfxNode(osc, g);
     osc.start(start);
     osc.stop(start + duration + 0.03);
   }
@@ -439,6 +671,7 @@ export class AudioEngine {
     if (!this.noiseBuffer) return;
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
+    src.loop = true;
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
@@ -455,23 +688,27 @@ export class AudioEngine {
     src.connect(filter);
     filter.connect(g);
     g.connect(this.sfxGain);
+    this._registerSfxNode(src, g);
     src.start(start);
     src.stop(start + duration + 0.04);
   }
 
   _sfxBell(start, freqs, duration, peak) {
     const ctx = this.ctx;
+    const attack = Math.min(0.012, duration * 0.15);
     freqs.forEach((f, idx) => {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(f, start);
       const partialGain = peak / (idx + 1);
+      const decayEnd = Math.max(attack + 0.01, duration / (1 + idx * 0.35));
       g.gain.setValueAtTime(0.0001, start);
-      g.gain.linearRampToValueAtTime(partialGain, start + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, start + duration / (1 + idx * 0.35));
+      g.gain.linearRampToValueAtTime(partialGain, start + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + decayEnd);
       osc.connect(g);
       g.connect(this.sfxGain);
+      this._registerSfxNode(osc, g);
       osc.start(start);
       osc.stop(start + duration + 0.05);
     });
@@ -479,6 +716,10 @@ export class AudioEngine {
 
   destroy() {
     this.stop();
+    this._releaseMedia(this.voiceMedia);
+    this._releaseMedia(this.bgmMedia);
+    this.voiceMedia = null;
+    this.bgmMedia = null;
     if (this.ctx && this.ctx.state !== 'closed') {
       this.ctx.close().catch(() => {});
     }

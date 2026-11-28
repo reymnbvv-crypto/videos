@@ -17,10 +17,14 @@
 - **Phase 4 — 全站端對端與視覺自檢精修（完成）**：
   - 通過 `scripts/verify.py --all` 零 Console/Page/HTTP 錯誤驗證。
   - 依 Contact Sheet 審查結果精修：圓環副標內邊距、直式短影音指標卡片留白、專注力曲線 C1 平滑連續函式、影片封面時間點最佳化與 `.gitignore` 清理。
+- **播放器音訊倍速與全螢幕 HUD 修復（完成）**：
+  - 音訊引擎改採「變速不變調（方案 A）」：程式合成 SFX 時長與內部延遲、程式 BGM 和弦節拍與即時變速重排皆依 `playbackRate` 縮放且保留原音高；外部人聲／BGM 於即時播放器優先以 `<audio>` + `preservesPitch` 接入 Web Audio；雜訊緩衝區改為循環避免慢放截斷。
+  - 全螢幕目標改為同時包裹畫布與控制列的 `#stage-viewport`，全螢幕下控制列化為底部漸層懸浮 HUD（附明確「退出全螢幕」圖示與文字），播放中靜止 2.5 秒自動淡出與隱藏游標，移動滑鼠即浮現，暫停／懸停控制列／拖曳進度條／開啟音量或下拉選單時維持常駐。
 
 ## 3. 進行中與待辦事項（Next Steps）
+- [ ] **人聲配音工具鏈完善（`edge-tts` 全自動路線）**：確認 `edge-tts` 與 `ffmpeg` 環境並補強 `scripts/tts.py` 無 `ffmpeg` 時的靜音對拍補償與動態 Ducking。
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
 - [ ] **持續創作**：透過 Antigravity Remote 依 `docs/DIRECTOR.md` 製作更多不同主題、主題風格與比例（如 `1:1`、`21:9`）或加配 TTS 旁白的程式碼影片。
 
 ## 4. 活躍文件導航
-- 無臨時規劃檔（全 4 階段均已完成並驗證通過）。
+- 無臨時規劃檔。

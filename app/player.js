@@ -62,8 +62,14 @@ export class PlayerController {
     this.lastActiveChapterIndex = -2;
     this.exportAbortController = null;
 
+    this.isFullscreen = false;
+    this.hudHideTimer = null;
+    this.isPointerOverControls = false;
+    this.lastPointerPos = { x: -1, y: -1 };
+
     this._onKeyDown = this._handleKeyDown.bind(this);
     this._onDocClick = this._handleDocClick.bind(this);
+    this._onFullscreenChange = this._handleFullscreenChange.bind(this);
   }
 
   async mount(videoId) {
@@ -123,6 +129,7 @@ export class PlayerController {
     this._setupCanvasSizing();
     this.renderFrame(0);
     this._syncReadout();
+    this._syncFullscreenUI();
     this._exposeQaHook();
   }
 
@@ -139,10 +146,15 @@ export class PlayerController {
       this.exportAbortController.abort();
       this.exportAbortController = null;
     }
+    this._clearHudHideTimer();
+    this.isFullscreen = false;
+    this.isPointerOverControls = false;
     this.audio?.destroy();
     this.isPlaying = false;
     window.removeEventListener('keydown', this._onKeyDown);
     document.removeEventListener('click', this._onDocClick);
+    document.removeEventListener('fullscreenchange', this._onFullscreenChange);
+    document.removeEventListener('webkitfullscreenchange', this._onFullscreenChange);
     delete window.__CODEREEL_PLAYER__;
   }
 
@@ -162,6 +174,8 @@ export class PlayerController {
         frame: Math.round(this.currentTime * this.env.fps),
         isPlaying: this.isPlaying,
         playbackRate: this.playbackRate,
+        audioPlaybackRate: this.audio?.playbackRate ?? 1,
+        isFullscreen: this.isFullscreen,
         chaptersCount: this.chapters.length,
         subtitlesCount: this.subtitles.length,
         audioCuesCount: this.audioCues.length,
@@ -206,91 +220,95 @@ export class PlayerController {
       <div class="player-workspace">
         <!-- 左側：放映舞台與精準控制列 -->
         <div class="stage-column">
-          <div class="theater-frame ${isPortrait ? 'is-portrait' : ''}" id="theater-frame">
-            <canvas class="player-canvas" id="player-canvas" aria-label="影片播放畫布"></canvas>
-            <div class="stage-play-overlay is-visible" id="stage-play-overlay">
-              <div class="stage-play-circle">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"></polygon></svg>
-              </div>
-            </div>
-          </div>
-
-          <div class="transport-deck">
-            <div class="scrubber-wrap" id="scrubber-wrap" role="slider" aria-label="影片時間軸" aria-valuemin="0" aria-valuemax="${this.env.duration}" aria-valuenow="0" tabindex="0">
-              <div class="scrubber-tooltip hidden" id="scrubber-tooltip"></div>
-              <div class="scrubber-track" id="scrubber-track">
-                <div class="scrubber-fill" id="scrubber-fill"></div>
-                <div class="scrubber-chapters" id="scrubber-chapters">
-                  ${this.chapters.slice(1).map((ch) => {
-                    const leftPct = clamp(ch.start / this.env.duration, 0, 1) * 100;
-                    return `<span class="scrubber-chapter-divider" style="left:${leftPct.toFixed(3)}%"></span>`;
-                  }).join('')}
+          <div class="stage-viewport" id="stage-viewport">
+            <div class="theater-frame ${isPortrait ? 'is-portrait' : ''}" id="theater-frame">
+              <canvas class="player-canvas" id="player-canvas" aria-label="影片播放畫布"></canvas>
+              <div class="stage-play-overlay is-visible" id="stage-play-overlay">
+                <div class="stage-play-circle">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"></polygon></svg>
                 </div>
-                <div class="scrubber-thumb" id="scrubber-thumb"></div>
-              </div>
-              <div class="chapter-bar-label">
-                <span class="active-chapter-name" id="active-chapter-label">${escapeHtml(this.chapters[0]?.title || '主時間軸')}</span>
-                <span>${this.chapters.length ? `共 ${this.chapters.length} 個分鏡 · ` : ''}${this.audioCues.length} 個音效點</span>
               </div>
             </div>
 
-            <div class="transport-controls">
-              <div class="transport-left">
-                <button type="button" class="btn btn-primary btn-sm" id="play-pause-btn" title="播放 / 暫停 (Space)">
-                  <span id="play-pause-label">▶ 播放</span>
-                </button>
-                <button type="button" class="btn btn-icon" id="prev-frame-btn" title="上一格 (←)">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="19 20 9 12 19 4 19 20"></polygon><line x1="5" y1="19" x2="5" y2="5"></line></svg>
-                </button>
-                <button type="button" class="btn btn-icon" id="next-frame-btn" title="下一格 (→)">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg>
-                </button>
-                <div class="timecode-readout" id="timecode-readout">
-                  <span id="timecode-text">00:00.00 / ${formatTimecode(this.env.duration, this.env.fps).text}</span>
-                  <span class="timecode-frame" id="frame-text">F0 / ${Math.round(this.env.duration * this.env.fps)}</span>
+            <div class="transport-deck" id="transport-deck">
+              <div class="scrubber-wrap" id="scrubber-wrap" role="slider" aria-label="影片時間軸" aria-valuemin="0" aria-valuemax="${this.env.duration}" aria-valuenow="0" tabindex="0">
+                <div class="scrubber-tooltip hidden" id="scrubber-tooltip"></div>
+                <div class="scrubber-track" id="scrubber-track">
+                  <div class="scrubber-fill" id="scrubber-fill"></div>
+                  <div class="scrubber-chapters" id="scrubber-chapters">
+                    ${this.chapters.slice(1).map((ch) => {
+                      const leftPct = clamp(ch.start / this.env.duration, 0, 1) * 100;
+                      return `<span class="scrubber-chapter-divider" style="left:${leftPct.toFixed(3)}%"></span>`;
+                    }).join('')}
+                  </div>
+                  <div class="scrubber-thumb" id="scrubber-thumb"></div>
+                </div>
+                <div class="chapter-bar-label">
+                  <span class="active-chapter-name" id="active-chapter-label">${escapeHtml(this.chapters[0]?.title || '主時間軸')}</span>
+                  <span>${this.chapters.length ? `共 ${this.chapters.length} 個分鏡 · ` : ''}${this.audioCues.length} 個音效點</span>
                 </div>
               </div>
 
-              <div class="transport-right">
-                <select id="speed-select" class="speed-select" title="播放倍速" aria-label="播放倍速">
-                  ${SPEEDS.map((sp) => `<option value="${sp}" ${sp === this.playbackRate ? 'selected' : ''}>${sp}x</option>`).join('')}
-                </select>
-
-                <select id="subtitle-mode-select" class="sub-style-select" title="字幕顯示樣式 (C)" aria-label="字幕顯示樣式">
-                  <option value="auto" selected>字幕：自動</option>
-                  <option value="cinema">字幕：電影底條</option>
-                  <option value="bold-card">字幕：短影音字卡</option>
-                  <option value="off">字幕：關閉</option>
-                </select>
-
-                <button type="button" class="btn btn-sm ${this.loop ? 'btn-star is-active' : ''}" id="loop-toggle-btn" title="循環播放">循環</button>
-
-                <div class="mixer-anchor">
-                  <button type="button" class="btn btn-sm" id="mixer-toggle-btn" title="三軌音量與靜音 (M)">音量</button>
-                  <div class="mixer-popover hidden" id="mixer-popover">
-                    <div class="mixer-row">
-                      <div class="mixer-row-head"><span>總音量</span><span id="vol-master-val">90%</span></div>
-                      <input type="range" id="vol-master" min="0" max="1" step="0.05" value="0.9">
-                    </div>
-                    <div class="mixer-row">
-                      <div class="mixer-row-head"><span>程式音效 (SFX)</span><span id="vol-sfx-val">85%</span></div>
-                      <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="0.85">
-                    </div>
-                    <div class="mixer-row">
-                      <div class="mixer-row-head"><span>背景氛圍 (BGM)</span><span id="vol-bgm-val">35%</span></div>
-                      <input type="range" id="vol-bgm" min="0" max="1" step="0.05" value="0.35">
-                    </div>
-                    <div class="mixer-row">
-                      <div class="mixer-row-head"><span>人聲旁白 ${this.meta.hasVoiceover ? '' : '(無音軌)'}</span><span id="vol-voice-val">100%</span></div>
-                      <input type="range" id="vol-voice" min="0" max="1" step="0.05" value="1" ${this.meta.hasVoiceover ? '' : 'disabled'}>
-                    </div>
-                    <button type="button" class="btn btn-sm" id="mute-toggle-btn">靜音切換 (M)</button>
+              <div class="transport-controls">
+                <div class="transport-left">
+                  <button type="button" class="btn btn-primary btn-sm" id="play-pause-btn" title="播放 / 暫停 (Space)">
+                    <span id="play-pause-label">▶ 播放</span>
+                  </button>
+                  <button type="button" class="btn btn-icon" id="prev-frame-btn" title="上一格 (←)">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="19 20 9 12 19 4 19 20"></polygon><line x1="5" y1="19" x2="5" y2="5"></line></svg>
+                  </button>
+                  <button type="button" class="btn btn-icon" id="next-frame-btn" title="下一格 (→)">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg>
+                  </button>
+                  <div class="timecode-readout" id="timecode-readout">
+                    <span id="timecode-text">00:00.00 / ${formatTimecode(this.env.duration, this.env.fps).text}</span>
+                    <span class="timecode-frame" id="frame-text">F0 / ${Math.round(this.env.duration * this.env.fps)}</span>
                   </div>
                 </div>
 
-                <button type="button" class="btn btn-icon" id="fullscreen-btn" title="全螢幕 (F)" aria-label="切換全螢幕">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
-                </button>
+                <div class="transport-right">
+                  <select id="speed-select" class="speed-select" title="播放倍速" aria-label="播放倍速">
+                    ${SPEEDS.map((sp) => `<option value="${sp}" ${sp === this.playbackRate ? 'selected' : ''}>${sp}x</option>`).join('')}
+                  </select>
+
+                  <select id="subtitle-mode-select" class="sub-style-select" title="字幕顯示樣式 (C)" aria-label="字幕顯示樣式">
+                    <option value="auto" selected>字幕：自動</option>
+                    <option value="cinema">字幕：電影底條</option>
+                    <option value="bold-card">字幕：短影音字卡</option>
+                    <option value="off">字幕：關閉</option>
+                  </select>
+
+                  <button type="button" class="btn btn-sm ${this.loop ? 'btn-star is-active' : ''}" id="loop-toggle-btn" title="循環播放">循環</button>
+
+                  <div class="mixer-anchor">
+                    <button type="button" class="btn btn-sm" id="mixer-toggle-btn" title="三軌音量與靜音 (M)">音量</button>
+                    <div class="mixer-popover hidden" id="mixer-popover">
+                      <div class="mixer-row">
+                        <div class="mixer-row-head"><span>總音量</span><span id="vol-master-val">90%</span></div>
+                        <input type="range" id="vol-master" min="0" max="1" step="0.05" value="0.9">
+                      </div>
+                      <div class="mixer-row">
+                        <div class="mixer-row-head"><span>程式音效 (SFX)</span><span id="vol-sfx-val">85%</span></div>
+                        <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="0.85">
+                      </div>
+                      <div class="mixer-row">
+                        <div class="mixer-row-head"><span>背景氛圍 (BGM)</span><span id="vol-bgm-val">35%</span></div>
+                        <input type="range" id="vol-bgm" min="0" max="1" step="0.05" value="0.35">
+                      </div>
+                      <div class="mixer-row">
+                        <div class="mixer-row-head"><span>人聲旁白 ${this.meta.hasVoiceover ? '' : '(無音軌)'}</span><span id="vol-voice-val">100%</span></div>
+                        <input type="range" id="vol-voice" min="0" max="1" step="0.05" value="1" ${this.meta.hasVoiceover ? '' : 'disabled'}>
+                      </div>
+                      <button type="button" class="btn btn-sm" id="mute-toggle-btn">靜音切換 (M)</button>
+                    </div>
+                  </div>
+
+                  <button type="button" class="btn btn-icon fullscreen-toggle-btn" id="fullscreen-btn" title="全螢幕 (F)" aria-label="切換全螢幕">
+                    <svg class="icon-fs-enter" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+                    <svg class="icon-fs-exit" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+                    <span class="fullscreen-btn-label">退出全螢幕</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -344,10 +362,20 @@ export class PlayerController {
     q('#prev-frame-btn').addEventListener('click', () => this.stepFrame(-1));
     q('#next-frame-btn').addEventListener('click', () => this.stepFrame(1));
 
-    q('#speed-select').addEventListener('change', (e) => this.setSpeed(Number(e.target.value)));
-    q('#subtitle-mode-select').addEventListener('change', (e) => {
+    const speedSel = q('#speed-select');
+    const subSel = q('#subtitle-mode-select');
+    speedSel.addEventListener('change', (e) => {
+      this.setSpeed(Number(e.target.value));
+      this._scheduleHudAutoHide();
+    });
+    subSel.addEventListener('change', (e) => {
       this.subtitleMode = e.target.value;
       this.renderFrame(this.currentTime);
+      this._scheduleHudAutoHide();
+    });
+    [speedSel, subSel].forEach((sel) => {
+      sel.addEventListener('focus', () => this._clearHudHideTimer());
+      sel.addEventListener('blur', () => this._scheduleHudAutoHide());
     });
 
     q('#loop-toggle-btn').addEventListener('click', (e) => {
@@ -362,6 +390,8 @@ export class PlayerController {
     mixerBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       mixerPop.classList.toggle('hidden');
+      if (mixerPop.classList.contains('hidden')) this._scheduleHudAutoHide();
+      else this._clearHudHideTimer();
     });
 
     const bindVol = (id, track, valId) => {
@@ -380,6 +410,30 @@ export class PlayerController {
 
     q('#mute-toggle-btn').addEventListener('click', () => this.toggleMute());
     q('#fullscreen-btn').addEventListener('click', () => this.toggleFullscreen());
+
+    // 全螢幕滑鼠／觸控喚醒控制列與自動隱藏
+    const viewport = q('#stage-viewport');
+    const transportDeck = q('#transport-deck');
+    viewport.addEventListener('pointermove', (e) => {
+      if (!this.isFullscreen) return;
+      if (e.clientX === this.lastPointerPos.x && e.clientY === this.lastPointerPos.y) return;
+      this.lastPointerPos = { x: e.clientX, y: e.clientY };
+      this._showFullscreenHud();
+    });
+    viewport.addEventListener('pointerdown', () => {
+      if (this.isFullscreen) this._showFullscreenHud();
+    });
+    transportDeck.addEventListener('pointerenter', () => {
+      this.isPointerOverControls = true;
+      if (this.isFullscreen) {
+        this._clearHudHideTimer();
+        viewport.classList.add('is-hud-visible');
+      }
+    });
+    transportDeck.addEventListener('pointerleave', () => {
+      this.isPointerOverControls = false;
+      if (this.isFullscreen) this._scheduleHudAutoHide();
+    });
 
     // Scrubbing 進度條拖曳 + 章節懸停預覽
     const scrubber = q('#scrubber-wrap');
@@ -404,6 +458,7 @@ export class PlayerController {
       scrubber.setPointerCapture(e.pointerId);
       this.isDragging = true;
       scrubber.classList.add('is-dragging');
+      this._clearHudHideTimer();
       this.wasPlayingBeforeDrag = this.isPlaying;
       if (this.isPlaying) this.pause();
       const { time } = timeFromClientX(e.clientX);
@@ -423,6 +478,7 @@ export class PlayerController {
       this.isDragging = false;
       scrubber.classList.remove('is-dragging');
       if (this.wasPlayingBeforeDrag) this.play();
+      this._scheduleHudAutoHide();
     };
     scrubber.addEventListener('pointerup', endDrag);
     scrubber.addEventListener('pointercancel', endDrag);
@@ -437,12 +493,15 @@ export class PlayerController {
 
     window.addEventListener('keydown', this._onKeyDown);
     document.addEventListener('click', this._onDocClick);
+    document.addEventListener('fullscreenchange', this._onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', this._onFullscreenChange);
   }
 
   _handleDocClick(e) {
     const mixerPop = this.container.querySelector('#mixer-popover');
     if (mixerPop && !mixerPop.classList.contains('hidden') && !e.target.closest('.mixer-anchor')) {
       mixerPop.classList.add('hidden');
+      this._scheduleHudAutoHide();
     }
   }
 
@@ -454,26 +513,31 @@ export class PlayerController {
     if (e.code === 'Space') {
       e.preventDefault();
       this.togglePlay();
+      if (this.isFullscreen) this._showFullscreenHud();
     } else if (e.code === 'ArrowLeft') {
       e.preventDefault();
       if (e.shiftKey) this.seek(this.currentTime - 1);
       else this.stepFrame(-1);
+      if (this.isFullscreen) this._showFullscreenHud();
     } else if (e.code === 'ArrowRight') {
       e.preventDefault();
       if (e.shiftKey) this.seek(this.currentTime + 1);
       else this.stepFrame(1);
+      if (this.isFullscreen) this._showFullscreenHud();
     } else if (e.key === 'f' || e.key === 'F') {
       e.preventDefault();
       this.toggleFullscreen();
     } else if (e.key === 'm' || e.key === 'M') {
       e.preventDefault();
       this.toggleMute();
+      if (this.isFullscreen) this._showFullscreenHud();
     } else if (e.key === 'c' || e.key === 'C') {
       e.preventDefault();
       const sel = this.container.querySelector('#subtitle-mode-select');
       this.subtitleMode = this.subtitleMode === 'off' ? 'auto' : 'off';
       if (sel) sel.value = this.subtitleMode;
       this.renderFrame(this.currentTime);
+      if (this.isFullscreen) this._showFullscreenHud();
     }
   }
 
@@ -534,8 +598,10 @@ export class PlayerController {
     this.isPlaying = true;
     this.lastPerf = performance.now();
     this._syncPlayStateUI();
+    if (this.isFullscreen) this._scheduleHudAutoHide();
 
     await this.audio.start(this.currentTime, this.playbackRate);
+    if (!this.isPlaying) return;
     // 若剛好從 0 秒起播，觸發時間 0 的開場音效
     if (this.currentTime === 0) {
       this.audio.triggerCuesInRange(this.audioCues, -0.001, 0.001);
@@ -585,6 +651,7 @@ export class PlayerController {
     }
     this.audio.stop();
     this._syncPlayStateUI();
+    if (this.isFullscreen) this._showFullscreenHud();
   }
 
   togglePlay() {
@@ -626,11 +693,87 @@ export class PlayerController {
     this.app.showToast(this.audio.muted ? '已靜音' : '已恢復音效');
   }
 
+  _getFullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
   toggleFullscreen() {
-    const frame = this.container.querySelector('#theater-frame');
-    if (!frame) return;
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else frame.requestFullscreen?.().catch(() => {});
+    const viewport = this.container.querySelector('#stage-viewport');
+    if (!viewport) return;
+    if (this._getFullscreenElement()) {
+      (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+    } else {
+      (viewport.requestFullscreen || viewport.webkitRequestFullscreen)?.call(viewport)?.catch?.(() => {});
+    }
+  }
+
+  _handleFullscreenChange() {
+    const viewport = this.container.querySelector('#stage-viewport');
+    this.isFullscreen = Boolean(viewport && this._getFullscreenElement() === viewport);
+    this.lastPointerPos = { x: -1, y: -1 };
+    if (!this.isFullscreen) {
+      this.isPointerOverControls = false;
+      this._clearHudHideTimer();
+    }
+    this._syncFullscreenUI();
+    if (this.isFullscreen) {
+      this._showFullscreenHud();
+    }
+  }
+
+  _syncFullscreenUI() {
+    const viewport = this.container.querySelector('#stage-viewport');
+    const btn = this.container.querySelector('#fullscreen-btn');
+    if (viewport) {
+      viewport.classList.toggle('is-fullscreen', this.isFullscreen);
+      if (!this.isFullscreen) viewport.classList.remove('is-hud-visible');
+    }
+    if (btn) {
+      btn.title = this.isFullscreen ? '退出全螢幕 (F / Esc)' : '全螢幕 (F)';
+      btn.setAttribute('aria-label', this.isFullscreen ? '退出全螢幕' : '切換全螢幕');
+      btn.setAttribute('aria-pressed', String(this.isFullscreen));
+    }
+  }
+
+  _clearHudHideTimer() {
+    if (this.hudHideTimer) {
+      clearTimeout(this.hudHideTimer);
+      this.hudHideTimer = null;
+    }
+  }
+
+  _isHudLockedOpen() {
+    if (!this.isPlaying || this.isDragging || this.isPointerOverControls) return true;
+    const mixerPop = this.container.querySelector('#mixer-popover');
+    if (mixerPop && !mixerPop.classList.contains('hidden')) return true;
+    const deck = this.container.querySelector('#transport-deck');
+    const active = document.activeElement;
+    if (deck && active && deck.contains(active) && active.tagName === 'SELECT') return true;
+    return false;
+  }
+
+  _showFullscreenHud() {
+    if (!this.isFullscreen) return;
+    const viewport = this.container.querySelector('#stage-viewport');
+    if (viewport) viewport.classList.add('is-hud-visible');
+    this._scheduleHudAutoHide();
+  }
+
+  _scheduleHudAutoHide() {
+    this._clearHudHideTimer();
+    if (!this.isFullscreen) return;
+    const viewport = this.container.querySelector('#stage-viewport');
+    if (!viewport) return;
+    if (this._isHudLockedOpen()) {
+      viewport.classList.add('is-hud-visible');
+      return;
+    }
+    this.hudHideTimer = window.setTimeout(() => {
+      this.hudHideTimer = null;
+      if (this.isFullscreen && !this._isHudLockedOpen()) {
+        viewport.classList.remove('is-hud-visible');
+      }
+    }, 2500);
   }
 
   _getChapterAt(t) {
