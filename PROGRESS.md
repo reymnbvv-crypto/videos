@@ -18,14 +18,14 @@
 - **Phase 4 — 全站端對端與視覺自檢精修（完成）**：通過 `scripts/verify.py --all` 零錯誤驗證與 Contact Sheet 構圖細節精修。
 - **播放器音訊倍速與全螢幕 HUD 修復（完成）**：全音軌改採變速不變調（方案 A）與 `#stage-viewport` 全螢幕自動隱藏漸層浮層控制列（2.5 秒淡出、滑鼠喚醒與明確「退出全螢幕」按鈕）。
 - **人聲配音工作流規範、配音系統與示範片（完成）**：
-  - 建立 `docs/VOICEOVER.md`、`scripts/setup_voiceover.sh` 與升級 `scripts/tts.py`，補齊動態降音（Dynamic Ducking）、片庫「🎙 旁白」徽章、播放器聲線規格、`verify.py` 旁白驗證與 `README.md` 教學。
+  - 建立 `docs/VOICEOVER.md`、`scripts/setup_voiceover.sh` 與升級 `scripts/tts.py`，補齊動態降音（Dynamic Ducking）、片庫「🎙 旁白」徽章、播放器聲線規格、`verify.py` 旁白驗證與 `README.md` 教學；並於 `AGENTS.md` 與 `docs/VOICEOVER.md` 明確規範**人聲口播與畫面字幕須逐字完全一致**。
   - 完成 `000-studio-welcome` 引擎校準片人聲配音示範（`yunyang` 沉穩男聲、模式 A 對拍擴展至 25s、保留 `voiceover-script.json`、維持 `draft` 狀態）。
 - **影片製片計畫與素材工作區規範（完成）**：建立 `workspace/README.md`（含 `PLAN.md` 標準範本與 `assets/` 外部素材流向規則），並串聯至 `AGENTS.md`、`docs/DIRECTOR.md`、`docs/VOICEOVER.md` 與 `README.md`（凡開始計畫即預設建立 `workspace/<NNN-slug>/`，待使用者明確確認完成後再刪除二級資料夾）。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- [ ] **進行中影片 — `003-etops-history`（雙發動機延程飛行 ETOPS 歷史，約 4 分鐘・`yunyang` 配音・`science-blue`）**：已完成階段 0 企劃定位、環境就緒檢測與 7 幕三巨頭（波音／空巴／麥道）架構定案；下一步進入階段 1（撰寫逐句口播稿 × 畫面字幕對照表 Checkpoint 2 並測試航空縮寫發音）。
+- [ ] **進行中影片 — `003-etops-history`（雙發動機延程飛行 ETOPS 歷史，約 4 分鐘・`yunyang` 配音・`science-blue`）**：已完成階段 0 定案與階段 1 完整 8 幕・41 句逐字一致口播／字幕對照表起草（含 `yunyang` 航空術語實測）；待使用者審核定稿 Checkpoint 2 後，即進入階段 2 生成音檔與建置骨架。
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
 - [ ] **持續創作**：透過 Antigravity Remote 依 `workspace/README.md`、`docs/DIRECTOR.md` 與 `docs/VOICEOVER.md` 製作更多不同主題、風格比例或含 AI 人聲旁白的程式碼影片。
 
 ## 4. 活躍文件導航
-- [`workspace/003-etops-history/PLAN.md`](workspace/003-etops-history/PLAN.md)：`003-etops-history`（ETOPS 雙發延程飛行歷史 4 分鐘配音科普長片）製片計畫與進度追蹤（目前狀態：`配音對齊中`）。
+- [`workspace/003-etops-history/PLAN.md`](workspace/003-etops-history/PLAN.md)：`003-etops-history`（ETOPS 雙發延程飛行歷史 4 分鐘配音科普長片）製片計畫與 41 句 Checkpoint 2 對照表（目前狀態：`配音對齊中`）。

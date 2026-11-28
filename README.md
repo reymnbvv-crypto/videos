@@ -73,7 +73,7 @@ python3 scripts/tts.py --list-voices
 ### 2. AI 協作 2 階段對齊流程
 請 AI 製作配音片時，AI 會先自動執行 `bash scripts/setup_voiceover.sh` 確保環境就緒並探測此刻可用聲線，再完成兩次確認才生成音檔（除非你主動指定「全部由你決定並直接生成」）：
 1. **Checkpoint 1（聲線與風格定位）**：對齊聲線角色、語速（`-5%`～`+15%`）、既有影片時間軸策略（預設模式 A）與 BGM 搭配。
-2. **Checkpoint 2（口播稿 × 畫面字幕審核）**：列出逐句對照表，分離「給 TTS 唸的口播稿 `text`」與「畫面上顯示的精簡高亮字幕 `display`」以及句尾停頓 `pauseAfter`。
+2. **Checkpoint 2（口播稿 × 畫面字幕審核）**：列出逐句對照表，確認「給 TTS 唸的口播稿 `text`」與「**逐字完全一致**的畫面字幕 `display`（僅可加上 `**重點高亮**` 標記，禁止增刪改寫）」以及句尾停頓 `pauseAfter`。
 
 ### 3. 撰寫 `voiceover-script.json` 並一鍵生成對拍
 於目標影片資料夾建立 `voiceover-script.json`（可參考示範片 [`videos/000-studio-welcome/voiceover-script.json`](videos/000-studio-welcome/voiceover-script.json)）：
@@ -89,7 +89,7 @@ python3 scripts/tts.py --list-voices
     {
       "chapter": "boot",
       "text": "歡迎來到 CodeReel Studio，以程式碼驅動的動態影片片庫。",
-      "display": "歡迎來到 **CodeReel Studio** — 以程式碼驅動的動態影片片庫",
+      "display": "歡迎來到 **CodeReel Studio**，以程式碼驅動的動態影片片庫。",
       "pauseAfter": 0.6
     }
   ]
