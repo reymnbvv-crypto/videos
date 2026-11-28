@@ -36,55 +36,55 @@ import {
 
 /** 依 scripts/tts.py 真實人聲時間碼鎖定之 8 幕章節切點 */
 export const chapters = [
-  { id: '01-hook', title: '消失的兩具引擎', start: 0.0, end: 26.45 },
-  { id: '02-rule60', title: '1953 年的 60 分鐘規則', start: 26.45, end: 52.94 },
-  { id: '03-trijet', title: '三巨頭的代表機型', start: 52.94, end: 95.53 },
-  { id: '04-breakthrough', title: '渦扇革命與 1985 里程碑', start: 95.53, end: 128.26 },
-  { id: '05-redundancy', title: '系統備援與維修哲學', start: 128.26, end: 163.1 },
-  { id: '06-reshuffle', title: '三巨頭命運分岔', start: 163.1, end: 205.16 },
-  { id: '07-extreme', title: '最高 370 分鐘新極限', start: 205.16, end: 240.25 },
-  { id: '08-legacy', title: '四發謝幕與全球航網', start: 240.25, end: 277.5 },
+  { id: '01-hook', title: '消失的兩具引擎', start: 0.0, end: 26.33 },
+  { id: '02-rule60', title: '1953 年的 60 分鐘規則', start: 26.33, end: 52.6 },
+  { id: '03-trijet', title: '三巨頭的代表機型', start: 52.6, end: 93.97 },
+  { id: '04-breakthrough', title: '渦扇革命與 1985 里程碑', start: 93.97, end: 126.17 },
+  { id: '05-redundancy', title: '系統備援與維修哲學', start: 126.17, end: 161.44 },
+  { id: '06-reshuffle', title: '三巨頭命運分岔', start: 161.44, end: 202.45 },
+  { id: '07-extreme', title: '最高 370 分鐘新極限', start: 202.45, end: 236.45 },
+  { id: '08-legacy', title: '四發謝幕與全球航網', start: 236.45, end: 273.5 },
 ];
 
 /** 36 句精準口播時間碼（供各幕子動畫與階段 3A/3B 毫秒級對拍） */
 export const LINE_TIMES = [
-  [0.3, 7.28], [7.63, 12.19], [12.54, 20.3], [20.7, 26.1],
-  [26.8, 31.81], [32.16, 37.73], [38.08, 44.99], [45.34, 52.59],
-  [53.29, 60.03], [60.38, 68.9], [69.25, 78.18], [78.53, 86.02], [86.37, 95.18],
-  [95.88, 103.73], [104.08, 111.08], [111.43, 119.16], [119.51, 127.91],
-  [128.61, 134.52], [134.87, 140.55], [140.9, 148.18], [148.53, 155.22], [155.57, 162.75],
-  [163.45, 171.15], [171.5, 180.29], [180.64, 188.03], [188.43, 195.68], [196.03, 204.81],
-  [205.51, 213.89], [214.24, 222.85], [223.2, 231.7], [232.05, 239.87],
-  [240.62, 248.01], [248.36, 256.72], [257.12, 265.01], [265.46, 269.3], [269.75, 276.33],
+  [0.3, 7.28], [7.63, 12.15], [12.5, 20.18], [20.58, 25.98],
+  [26.68, 31.69], [32.04, 37.68], [38.03, 44.78], [45.13, 52.25],
+  [52.95, 59.7], [60.05, 67.87], [68.22, 77.1], [77.45, 84.72], [85.07, 93.62],
+  [94.32, 102.07], [102.42, 109.16], [109.51, 117.46], [117.81, 125.82],
+  [126.52, 132.5], [132.85, 138.61], [138.96, 146.3], [146.65, 153.54], [153.89, 161.09],
+  [161.79, 169.59], [169.94, 178.25], [178.6, 186.13], [186.53, 193.71], [194.06, 202.1],
+  [202.8, 211.25], [211.6, 219.54], [219.89, 228.07], [228.42, 236.08],
+  [236.83, 244.44], [244.79, 252.8], [253.2, 261.17], [261.62, 265.46], [265.91, 272.54],
 ];
 
 /** 對齊跨幕換氣留白與重點轉折的基礎音效點（階段 3A/3B 將進一步加密對齊細節動作） */
 export const audioCues = [
   { at: 0.1, sfx: 'rise', gain: 0.36 },
   { at: 7.55, sfx: 'chime', gain: 0.3, pitch: 1.05 },
-  { at: 20.55, sfx: 'impact', gain: 0.34, pitch: 0.96 },
-  { at: 26.45, sfx: 'whoosh', gain: 0.38 },
-  { at: 38.0, sfx: 'tick', gain: 0.28, pitch: 1.1 },
-  { at: 45.25, sfx: 'notify', gain: 0.28, pitch: 0.92 },
-  { at: 52.94, sfx: 'whoosh', gain: 0.38 },
-  { at: 60.3, sfx: 'pop', gain: 0.3, pitch: 0.96 },
-  { at: 69.2, sfx: 'pop', gain: 0.3, pitch: 1.08 },
-  { at: 86.3, sfx: 'pop', gain: 0.3, pitch: 1.16 },
-  { at: 95.53, sfx: 'whoosh', gain: 0.38 },
-  { at: 104.0, sfx: 'chime', gain: 0.32, pitch: 1.06 },
-  { at: 111.35, sfx: 'impact', gain: 0.34, pitch: 1.0 },
-  { at: 128.26, sfx: 'whoosh', gain: 0.38 },
-  { at: 140.8, sfx: 'pop', gain: 0.28, pitch: 1.05 },
-  { at: 155.5, sfx: 'notify', gain: 0.3, pitch: 1.02 },
-  { at: 163.1, sfx: 'whoosh', gain: 0.38 },
-  { at: 180.55, sfx: 'impact', gain: 0.34, pitch: 0.9 },
-  { at: 195.95, sfx: 'chime', gain: 0.34, pitch: 1.12 },
-  { at: 205.16, sfx: 'whoosh', gain: 0.38 },
-  { at: 214.15, sfx: 'rise', gain: 0.34 },
-  { at: 223.1, sfx: 'chime', gain: 0.34, pitch: 1.18 },
-  { at: 240.25, sfx: 'whoosh', gain: 0.38 },
-  { at: 248.3, sfx: 'slide', gain: 0.32 },
-  { at: 269.65, sfx: 'sparkle', gain: 0.34, pitch: 1.04 },
+  { at: 20.45, sfx: 'impact', gain: 0.34, pitch: 0.96 },
+  { at: 26.33, sfx: 'whoosh', gain: 0.38 },
+  { at: 37.95, sfx: 'tick', gain: 0.28, pitch: 1.1 },
+  { at: 45.05, sfx: 'notify', gain: 0.28, pitch: 0.92 },
+  { at: 52.6, sfx: 'whoosh', gain: 0.38 },
+  { at: 59.95, sfx: 'pop', gain: 0.3, pitch: 0.96 },
+  { at: 68.15, sfx: 'pop', gain: 0.3, pitch: 1.08 },
+  { at: 85.0, sfx: 'pop', gain: 0.3, pitch: 1.16 },
+  { at: 93.97, sfx: 'whoosh', gain: 0.38 },
+  { at: 102.35, sfx: 'chime', gain: 0.32, pitch: 1.06 },
+  { at: 109.45, sfx: 'impact', gain: 0.34, pitch: 1.0 },
+  { at: 126.17, sfx: 'whoosh', gain: 0.38 },
+  { at: 138.9, sfx: 'pop', gain: 0.28, pitch: 1.05 },
+  { at: 153.8, sfx: 'notify', gain: 0.3, pitch: 1.02 },
+  { at: 161.44, sfx: 'whoosh', gain: 0.38 },
+  { at: 178.5, sfx: 'impact', gain: 0.34, pitch: 0.9 },
+  { at: 194.0, sfx: 'chime', gain: 0.34, pitch: 1.12 },
+  { at: 202.45, sfx: 'whoosh', gain: 0.38 },
+  { at: 211.5, sfx: 'rise', gain: 0.34 },
+  { at: 219.8, sfx: 'chime', gain: 0.34, pitch: 1.18 },
+  { at: 236.45, sfx: 'whoosh', gain: 0.38 },
+  { at: 244.7, sfx: 'slide', gain: 0.32 },
+  { at: 265.8, sfx: 'sparkle', gain: 0.34, pitch: 1.04 },
 ];
 
 export function setup(env) {
@@ -271,7 +271,7 @@ function renderRule60Preview(ctx, t, scene, safe, theme, mapScratch) {
 
 function renderBreakthroughPreview(ctx, t, scene, safe, theme, mapScratch) {
   const leftW = safe.width * 0.34;
-  const expand = ease.inOutCubic(clamp(invLerp(111.4, 118.5, t)));
+  const expand = ease.inOutCubic(clamp(invLerp(109.5, 117.2, t)));
   const minutes = lerp(60, 120, expand);
 
   drawTitleBlock(ctx, {
@@ -309,7 +309,7 @@ function renderBreakthroughPreview(ctx, t, scene, safe, theme, mapScratch) {
     h: safe.height - 32,
   };
   const proj = createMapProjection('northAtlantic', mapRect);
-  const twaProg = ease.outCubic(clamp(invLerp(104.2, 110.8, t)));
+  const twaProg = ease.outCubic(clamp(invLerp(102.4, 109.1, t)));
 
   drawAviationMapBase(ctx, proj, theme, { badgeText: `北大西洋示意 · ${Math.round(minutes)} 分鐘覆蓋` });
   drawEtopsCoverageLayer(ctx, proj, AIRPORT_GROUPS.northAtlantic, minutes, {
@@ -338,7 +338,7 @@ function renderPacificPreview(ctx, t, scene, safe, theme, mapScratch) {
     h: safe.height - 170,
   };
   const proj = createMapProjection('pacific', mapRect);
-  const expand = ease.outCubic(clamp(invLerp(164.0, 171.0, t)));
+  const expand = ease.outCubic(clamp(invLerp(162.0, 169.5, t)));
   const minutes = lerp(120, 180, expand);
 
   drawTitleBlock(ctx, {
@@ -360,7 +360,7 @@ function renderPacificPreview(ctx, t, scene, safe, theme, mapScratch) {
     ringColor: '#38BDF8',
     uncoveredAlpha: 0.3,
   });
-  const routeProg = ease.outCubic(clamp(invLerp(166.0, 174.0, t)));
+  const routeProg = ease.outCubic(clamp(invLerp(164.0, 172.0, t)));
   drawGreatCircleRoute(ctx, proj, ['HND', 'SFO'], { progress: routeProg, color: '#38BDF8', lineWidth: 3.4 });
   drawGreatCircleRoute(ctx, proj, ['LAX', 'HNL', 'SYD'], { progress: routeProg, color: theme.accentSecondary, lineWidth: 3.0 });
   drawAirportMarkers(ctx, proj, AIRPORT_GROUPS.pacific, {
@@ -371,13 +371,13 @@ function renderPacificPreview(ctx, t, scene, safe, theme, mapScratch) {
 function renderExtremePreview(ctx, t, scene, safe, theme, mapScratch) {
   let minutes = 180;
   let badgeLabel = '2007 · FAA Extended Operations (極區與多發納管)';
-  if (t >= 214.2) {
-    const p330 = ease.inOutCubic(clamp(invLerp(214.2, 222.2, t)));
+  if (t >= 211.6) {
+    const p330 = ease.inOutCubic(clamp(invLerp(211.6, 219.4, t)));
     minutes = lerp(180, 330, p330);
     badgeLabel = '2011 B777 / 2014 B787 · FAA 330 分鐘';
   }
-  if (t >= 223.2) {
-    const p370 = ease.inOutCubic(clamp(invLerp(223.2, 230.5, t)));
+  if (t >= 219.9) {
+    const p370 = ease.inOutCubic(clamp(invLerp(219.9, 227.5, t)));
     minutes = lerp(330, 370, p370);
     badgeLabel = '2014 A350-900 · EASA 最高 370 分鐘（6h10m）';
   }
@@ -415,8 +415,8 @@ function renderExtremePreview(ctx, t, scene, safe, theme, mapScratch) {
     uncoveredAlpha: 0.34,
   });
 
-  const polarProg = ease.outCubic(clamp(invLerp(207.5, 213.5, t)));
-  const southProg = ease.outCubic(clamp(invLerp(228.0, 237.5, t)));
+  const polarProg = ease.outCubic(clamp(invLerp(205.0, 211.0, t)));
+  const southProg = ease.outCubic(clamp(invLerp(225.0, 234.5, t)));
   drawGreatCircleRoute(ctx, proj, ['JFK', 'LYR', 'HND'], { progress: polarProg, color: '#38BDF8', lineWidth: 3.0 });
   drawGreatCircleRoute(ctx, proj, ['AKL', 'EZE'], { progress: southProg, color: theme.accentSecondary, lineWidth: 3.6 });
   drawGreatCircleRoute(ctx, proj, ['SYD', 'SCL'], { progress: southProg, color: '#34D399', lineWidth: 3.2 });

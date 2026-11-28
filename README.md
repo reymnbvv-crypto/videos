@@ -62,7 +62,7 @@ Agent 完成後會自動執行驗證並擷取 6 格關鍵影格拼貼圖（Conta
 > 註：在 Antigravity Remote 中，每個新開對話都會配發全新的乾淨 VM，系統層套件不會跨對話保留；執行以下一鍵腳本即可自動補裝並探測可用聲線（已安裝時會自動跳過）。
 
 ```bash
-# 一鍵冪等安裝 edge-tts 與 ffmpeg，並即時探測各推薦中文神經語音的可用狀態
+# 一鍵冪等安裝 edge-tts、zhconv（zh-CN 防破音）與 ffmpeg，並即時探測各推薦中文神經語音的可用狀態
 bash scripts/setup_voiceover.sh
 
 # 若環境已就緒，也可單獨執行探測或查看聲線代碼

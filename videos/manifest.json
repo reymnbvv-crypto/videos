@@ -16,7 +16,7 @@
       "width": 1920,
       "height": 1080,
       "fps": 60,
-      "duration": 277.5,
+      "duration": 273.5,
       "posterTime": 48.0,
       "theme": "science-blue",
       "hasVoiceover": true,
@@ -36,7 +36,7 @@
       "generation": {
         "model": "Antigravity Agent",
         "prompt": "建立一個講解航空界雙發動機延程飛行（ETOPS）歷史的 4 分鐘配音科普長片，聚焦波音、空巴與麥道三巨頭演變，採深靛航空航圖藍與雲揚男聲旁白，口播與字幕逐字完全一致並經獨立航空史料查證。",
-        "notes": "階段 2 定軌完成：Voice-First 36 句 yunyang 人聲旁白（277.5s）、逐字一致字幕、球面大圓航圖模組 map-data.js 與 8 幕精準對拍骨架（階段 3A/3B 接續實作各幕精緻動畫）。"
+        "notes": "階段 2 定軌完成：Voice-First 36 句 yunyang 人聲旁白（273.5s，已啟用 zh-CN 純字形繁轉簡防破音並校正全 11 種機型念法）、逐字一致字幕、球面大圓航圖模組 map-data.js 與 8 幕精準對拍骨架（階段 3A/3B 接續實作各幕精緻動畫）。"
       }
     },
     {

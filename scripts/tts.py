@@ -138,6 +138,20 @@ def parse_script_payload(raw_data, cli_voice=None, cli_rate=None, cli_pitch=None
     return cfg
 
 
+def normalize_tts_input(text: str, voice_id: str) -> tuple[str, bool]:
+    """
+    針對 zh-CN-* 簡體詞典訓練之神經語音，送出前執行純字形繁轉簡（zh-hans），
+    不替換台灣詞彙、不更動字數，可避免繁體分詞碎裂與多音字誤讀（如「門檻」誤讀為門鑑）。
+    字幕 display 仍 100% 保留原始繁體中文。
+    """
+    if not voice_id or not voice_id.lower().startswith("zh-cn-"):
+        return text, False
+    if importlib.util.find_spec("zhconv") is None:
+        return text, False
+    import zhconv
+    return zhconv.convert(text, "zh-hans"), True
+
+
 async def synthesize_segment_with_retry(
     text: str,
     voice_id: str,
@@ -146,13 +160,14 @@ async def synthesize_segment_with_retry(
     out_file: Path,
     max_retries: int = 3,
 ):
-    """逐句呼叫 edge-tts 合成音檔，內建指數退避重試"""
+    """逐句呼叫 edge-tts 合成音檔，內建指數退避重試與 zh-CN 純字形繁轉簡"""
     import edge_tts
 
+    tts_text, _ = normalize_tts_input(text, voice_id)
     last_err = None
     for attempt in range(1, max_retries + 1):
         try:
-            comm = edge_tts.Communicate(text, voice=voice_id, rate=rate, pitch=pitch)
+            comm = edge_tts.Communicate(tts_text, voice=voice_id, rate=rate, pitch=pitch)
             await comm.save(str(out_file))
             if out_file.exists() and out_file.stat().st_size > 200:
                 return
@@ -165,8 +180,9 @@ async def synthesize_segment_with_retry(
 
 
 async def check_environment(probe_voices: bool = True):
-    """檢查 edge-tts、ffmpeg、ffprobe 並實測各推薦語音當下可用性"""
+    """檢查 edge-tts、zhconv、ffmpeg、ffprobe 並實測各推薦語音當下可用性"""
     has_edge_tts = importlib.util.find_spec("edge_tts") is not None
+    has_zhconv = importlib.util.find_spec("zhconv") is not None
     ffmpeg_path = shutil.which("ffmpeg")
     ffprobe_path = shutil.which("ffprobe")
 
@@ -178,6 +194,7 @@ async def check_environment(probe_voices: bool = True):
         print(f"  ✓ edge-tts : 已安裝 (v{ver})")
     else:
         print("  ✗ edge-tts : 尚未安裝（請執行 pip install edge-tts）")
+    print(f"  {'✓' if has_zhconv else '!' } zhconv   : {'已安裝（zh-CN 聲線將自動純字形繁轉簡防破音）' if has_zhconv else '未安裝（建議 pip install zhconv 防 zh-CN 繁體多音字誤讀）'}")
     print(f"  {'✓' if ffmpeg_path else '!' } ffmpeg   : {ffmpeg_path or '未安裝（將使用靜音幀備援拼接）'}")
     print(f"  {'✓' if ffprobe_path else '!' } ffprobe  : {ffprobe_path or '未安裝（將以 48kbps 位元率推算長度）'}")
 
@@ -450,6 +467,11 @@ def main():
         print("提示：可先執行 `python3 scripts/tts.py --check-env` 檢查各語音當下於微軟端點的可用狀態。", file=sys.stderr)
         raise SystemExit(1)
 
+    if voice_id.lower().startswith("zh-cn-"):
+        if importlib.util.find_spec("zhconv") is not None:
+            print("▸ zh-CN 防破音：已自動套用純字形繁轉簡送入 TTS（字幕仍維持 100% 台灣繁體）")
+        else:
+            print("! 提示：未安裝 zhconv，zh-CN 聲線朗讀繁體多音字可能有誤讀風險（建議執行 bash scripts/setup_voiceover.sh）")
     print(f"✅ 旁白音檔已生成：{res['mp3_path']}（真實長度 {res['actual_mp3_duration']:.2f}s，最後一句結束於 {res['speech_end']:.2f}s）")
     print(f"✅ 精準字幕時間碼：{res['sub_path']}（共 {len(res['subtitles'])} 句）")
     print(f"▸ 建議影片總時長（duration）：{res['suggested_duration']} 秒")

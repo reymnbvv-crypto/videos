@@ -14,7 +14,7 @@ for arg in "$@"; do
   fi
 done
 
-# 1. 檢查並安裝 edge-tts
+# 1. 檢查並安裝 edge-tts 與 zhconv（供 zh-CN 聲線純字形繁轉簡防多音字誤讀）
 if ! python3 -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('edge_tts') else 1)" 2>/dev/null; then
   echo "▸ 尚未安裝 edge-tts，正在安裝..."
   if command -v pip >/dev/null 2>&1; then
@@ -25,6 +25,18 @@ if ! python3 -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_s
   echo "  ✓ edge-tts 安裝完成"
 else
   echo "✓ edge-tts 已就緒"
+fi
+
+if ! python3 -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('zhconv') else 1)" 2>/dev/null; then
+  echo "▸ 尚未安裝 zhconv，正在安裝..."
+  if command -v pip >/dev/null 2>&1; then
+    pip install -q zhconv
+  else
+    python3 -m pip install -q zhconv
+  fi
+  echo "  ✓ zhconv 安裝完成"
+else
+  echo "✓ zhconv 已就緒"
 fi
 
 # 2. 檢查並安裝 ffmpeg / ffprobe（用於毫秒級零漂移混音與精準量測）
