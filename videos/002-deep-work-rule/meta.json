@@ -1,0 +1,28 @@
+{
+  "id": "002-deep-work-rule",
+  "title": "為什麼 25 分鐘番茄鐘真的有效？",
+  "subtitle": "從注意力殘留到專注力曲線的直式短影音解析",
+  "description": "專為 9:16 直式短影音設計的暖白編輯風動畫，解析每次分心的 23 分鐘隱形成本、大腦前 10 分鐘暖機曲線，以及 25+5 心流節律原則。",
+  "status": "published",
+  "featured": true,
+  "category": "效率觀點",
+  "tags": ["番茄鐘", "深度工作", "短影音"],
+  "aspectRatio": "9:16",
+  "width": 1080,
+  "height": 1920,
+  "fps": 60,
+  "duration": 18,
+  "posterTime": 6.8,
+  "theme": "editorial-warm",
+  "hasVoiceover": false,
+  "audio": {
+    "bgm": { "preset": "editorial-warm", "volume": 0.28 },
+    "voiceover": null
+  },
+  "createdAt": "2026-11-28",
+  "generation": {
+    "model": "Antigravity Agent",
+    "prompt": "製作一支 9:16 直式、18 秒的短影音，主題是「為什麼 25 分鐘番茄鐘有效？」，採用暖白雜誌編輯風、數據視覺化曲線、明快音效與短影音字幕。",
+    "notes": "展示多比例（9:16 直式）與亮色主題（editorial-warm）的完整適配，包含動態數字衝擊、專注力曲線圖、番茄鐘圓環與交錯卡片。"
+  }
+}

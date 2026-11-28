@@ -4,6 +4,62 @@
   "updatedAt": "2026-11-28",
   "videos": [
     {
+      "id": "001-quantum-superposition",
+      "title": "直覺看懂量子疊加態",
+      "subtitle": "從雙狹縫波前干涉到布洛赫球的視覺化導覽",
+      "description": "以旋轉硬幣隱喻開場，透過決定性雙狹縫波干涉模擬、古典位元與布洛赫球即時機率對比，以及波函數塌縮瞬間，帶你直覺理解量子疊加原理。",
+      "status": "published",
+      "featured": true,
+      "category": "科普解說",
+      "tags": ["物理", "量子力學", "視覺化"],
+      "aspectRatio": "16:9",
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "duration": 24,
+      "posterTime": 16.4,
+      "theme": "science-blue",
+      "hasVoiceover": false,
+      "audio": {
+        "bgm": { "preset": "science-pulse", "volume": 0.26 },
+        "voiceover": null
+      },
+      "createdAt": "2026-11-28",
+      "generation": {
+        "model": "Antigravity Agent",
+        "prompt": "做一支 24 秒、16:9 的科普解說影片，直覺介紹量子疊加態（從旋轉硬幣隱喻、雙狹縫干涉、布洛赫球到觀測塌縮）。",
+        "notes": "採用 science-blue 深靛科普主題，結合決定性雙狹縫圓波干涉與 3D 投影布洛赫球向量動畫，共 4 段分鏡與 14 個精準音效點。"
+      }
+    },
+    {
+      "id": "002-deep-work-rule",
+      "title": "為什麼 25 分鐘番茄鐘真的有效？",
+      "subtitle": "從注意力殘留到專注力曲線的直式短影音解析",
+      "description": "專為 9:16 直式短影音設計的暖白編輯風動畫，解析每次分心的 23 分鐘隱形成本、大腦前 10 分鐘暖機曲線，以及 25+5 心流節律原則。",
+      "status": "published",
+      "featured": true,
+      "category": "效率觀點",
+      "tags": ["番茄鐘", "深度工作", "短影音"],
+      "aspectRatio": "9:16",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60,
+      "duration": 18,
+      "posterTime": 6.8,
+      "theme": "editorial-warm",
+      "hasVoiceover": false,
+      "audio": {
+        "bgm": { "preset": "editorial-warm", "volume": 0.28 },
+        "voiceover": null
+      },
+      "createdAt": "2026-11-28",
+      "generation": {
+        "model": "Antigravity Agent",
+        "prompt": "製作一支 9:16 直式、18 秒的短影音，主題是「為什麼 25 分鐘番茄鐘有效？」，採用暖白雜誌編輯風、數據視覺化曲線、明快音效與短影音字幕。",
+        "notes": "展示多比例（9:16 直式）與亮色主題（editorial-warm）的完整適配，包含動態數字衝擊、專注力曲線圖、番茄鐘圓環與交錯卡片。"
+      }
+    },
+    {
       "id": "000-studio-welcome",
       "title": "CodeReel Studio 引擎校準片",
       "subtitle": "決定性時間軸、分鏡排程、合成音效與字幕同步測試",

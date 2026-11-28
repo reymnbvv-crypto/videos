@@ -1,0 +1,28 @@
+{
+  "id": "001-quantum-superposition",
+  "title": "直覺看懂量子疊加態",
+  "subtitle": "從雙狹縫波前干涉到布洛赫球的視覺化導覽",
+  "description": "以旋轉硬幣隱喻開場，透過決定性雙狹縫波干涉模擬、古典位元與布洛赫球即時機率對比，以及波函數塌縮瞬間，帶你直覺理解量子疊加原理。",
+  "status": "published",
+  "featured": true,
+  "category": "科普解說",
+  "tags": ["物理", "量子力學", "視覺化"],
+  "aspectRatio": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "duration": 24,
+  "posterTime": 16.4,
+  "theme": "science-blue",
+  "hasVoiceover": false,
+  "audio": {
+    "bgm": { "preset": "science-pulse", "volume": 0.26 },
+    "voiceover": null
+  },
+  "createdAt": "2026-11-28",
+  "generation": {
+    "model": "Antigravity Agent",
+    "prompt": "做一支 24 秒、16:9 的科普解說影片，直覺介紹量子疊加態（從旋轉硬幣隱喻、雙狹縫干涉、布洛赫球到觀測塌縮）。",
+    "notes": "採用 science-blue 深靛科普主題，結合決定性雙狹縫圓波干涉與 3D 投影布洛赫球向量動畫，共 4 段分鏡與 14 個精準音效點。"
+  }
+}
