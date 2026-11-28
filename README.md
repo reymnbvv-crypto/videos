@@ -121,7 +121,7 @@ python3 scripts/tts.py --video 000-studio-welcome
 
 - **討論持續追蹤**：分鏡構想、配音定位、口播稿對照表與進度清單會隨討論同步更新，跨對話也能無縫接手。
 - **外部素材存放**：參考圖片、原始數據（CSV/JSON）、筆記或草檔皆可放入 `workspace/<NNN-slug>/assets/` 供 AI 讀取（正式需嵌入影片渲染的素材，製作時會複製進 `videos/<NNN-slug>/`）。
-- **兩段式防誤刪結案**：初版製作與驗證完成後先標記 `待驗收` 並保留工作區供試看微調；**等你明確確認影片完成後**，AI 再刪除該支影片專屬的 `workspace/<NNN-slug>/` 二級資料夾並清理導航。
+- **兩段式防誤刪結案**：初版製作與驗證完成後先標記 `待驗收` 並保留工作區供試看微調；**等你明確確認影片完成後**，AI 再刪除該支影片專屬的 `workspace/<NNN-slug>/` 二級資料夾、於正式資料夾補上 `videos/<NNN-slug>/README.md` 影片介紹，並清理 `PROGRESS.md` 導航。
 
 ---
 
@@ -148,11 +148,12 @@ videos/
 ├── workspace/
 │   └── README.md               # 製作中影片計畫（workspace/<NNN-slug>/PLAN.md）與素材工作區規範
 ├── scripts/
-│   ├── setup_voiceover.sh      # 一鍵冪等補裝 edge-tts / ffmpeg 並執行聲線探測
+│   ├── setup_voiceover.sh      # 一鍵冪等補裝 edge-tts / zhconv / ffmpeg 並執行聲線探測
 │   ├── verify.py               # Playwright 無錯誤驗證、旁白檢查與 6 格關鍵影格視覺自檢
 │   └── tts.py                  # edge-tts 人聲旁白生成、環境探測、零漂移混音與對拍腳本
 ├── videos/
 │   ├── manifest.json           # 片庫中央索引清單
+│   ├── 003-etops-history/          # 正式長片（16:9 航空航圖藍・人聲旁白）：雙發動機延程飛行（ETOPS）歷史
 │   ├── 001-quantum-superposition/  # 範例（16:9 科普藍）：直覺看懂量子疊加態
 │   ├── 002-deep-work-rule/         # 範例（9:16 編輯風）：為什麼 25 分鐘番茄鐘有效？
 │   └── 000-studio-welcome/         # 引擎校準與人聲旁白示範片（草稿，含 voiceover.mp3）

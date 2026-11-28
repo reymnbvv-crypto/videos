@@ -182,4 +182,4 @@ export function render(ctx, t, env, state) {
    - 確認 Console 錯誤數為 `0`。
    - 用檢視圖片工具開啟產出的關鍵影格拼貼圖，**逐格肉眼檢查**：文字是否清晰可讀、有無重疊或被切邊、字幕區是否留白、視覺是否有質感。
 3. 若發現任何視覺瑕疵，立即修正後再次截圖驗證，直到滿意再更新 `PROGRESS.md` 並 commit & push。
-4. **工作區兩段式結案**：若本片有建立 `workspace/<NNN-slug>/`，初版交付時請將 `PLAN.md` 狀態改為 `待驗收` 並**先保留工作區**；待使用者明確確認影片完成後，再刪除整個 `workspace/<NNN-slug>/` 二級資料夾並同步移除 `PROGRESS.md` 中的導航連結。
+4. **工作區兩段式結案與影片介紹 `README.md`**：若本片有建立 `workspace/<NNN-slug>/`，初版交付時請將 `PLAN.md` 狀態改為 `待驗收` 並**先保留工作區**（此時不先新增正式資料夾的 `README.md`）；**待使用者明確確認影片完成後**，再刪除整個 `workspace/<NNN-slug>/` 二級資料夾、於正式資料夾新增 `videos/<NNN-slug>/README.md` 撰寫影片介紹，並同步移除 `PROGRESS.md` 中的導航連結。

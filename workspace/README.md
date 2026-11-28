@@ -15,7 +15,7 @@
    - 每次與使用者討論後定案的新方向、分鏡調整、口播稿修改或進度變化，AI 應即時更新 `workspace/<NNN-slug>/PLAN.md` 並提交推送，確保新對話接手不失憶。
 3. **兩段式結案（防止誤刪）**：
    - **階段 1（待驗收）**：成品完成並通過 `scripts/verify.py` 驗證與推送後，將 `PLAN.md` 狀態更新為 `待驗收`，**先保留整個 `workspace/<NNN-slug>/` 二級資料夾**供使用者看片、試聽與微調。
-   - **階段 2（確認完成 → 刪除）**：**必須等使用者明確回覆確認影片完成／結案後**，AI 再刪除整個 `workspace/<NNN-slug>/` 二級資料夾，並同步移除 `PROGRESS.md` 中的對應導航連結後 commit & push。
+   - **階段 2（確認完成 → 刪除並補齊正式 `README.md`）**：**必須等使用者明確回覆確認影片完成／結案後**，AI 再刪除整個 `workspace/<NNN-slug>/` 二級資料夾、移除 `PROGRESS.md` 中的對應導航連結，並**於正式資料夾 `videos/<NNN-slug>/` 內建立 `README.md` 撰寫該支影片介紹**（包含主題摘要、基本規格、分鏡導覽與技術／查證重點；未確認完成前不預先新增）後 commit & push。
 
 ---
 
@@ -53,7 +53,7 @@
 - [ ] 生成人聲旁白與精準時間碼（若含人聲）
 - [ ] 實作 `videos/<NNN-slug>/video.js`、`meta.json`、`subtitles.json` 並註冊 `manifest.json`
 - [ ] 通過 `scripts/verify.py --video <NNN-slug>` 零錯誤與 Contact Sheet 視覺自檢
-- [ ] 使用者最終驗收確認 → 刪除 `workspace/<NNN-slug>/` 並清理 `PROGRESS.md` 導航
+- [ ] 使用者最終驗收確認 → 刪除 `workspace/<NNN-slug>/`、建立 `videos/<NNN-slug>/README.md` 並清理 `PROGRESS.md` 導航
 
 ## 3. 外部素材清點（`assets/`）
 - （若無則填「無」；若有則條列檔名、用途與是否需複製至正式目錄）

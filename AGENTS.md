@@ -34,7 +34,7 @@
 - **通用臨時規劃檔（`PLAN_*.md`）**：凡是為了重構或系統大型功能所寫的草稿或計畫檔，**檔案第一行必須明確標註：`> 【臨時文件】本檔案僅供當前階段開發參考，任務完成後必須立即刪除。`** 任務全數實作完成後主動刪除並移除 `PROGRESS.md` 導航連結。
 - **影片專屬製片工作區（`workspace/<NNN-slug>/`）**：
   - 詳見 [`workspace/README.md`](workspace/README.md)。只要進入影片規劃或討論，**除使用者明確要求直接完成且確實可直接無礙完成（無需討論且無配音問題）外，一律預設建立 `workspace/<NNN-slug>/PLAN.md`**（外部參考素材可放於 `workspace/<NNN-slug>/assets/`），討論過程中持續更新並於 `PROGRESS.md` 第 4 節掛上導航。
-  - **禁止提前刪除**：影片初版驗證通過後先將 `PLAN.md` 標為 `待驗收` 並保留資料夾；**必須等使用者明確確認影片完成後**，再主動刪除整個 `workspace/<NNN-slug>/` 二級資料夾並同步移除 `PROGRESS.md` 導航連結。
+  - **禁止提前刪除與結案補齊 `README.md`**：影片初版驗證通過後先將 `PLAN.md` 標為 `待驗收` 並保留資料夾；**必須等使用者明確確認影片完成後**，再主動刪除整個 `workspace/<NNN-slug>/` 二級資料夾、移除 `PROGRESS.md` 導航連結，並**於正式影片資料夾 `videos/<NNN-slug>/` 內新增 `README.md` 撰寫該支影片介紹**（確認完成前不先新增正式資料夾的 `README.md`）。
 
 ---
 
@@ -68,5 +68,5 @@
   1. 凡新建或修改程式碼影片時，**必須先閱讀 [`docs/DIRECTOR.md`](docs/DIRECTOR.md)**，遵守決定性渲染（禁止在 `render()` 內使用非決定性狀態）、安全邊距、適時音效打點（`audioCues`）與預設比例（未指定則 `16:9`、未指定旁白則純視覺＋程式音效＋字幕）。
   2. 凡新建配音影片、替既有影片加配音或修改人聲旁白時，**必須先閱讀 [`docs/VOICEOVER.md`](docs/VOICEOVER.md)**，遵守開工前 2 階段對齊（聲線與風格定位 → 口播稿與字幕審核，預設採 `edge-tts` 與既有影片模式 A 彈性對拍），並保留 `voiceover-script.json`；**畫面字幕（`display`）與人聲口播（`text`）的實質文字內容必須完全逐字一致，嚴禁為了精簡而增刪、改寫或替換字詞**（僅允許於相同字詞外加上 `**重點高亮**` 標記，或於極少數經實測 TTS 會誤讀的符號改以同讀音寫法替代）。
   3. 凡開始規劃影片（除明確要求直接完成且無須討論／無配音問題外），**預設建立 `workspace/<NNN-slug>/PLAN.md`**（外部素材放 `assets/`，詳見 [`workspace/README.md`](workspace/README.md)），於討論過程持續追蹤，並**待使用者明確確認完成後再刪除該二級資料夾**。
-  4. 每支正式影片獨立存放於 `videos/<NNN-slug>/` 並同步註冊於 `videos/manifest.json`。
+  4. 每支正式影片獨立存放於 `videos/<NNN-slug>/` 並同步註冊於 `videos/manifest.json`；**影片經使用者明確確認完成（即刪除臨時工作區後）才於正式資料夾內建立 `videos/<NNN-slug>/README.md` 撰寫影片介紹**。
   5. 影片製作完成推送前，必須透過 `scripts/verify.py` 執行無錯誤驗證與關鍵影格截圖視覺自檢。
