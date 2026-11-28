@@ -23,9 +23,9 @@
 - **影片製片計畫與素材工作區規範（完成）**：建立 `workspace/README.md`（含 `PLAN.md` 標準範本與 `assets/` 外部素材流向規則），並串聯至 `AGENTS.md`、`docs/DIRECTOR.md`、`docs/VOICEOVER.md` 與 `README.md`（凡開始計畫即預設建立 `workspace/<NNN-slug>/`，待使用者明確確認完成後再刪除二級資料夾）。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- [ ] **進行中影片 — `003-etops-history`（雙發動機延程飛行 ETOPS 歷史，約 4 分鐘・`yunyang` 配音・`science-blue`）**：已完成階段 0 定案與階段 1 完整 8 幕・41 句逐字一致口播／字幕對照表起草（含 `yunyang` 航空術語實測）；待使用者審核定稿 Checkpoint 2 後，即進入階段 2 生成音檔與建置骨架。
+- [ ] **進行中影片 — `003-etops-history`（雙發動機延程飛行 ETOPS 歷史，約 4 分半・`yunyang` 配音・`science-blue`）**：已完成階段 0、獨立事實查證（交叉核對 FAA/EASA/Boeing/Airbus/NTSB 史料）與階段 1 **v2 嚴謹修訂版** 8 幕・36 句逐字一致對照表；待使用者審核定稿 Checkpoint 2 後，即進入階段 2 生成音檔與建置骨架。
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
 - [ ] **持續創作**：透過 Antigravity Remote 依 `workspace/README.md`、`docs/DIRECTOR.md` 與 `docs/VOICEOVER.md` 製作更多不同主題、風格比例或含 AI 人聲旁白的程式碼影片。
 
 ## 4. 活躍文件導航
-- [`workspace/003-etops-history/PLAN.md`](workspace/003-etops-history/PLAN.md)：`003-etops-history`（ETOPS 雙發延程飛行歷史 4 分鐘配音科普長片）製片計畫與 41 句 Checkpoint 2 對照表（目前狀態：`配音對齊中`）。
+- [`workspace/003-etops-history/PLAN.md`](workspace/003-etops-history/PLAN.md)：`003-etops-history`（ETOPS 雙發延程飛行歷史配音科普長片）製片計畫與 v2 查證修訂版 36 句對照表（目前狀態：`配音對齊中`）。
