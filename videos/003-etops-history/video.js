@@ -1,7 +1,7 @@
 /**
- * 003-etops-history — 雙發動機延程飛行（ETOPS）歷史（8 幕・277.5s・人聲旁白定軌版）
- * 階段 2：已完成 Voice-First 精準時間軸、球面大圓航圖模組串接與 8 幕可播放框架。
- * 階段 3A / 3B 將依精準口播時間碼（LINE_TIMES）逐幕深化電影級視覺動畫與細節音效。
+ * 003-etops-history — 雙發動機延程飛行（ETOPS）歷史（8 幕・273.5s・人聲旁白定軌版）
+ * 階段 3A：第 1～4 幕（0.00s–126.17s）完整電影級視覺動畫與細節音效已實作完成。
+ * 階段 3B 將接續實作第 5～8 幕（126.17s–273.50s）精緻動畫並轉為 published。
  */
 
 import {
@@ -22,7 +22,6 @@ import {
   drawTitleBlock,
   drawWrappedText,
   getSafeArea,
-  roundRectPath,
 } from '../../engine/components.js';
 import {
   AIRPORT_GROUPS,
@@ -33,6 +32,12 @@ import {
   drawEtopsCoverageLayer,
   drawGreatCircleRoute,
 } from './map-data.js';
+import {
+  renderScene01Hook,
+  renderScene02Rule60,
+  renderScene03Trijet,
+  renderScene04Breakthrough,
+} from './scenes-part1.js';
 
 /** 依 scripts/tts.py 真實人聲時間碼鎖定之 8 幕章節切點 */
 export const chapters = [
@@ -46,7 +51,7 @@ export const chapters = [
   { id: '08-legacy', title: '四發謝幕與全球航網', start: 236.45, end: 273.5 },
 ];
 
-/** 36 句精準口播時間碼（供各幕子動畫與階段 3A/3B 毫秒級對拍） */
+/** 36 句精準口播時間碼（供各幕子動畫毫秒級對拍） */
 export const LINE_TIMES = [
   [0.3, 7.28], [7.63, 12.15], [12.5, 20.18], [20.58, 25.98],
   [26.68, 31.69], [32.04, 37.68], [38.03, 44.78], [45.13, 52.25],
@@ -58,31 +63,58 @@ export const LINE_TIMES = [
   [236.83, 244.44], [244.79, 252.8], [253.2, 261.17], [261.62, 265.46], [265.91, 272.54],
 ];
 
-/** 對齊跨幕換氣留白與重點轉折的基礎音效點（階段 3A/3B 將進一步加密對齊細節動作） */
+/** 精準對拍音效點（第 1～4 幕已細化對齊每個視覺轉折；第 5～8 幕於階段 3B 接續加密） */
 export const audioCues = [
-  { at: 0.1, sfx: 'rise', gain: 0.36 },
-  { at: 7.55, sfx: 'chime', gain: 0.3, pitch: 1.05 },
-  { at: 20.45, sfx: 'impact', gain: 0.34, pitch: 0.96 },
-  { at: 26.33, sfx: 'whoosh', gain: 0.38 },
-  { at: 37.95, sfx: 'tick', gain: 0.28, pitch: 1.1 },
+  // 第 1 幕：四發→雙發形變、ETOPS 翻牌、戲稱展開、三巨頭時間帶
+  { at: 0.12, sfx: 'rise', gain: 0.36 },
+  { at: 3.95, sfx: 'slide', gain: 0.28, pitch: 0.95 },
+  { at: 7.52, sfx: 'tick', gain: 0.24, pitch: 0.92 },
+  { at: 7.72, sfx: 'tick', gain: 0.24, pitch: 1.02 },
+  { at: 7.92, sfx: 'chime', gain: 0.3, pitch: 1.08 },
+  { at: 12.45, sfx: 'slide', gain: 0.26, pitch: 1.05 },
+  { at: 13.85, sfx: 'pop', gain: 0.22, pitch: 0.94 },
+  { at: 14.78, sfx: 'pop', gain: 0.22, pitch: 1.06 },
+  { at: 15.7, sfx: 'pop', gain: 0.22, pitch: 1.18 },
+  { at: 20.42, sfx: 'impact', gain: 0.34, pitch: 0.95 },
+  { at: 21.15, sfx: 'pop', gain: 0.24, pitch: 1.05 },
+
+  // 第 2 幕：1953 活塞引擎、空中失效印章、大西洋 60m 航圖與繞行
+  { at: 26.33, sfx: 'whoosh', gain: 0.36 },
+  { at: 32.15, sfx: 'notify', gain: 0.3, pitch: 0.85 },
+  { at: 37.9, sfx: 'slide', gain: 0.3, pitch: 1.02 },
+  { at: 40.5, sfx: 'tick', gain: 0.24, pitch: 1.12 },
   { at: 45.05, sfx: 'notify', gain: 0.28, pitch: 0.92 },
-  { at: 52.6, sfx: 'whoosh', gain: 0.38 },
-  { at: 59.95, sfx: 'pop', gain: 0.3, pitch: 0.96 },
-  { at: 68.15, sfx: 'pop', gain: 0.3, pitch: 1.08 },
-  { at: 85.0, sfx: 'pop', gain: 0.3, pitch: 1.16 },
-  { at: 93.97, sfx: 'whoosh', gain: 0.38 },
-  { at: 102.35, sfx: 'chime', gain: 0.32, pitch: 1.06 },
+  { at: 46.9, sfx: 'tick', gain: 0.24, pitch: 1.04 },
+
+  // 第 3 幕：三巨頭藍圖、波音聚焦、麥道 DC-10 二號引擎高亮、空巴 A300 雙規對照
+  { at: 52.6, sfx: 'whoosh', gain: 0.36 },
+  { at: 53.2, sfx: 'pop', gain: 0.24, pitch: 0.92 },
+  { at: 53.55, sfx: 'pop', gain: 0.24, pitch: 1.04 },
+  { at: 53.9, sfx: 'pop', gain: 0.24, pitch: 1.16 },
+  { at: 59.98, sfx: 'slide', gain: 0.26, pitch: 1.0 },
+  { at: 68.18, sfx: 'pop', gain: 0.3, pitch: 1.08 },
+  { at: 77.38, sfx: 'chime', gain: 0.32, pitch: 1.12 },
+  { at: 85.0, sfx: 'pop', gain: 0.3, pitch: 1.15 },
+
+  // 第 4 幕：渦扇剖面＋IFSD、1985.02.01 TWA 先行、1985.06 120m 擴張、1986 A310
+  { at: 93.97, sfx: 'whoosh', gain: 0.36 },
+  { at: 96.8, sfx: 'rise', gain: 0.28, pitch: 1.05 },
+  { at: 102.28, sfx: 'chime', gain: 0.32, pitch: 1.06 },
   { at: 109.45, sfx: 'impact', gain: 0.34, pitch: 1.0 },
-  { at: 126.17, sfx: 'whoosh', gain: 0.38 },
+  { at: 112.0, sfx: 'rise', gain: 0.28, pitch: 1.08 },
+  { at: 117.75, sfx: 'chime', gain: 0.32, pitch: 1.16 },
+
+  // 第 5～8 幕基礎轉場打點（階段 3B 深化）
+  { at: 126.17, sfx: 'whoosh', gain: 0.36 },
   { at: 138.9, sfx: 'pop', gain: 0.28, pitch: 1.05 },
   { at: 153.8, sfx: 'notify', gain: 0.3, pitch: 1.02 },
-  { at: 161.44, sfx: 'whoosh', gain: 0.38 },
+  { at: 161.44, sfx: 'whoosh', gain: 0.36 },
   { at: 178.5, sfx: 'impact', gain: 0.34, pitch: 0.9 },
   { at: 194.0, sfx: 'chime', gain: 0.34, pitch: 1.12 },
-  { at: 202.45, sfx: 'whoosh', gain: 0.38 },
+  { at: 202.45, sfx: 'whoosh', gain: 0.36 },
   { at: 211.5, sfx: 'rise', gain: 0.34 },
   { at: 219.8, sfx: 'chime', gain: 0.34, pitch: 1.18 },
-  { at: 236.45, sfx: 'whoosh', gain: 0.38 },
+  { at: 236.45, sfx: 'whoosh', gain: 0.36 },
   { at: 244.7, sfx: 'slide', gain: 0.32 },
   { at: 265.8, sfx: 'sparkle', gain: 0.34, pitch: 1.04 },
 ];
@@ -111,11 +143,11 @@ export function render(ctx, t, env, state) {
   const { width, height, duration } = env;
   const { theme, timeline, particles, mapScratch } = state;
   const safe = getSafeArea(width, height);
-  const scene = timeline.getState(t, 0.45, 0.45);
+  const scene = timeline.getState(t, 0.42, 0.42);
 
   drawThemeBackground(ctx, width, height, theme, t);
   drawAviationHudGrid(ctx, width, height, theme, t);
-  drawAmbientParticles(ctx, width, height, particles, t, { theme, alpha: 0.32 });
+  drawAmbientParticles(ctx, width, height, particles, t, { theme, alpha: 0.3 });
 
   // 頂部進度光條
   ctx.fillStyle = withAlpha(theme.accent, 0.85);
@@ -126,15 +158,19 @@ export function render(ctx, t, env, state) {
 
   ctx.save();
   applyCamera(ctx, width, height, {
-    zoom: lerp(1.0, 1.018, scene.progress),
-    y: lerp(4, -4, scene.progress),
+    zoom: lerp(1.0, 1.015, scene.progress),
+    y: lerp(3, -3, scene.progress),
   });
   ctx.globalAlpha = scene.envelope;
 
-  if (scene.id === '02-rule60') {
-    renderRule60Preview(ctx, t, scene, safe, theme, mapScratch);
+  if (scene.id === '01-hook') {
+    renderScene01Hook(ctx, t, scene, safe, theme);
+  } else if (scene.id === '02-rule60') {
+    renderScene02Rule60(ctx, t, scene, safe, theme, mapScratch);
+  } else if (scene.id === '03-trijet') {
+    renderScene03Trijet(ctx, t, scene, safe, theme);
   } else if (scene.id === '04-breakthrough') {
-    renderBreakthroughPreview(ctx, t, scene, safe, theme, mapScratch);
+    renderScene04Breakthrough(ctx, t, scene, safe, theme, mapScratch);
   } else if (scene.id === '06-reshuffle') {
     renderPacificPreview(ctx, t, scene, safe, theme, mapScratch);
   } else if (scene.id === '07-extreme') {
@@ -150,7 +186,7 @@ export function render(ctx, t, env, state) {
 
 function drawAviationHudGrid(ctx, width, height, theme, t) {
   ctx.save();
-  ctx.strokeStyle = withAlpha(theme.accent, 0.045);
+  ctx.strokeStyle = withAlpha(theme.accent, 0.042);
   ctx.lineWidth = 1;
   const step = 96;
   ctx.beginPath();
@@ -164,17 +200,16 @@ function drawAviationHudGrid(ctx, width, height, theme, t) {
   }
   ctx.stroke();
 
-  // 柔和雷達方位弧線
   const cx = width * 0.5;
   const cy = height * 0.52;
-  ctx.strokeStyle = withAlpha(theme.accent, 0.06);
+  ctx.strokeStyle = withAlpha(theme.accent, 0.055);
   for (const r of [280, 460, 640]) {
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.stroke();
   }
   const sweep = (t * 0.14) % (Math.PI * 2);
-  ctx.strokeStyle = withAlpha(theme.accent, 0.12);
+  ctx.strokeStyle = withAlpha(theme.accent, 0.1);
   ctx.beginPath();
   ctx.moveTo(cx, cy);
   ctx.lineTo(cx + Math.cos(sweep) * 640, cy + Math.sin(sweep) * 640);
@@ -198,137 +233,7 @@ function drawTopHudBar(ctx, safe, scene, theme) {
   ctx.restore();
 }
 
-/* ==================== 航圖預覽章節（驗證 map-data.js 球面幾何與扣空） ==================== */
-
-function renderRule60Preview(ctx, t, scene, safe, theme, mapScratch) {
-  const leftW = safe.width * 0.34;
-  drawTitleBlock(ctx, {
-    kicker: '1953 · U.S. 60-MINUTE RULE',
-    title: '60 分鐘\n**備降紅線**',
-    subtitle: '以單發巡航速度於靜風下換算，航線每一點皆須位在合格機場 60 分鐘航程內。',
-    x: safe.x,
-    y: safe.y + 40,
-    maxWidth: leftW,
-    theme,
-    localTime: scene.localTime,
-    titleSize: 68,
-    subtitleSize: 28,
-  });
-
-  // 圖例卡
-  drawSurfaceCard(ctx, safe.x, safe.y + 430, leftW, 250, {
-    theme,
-    radius: 16,
-    accentBar: true,
-    accentColor: '#EF4444',
-  });
-  drawWrappedText(
-    ctx,
-    '圖例（示意）\n• 青藍虛線圓：60 分鐘覆蓋圈\n• 紅斜紋：超出美國雙發 60 分鐘覆蓋範圍\n• 琥珀虛線：沿途機場繞行示意',
-    safe.x + 28,
-    safe.y + 462,
-    leftW - 56,
-    { fontSize: 24, color: theme.text, highlightColor: theme.accentSecondary, lineHeight: 1.55 }
-  );
-
-  // 右側：北大西洋真實球面航圖
-  const mapRect = {
-    x: safe.x + leftW + 44,
-    y: safe.y + 12,
-    w: safe.width - leftW - 44,
-    h: safe.height - 32,
-  };
-  const proj = createMapProjection('northAtlantic', mapRect);
-  const ringGrow = ease.outCubic(clamp(invLerp(34.0, 44.0, t)));
-  const detourProg = ease.outCubic(clamp(invLerp(45.5, 51.8, t)));
-
-  drawAviationMapBase(ctx, proj, theme, { badgeText: '北大西洋航圖示意 · 60 分鐘單發靜風' });
-  drawEtopsCoverageLayer(ctx, proj, AIRPORT_GROUPS.northAtlantic, 60 * ringGrow, {
-    scratchCanvas: mapScratch,
-    theme,
-    showUncovered: ringGrow > 0.25,
-    uncoveredAlpha: 0.36 * clamp((ringGrow - 0.25) / 0.75),
-  });
-  drawGreatCircleRoute(ctx, proj, ['BOS', 'CDG'], {
-    progress: clamp(invLerp(41.0, 46.5, t)),
-    color: withAlpha(theme.textMuted, 0.55),
-    lineWidth: 2.2,
-    dashed: true,
-    glow: false,
-    showPlane: false,
-  });
-  drawGreatCircleRoute(ctx, proj, ['BOS', 'YQX', 'SFJ', 'KEF', 'SNN', 'CDG'], {
-    progress: detourProg,
-    color: theme.accentSecondary,
-    lineWidth: 3.4,
-    dashed: true,
-    showPlane: detourProg > 0.05,
-  });
-  drawAirportMarkers(ctx, proj, AIRPORT_GROUPS.northAtlantic, {
-    highlightCodes: ['BOS', 'YQX', 'SFJ', 'KEF', 'CDG'],
-  });
-}
-
-function renderBreakthroughPreview(ctx, t, scene, safe, theme, mapScratch) {
-  const leftW = safe.width * 0.34;
-  const expand = ease.inOutCubic(clamp(invLerp(109.5, 117.2, t)));
-  const minutes = lerp(60, 120, expand);
-
-  drawTitleBlock(ctx, {
-    kicker: '1985–1986 · TRANSATLANTIC BREAKTHROUGH',
-    title: '從 60 擴張到\n**120 分鐘**',
-    subtitle: '1985.02.01 TWA 767 先行首航波士頓 → 巴黎；同年 6 月 FAA 發布 AC 120-42 最高 120 分鐘指引。',
-    x: safe.x,
-    y: safe.y + 40,
-    maxWidth: leftW,
-    theme,
-    localTime: scene.localTime,
-    titleSize: 64,
-    subtitleSize: 27,
-  });
-
-  drawSurfaceCard(ctx, safe.x, safe.y + 450, leftW, 230, {
-    theme,
-    radius: 16,
-    accentBar: true,
-    accentColor: theme.accentSecondary,
-  });
-  drawWrappedText(
-    ctx,
-    `當前備降規劃上限：**${Math.round(minutes)} 分鐘**\n• 1985.02.01 TWA 767-200 先行首航\n• 1985.06 FAA AC 120-42 (120m)\n• 1986 空巴 A310 120m 型別核准`,
-    safe.x + 28,
-    safe.y + 482,
-    leftW - 56,
-    { fontSize: 23, color: theme.text, highlightColor: theme.accentSecondary, lineHeight: 1.55 }
-  );
-
-  const mapRect = {
-    x: safe.x + leftW + 44,
-    y: safe.y + 12,
-    w: safe.width - leftW - 44,
-    h: safe.height - 32,
-  };
-  const proj = createMapProjection('northAtlantic', mapRect);
-  const twaProg = ease.outCubic(clamp(invLerp(102.4, 109.1, t)));
-
-  drawAviationMapBase(ctx, proj, theme, { badgeText: `北大西洋示意 · ${Math.round(minutes)} 分鐘覆蓋` });
-  drawEtopsCoverageLayer(ctx, proj, AIRPORT_GROUPS.northAtlantic, minutes, {
-    scratchCanvas: mapScratch,
-    theme,
-    showUncovered: true,
-    ringColor: expand > 0.5 ? '#34D399' : '#38BDF8',
-    uncoveredAlpha: 0.34,
-  });
-  drawGreatCircleRoute(ctx, proj, ['BOS', 'CDG'], {
-    progress: twaProg,
-    color: theme.accentSecondary,
-    lineWidth: 4.0,
-    showPlane: twaProg > 0.04,
-  });
-  drawAirportMarkers(ctx, proj, AIRPORT_GROUPS.northAtlantic, {
-    highlightCodes: ['BOS', 'CDG', 'KEF', 'TER'],
-  });
-}
+/* ==================== 第 5～8 幕暫存預覽（將於階段 3B 全面展開） ==================== */
 
 function renderPacificPreview(ctx, t, scene, safe, theme, mapScratch) {
   const mapRect = {
@@ -426,20 +331,8 @@ function renderExtremePreview(ctx, t, scene, safe, theme, mapScratch) {
   });
 }
 
-/* ==================== 其餘章節（階段 2 定軌骨架卡，將於階段 3A/3B 全面展開） ==================== */
-
 function renderStage2SkeletonCard(ctx, t, scene, safe, theme) {
   const details = {
-    '01-hook': {
-      kicker: 'CHAPTER 01 · OPENING HOOK',
-      title: '消失的兩具引擎\n**ETOPS** 的誕生與三巨頭洗牌',
-      body: '階段 3A 預定視覺：四發→雙發客機形變動畫、ETOPS 翻牌儀表展開為「Engines Turn Or Passengers Swim（航空圈戲稱）」，以及波音／空巴／麥道歷史時間軸登場。',
-    },
-    '03-trijet': {
-      kicker: 'CHAPTER 03 · THREE GIANTS',
-      title: '波音 707/747 × 麥道 **DC-10** × 空巴 **A300**',
-      body: '階段 3A 預定視覺：三欄工程藍圖並排對比——波音四發長程、1964 豁免後麥道 DC-10-30 機尾二號引擎高亮，以及空巴 A300 依 ICAO 90 分鐘早期跨洋與美國 60 分鐘規則對照。',
-    },
     '05-redundancy': {
       kicker: 'CHAPTER 05 · SYSTEM REDUNDANCY',
       title: '不只是引擎耐用\n**單發改降的系統備援哲學**',
@@ -451,7 +344,7 @@ function renderStage2SkeletonCard(ctx, t, scene, safe, theme) {
       body: '階段 3B 預定視覺：最後交付雙卡（2021 A380 → 阿聯酋航空／2023 747-8F → Atlas Air）、轉機樞紐與點對點直飛共存航網，以及高空雙發客機巡航金句收尾。',
     },
   };
-  const info = details[scene.id] || details['01-hook'];
+  const info = details[scene.id] || details['05-redundancy'];
 
   drawTitleBlock(ctx, {
     kicker: info.kicker,
@@ -471,7 +364,7 @@ function renderStage2SkeletonCard(ctx, t, scene, safe, theme) {
     accentColor: theme.accent,
   });
 
-  drawTag(ctx, 'STAGE 2 VOICE-FIRST TIMELINE LOCKED', safe.x + 32, safe.y + 422, {
+  drawTag(ctx, 'STAGE 3B UPCOMING SCENE', safe.x + 32, safe.y + 422, {
     theme,
     color: theme.accentSecondary,
     fontSize: 18,

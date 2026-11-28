@@ -23,7 +23,7 @@
 - **影片製片計畫與素材工作區規範（完成）**：建立 `workspace/README.md`（含 `PLAN.md` 標準範本與 `assets/` 外部素材流向規則），並串聯至 `AGENTS.md`、`docs/DIRECTOR.md`、`docs/VOICEOVER.md` 與 `README.md`（凡開始計畫即預設建立 `workspace/<NNN-slug>/`，待使用者明確確認完成後再刪除二級資料夾）。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- [ ] **進行中影片 — `003-etops-history`（雙發動機延程飛行 ETOPS 歷史，273.5s・`yunyang` 配音・`science-blue`）**：已完成階段 0～2 及全篇發音校正（`zhconv` 根治多音字破音、全 11 種機型讀法修正、`audio/voiceover.mp3` 重配定軌至 `273.5s`、球面航圖模組 `map-data.js` 與 8 幕對拍 `draft` 骨架）；下一步進入**階段 3A**（第 1～4 幕精緻動畫）與**階段 3B**（第 5～8 幕並轉 `published`）。
+- [ ] **進行中影片 — `003-etops-history`（雙發動機延程飛行 ETOPS 歷史，273.5s・`yunyang` 配音・`science-blue`）**：已完成階段 0～3A（`audio/voiceover.mp3` 定軌、球面航圖 `map-data.js`、航空工程圖形庫 `aviation-gfx.js`、第 1～4 幕電影級動畫 `scenes-part1.js` 與 43 組對拍音效，通過零錯誤驗證與 18 幀視覺精修）；下一步進入**階段 3B**（建立 `scenes-part2.js` 實作第 5～8 幕精緻動畫並轉 `published`）。
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
 - [ ] **持續創作**：透過 Antigravity Remote 依 `workspace/README.md`、`docs/DIRECTOR.md` 與 `docs/VOICEOVER.md` 製作更多不同主題、風格比例或含 AI 人聲旁白的程式碼影片。
 

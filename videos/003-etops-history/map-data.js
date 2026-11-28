@@ -171,9 +171,9 @@ export const AIRPORTS = {
   // 北大西洋與北美東岸
   BOS: { code: 'BOS', name: '波士頓', lat: 42.36, lon: -71.01, labelDir: 'left' },
   JFK: { code: 'JFK', name: '紐約', lat: 40.64, lon: -73.78, labelDir: 'bottom-left' },
-  YQX: { code: 'YQX', name: '甘德', lat: 48.94, lon: -54.57, labelDir: 'right' },
+  YQX: { code: 'YQX', name: '甘德', lat: 48.94, lon: -54.57, labelDir: 'bottom-right' },
   YYR: { code: 'YYR', name: '鵝灣', lat: 53.32, lon: -60.43, labelDir: 'left' },
-  SFJ: { code: 'SFJ', name: '格陵蘭', lat: 67.01, lon: -50.71, labelDir: 'right' },
+  SFJ: { code: 'SFJ', name: '格陵蘭', lat: 67.01, lon: -50.71, labelDir: 'top' },
   KEF: { code: 'KEF', name: '冰島', lat: 63.99, lon: -22.61, labelDir: 'right' },
   SNN: { code: 'SNN', name: '香農', lat: 52.70, lon: -8.92, labelDir: 'left' },
   TER: { code: 'TER', name: '亞速群島', lat: 38.76, lon: -27.09, labelDir: 'bottom' },
