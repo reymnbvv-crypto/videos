@@ -6,6 +6,7 @@
 - `index.html` / `styles.css`：零建置單頁應用入口與亮暗雙主題設計系統（放映室炭黑／編輯桌紙白）。
 - `app/`：`main.js`（狀態持久化與 Hash 路由）、`gallery.js`（片庫篩選、真實縮圖與懸停預覽、提示詞彈窗）、`player.js`（劇院播放器、章節條、逐格/倍速、三軌音量、4 分頁側欄、瀏覽器匯出）。
 - `engine/`：`core.js`、`themes.js`（6 套美學主題）、`components.js`、`audio.js`（三軌混音與 10 種合成 SFX）、`subtitles.js`、`exporter.js`。
+- `workspace/`：`README.md` 規範與範本；存放製作中影片之專屬臨時工作區 `workspace/<NNN-slug>/`（含 `PLAN.md` 與選配外部素材 `assets/`），待使用者明確確認完成後刪除。
 - `scripts/`：`setup_voiceover.sh`（新對話 VM 一鍵冪等補裝 `edge-tts`/`ffmpeg` 與聲線探測）、`verify.py`（Playwright 零錯誤驗證與 3×2 關鍵影格 Contact Sheet 視覺自檢）、`tts.py`（`edge-tts` 人聲旁白與字幕對拍腳本）。
 - `videos/`：`manifest.json` 索引、`001-quantum-superposition`（16:9 科普藍）、`002-deep-work-rule`（9:16 暖編輯風）、`000-studio-welcome`（16:9 草稿校準與 `edge-tts` 人聲旁白示範片）。
 - `.gitignore` / `PROGRESS.md`：忽略 Python 快取雜檔與跨對話進度交接紀錄。
@@ -16,14 +17,14 @@
 - **Phase 3 — Remote 工具、多比例示範片與 README（完成）**：`scripts/verify.py`、`scripts/tts.py`、`001-quantum-superposition`（16:9）、`002-deep-work-rule`（9:16）與 `README.md`。
 - **Phase 4 — 全站端對端與視覺自檢精修（完成）**：通過 `scripts/verify.py --all` 零錯誤驗證與 Contact Sheet 構圖細節精修。
 - **播放器音訊倍速與全螢幕 HUD 修復（完成）**：全音軌改採變速不變調（方案 A）與 `#stage-viewport` 全螢幕自動隱藏漸層浮層控制列（2.5 秒淡出、滑鼠喚醒與明確「退出全螢幕」按鈕）。
-- **人聲配音工作流規範、配音系統與示範片（階段 ①～③ 全部完成）**：
-  - 建立 `docs/VOICEOVER.md`（開工前新 VM 自動補裝、2 階段對齊檢查點、口播稿 vs 字幕分軌寫法、`voiceover-script.json` 契約與既有影片模式 A 預設規則），並串聯至 `AGENTS.md`、`docs/DIRECTOR.md` 與 `README.md` 完整教學。
-  - 新增 `scripts/setup_voiceover.sh`（一鍵冪等補裝 `edge-tts`/`ffmpeg` 並跑 `--check-env`），升級 `scripts/tts.py`（`--video` / `--check-env` 語音即時探測 / `--dry-run` / 自動重試 / `ffmpeg` 絕對時間戳無漂移混音 / 無 `ffmpeg` 靜音幀補償 / 自動章節切點報告）、動態降音（Dynamic Ducking）、片庫「🎙 旁白」徽章、播放器聲線規格與 `verify.py` 旁白驗證。
-  - 完成 `000-studio-welcome` 引擎校準片人聲配音示範（`yunyang` 沉穩男聲、模式 A 對拍擴展至 25s、保留 `voiceover-script.json`、維持 `draft` 狀態），通過全站驗證、動態 Ducking 實測與截圖審查。
+- **人聲配音工作流規範、配音系統與示範片（完成）**：
+  - 建立 `docs/VOICEOVER.md`、`scripts/setup_voiceover.sh` 與升級 `scripts/tts.py`，補齊動態降音（Dynamic Ducking）、片庫「🎙 旁白」徽章、播放器聲線規格、`verify.py` 旁白驗證與 `README.md` 教學。
+  - 完成 `000-studio-welcome` 引擎校準片人聲配音示範（`yunyang` 沉穩男聲、模式 A 對拍擴展至 25s、保留 `voiceover-script.json`、維持 `draft` 狀態）。
+- **影片製片計畫與素材工作區規範（完成）**：建立 `workspace/README.md`（含 `PLAN.md` 標準範本與 `assets/` 外部素材流向規則），並串聯至 `AGENTS.md`、`docs/DIRECTOR.md`、`docs/VOICEOVER.md` 與 `README.md`（凡開始計畫即預設建立 `workspace/<NNN-slug>/`，待使用者明確確認完成後再刪除二級資料夾）。
 
 ## 3. 進行中與待辦事項（Next Steps）
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
-- [ ] **持續創作**：透過 Antigravity Remote 依 `docs/DIRECTOR.md` 與 `docs/VOICEOVER.md` 製作更多不同主題、風格比例或含 AI 人聲旁白的程式碼影片。
+- [ ] **持續創作**：透過 Antigravity Remote 依 `workspace/README.md`、`docs/DIRECTOR.md` 與 `docs/VOICEOVER.md` 製作更多不同主題、風格比例或含 AI 人聲旁白的程式碼影片。
 
 ## 4. 活躍文件導航
-- 無臨時規劃檔。
+- 目前無進行中的影片工作區或臨時規劃檔（日後進行中的 `workspace/<NNN-slug>/PLAN.md` 皆列於此）。

@@ -56,7 +56,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | `boot` | 歡迎來到 CodeReel Studio，以程式碼驅動的影片片庫。 | 歡迎來到 **CodeReel Studio** — 以程式碼驅動的影片片庫 | `0.55s` | 轉場留白 |
 
-使用者確認口播稿（或修改其中幾句）後，AI 再執行生成、對拍、驗證與推送。
+- **工作區同步追蹤**：凡涉及配音對齊之影片，皆預設依 [`workspace/README.md`](../workspace/README.md) 建立 `workspace/<NNN-slug>/PLAN.md`，將 Checkpoint 1 的聲線定位與 Checkpoint 2 的口播稿對照表同步記錄其中；待使用者確認口播稿後，再輸出正式的 `videos/<NNN-slug>/voiceover-script.json` 並執行生成、對拍與驗證。初版交付後先保留工作區為「待驗收」，待使用者明確確認完成後再刪除 `workspace/<NNN-slug>/`。
 
 ---
 

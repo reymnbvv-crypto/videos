@@ -115,6 +115,16 @@ python3 scripts/tts.py --video 000-studio-welcome
 
 ---
 
+## 影片計畫與外部素材工作區（`workspace/`）
+
+凡開始規劃一支影片（除明確要求直接完成且無須討論／無配音問題外），AI 會預設建立 `workspace/<NNN-slug>/PLAN.md` 並在 `PROGRESS.md` 掛上活躍導航（完整規範與範本見 [`workspace/README.md`](workspace/README.md)）：
+
+- **討論持續追蹤**：分鏡構想、配音定位、口播稿對照表與進度清單會隨討論同步更新，跨對話也能無縫接手。
+- **外部素材存放**：參考圖片、原始數據（CSV/JSON）、筆記或草檔皆可放入 `workspace/<NNN-slug>/assets/` 供 AI 讀取（正式需嵌入影片渲染的素材，製作時會複製進 `videos/<NNN-slug>/`）。
+- **兩段式防誤刪結案**：初版製作與驗證完成後先標記 `待驗收` 並保留工作區供試看微調；**等你明確確認影片完成後**，AI 再刪除該支影片專屬的 `workspace/<NNN-slug>/` 二級資料夾並清理導航。
+
+---
+
 ## 專案目錄結構
 
 ```text
@@ -135,6 +145,8 @@ videos/
 ├── docs/
 │   ├── DIRECTOR.md             # AI 導演與高質感程式碼影片創作手冊
 │   └── VOICEOVER.md            # 人聲配音工作流、2 階段協作檢查點與對拍規範
+├── workspace/
+│   └── README.md               # 製作中影片計畫（workspace/<NNN-slug>/PLAN.md）與素材工作區規範
 ├── scripts/
 │   ├── setup_voiceover.sh      # 一鍵冪等補裝 edge-tts / ffmpeg 並執行聲線探測
 │   ├── verify.py               # Playwright 無錯誤驗證、旁白檢查與 6 格關鍵影格視覺自檢
