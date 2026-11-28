@@ -90,6 +90,20 @@ def validate_manifest_and_files(target_video_id=None):
             if not isinstance(subs, list):
                 raise RuntimeError(f"{vid}/subtitles.json 必須為陣列")
 
+        script_path = vdir / "voiceover-script.json"
+        if script_path.exists():
+            script_data = json.loads(script_path.read_text(encoding="utf-8"))
+            if not isinstance(script_data, (dict, list)):
+                raise RuntimeError(f"{vid}/voiceover-script.json 格式無效")
+
+        if meta.get("hasVoiceover"):
+            vo_rel = (meta.get("audio") or {}).get("voiceover")
+            if not vo_rel:
+                raise RuntimeError(f"{vid} 標記 hasVoiceover=true 但未設定 audio.voiceover")
+            vo_path = vdir / vo_rel
+            if not vo_path.exists() or vo_path.stat().st_size < 1000:
+                raise RuntimeError(f"{vid} 缺少有效旁白音檔：{vo_path.relative_to(REPO_ROOT)}")
+
         if target_video_id is None or target_video_id == vid:
             selected.append(meta)
 
@@ -199,6 +213,12 @@ def verify_gallery_and_videos(videos, screenshot_dir: Path, check_gallery: bool)
                     arg=vid,
                 )
                 time.sleep(0.35)
+
+                # 若為含旁白影片，確認人聲軌道音量滑桿已正確啟用
+                if meta.get("hasVoiceover"):
+                    voice_disabled = page.evaluate("() => Boolean(document.querySelector('#vol-voice')?.disabled)")
+                    if voice_disabled:
+                        raise RuntimeError(f"{vid} 標記含人聲旁白，但播放器 #vol-voice 滑桿仍處於停用狀態")
 
                 # 驗證 Scrubbing 與逐格步進精準度
                 probe_t = round(dur * 0.35, 2)

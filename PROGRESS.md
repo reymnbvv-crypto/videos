@@ -21,10 +21,13 @@
   - 音訊引擎改採「變速不變調（方案 A）」：程式合成 SFX 時長與內部延遲、程式 BGM 和弦節拍與即時變速重排皆依 `playbackRate` 縮放且保留原音高；外部人聲／BGM 於即時播放器優先以 `<audio>` + `preservesPitch` 接入 Web Audio；雜訊緩衝區改為循環避免慢放截斷。
   - 全螢幕目標改為同時包裹畫布與控制列的 `#stage-viewport`，全螢幕下控制列化為底部漸層懸浮 HUD（附明確「退出全螢幕」圖示與文字），播放中靜止 2.5 秒自動淡出與隱藏游標，移動滑鼠即浮現，暫停／懸停控制列／拖曳進度條／開啟音量或下拉選單時維持常駐。
 - **人聲配音工作流規範（階段 ① 完成）**：建立 `docs/VOICEOVER.md`（2 階段對齊檢查點、口播稿 vs 字幕分軌寫法、`voiceover-script.json` 契約、模式 A 預設對拍與重配流程），並已串聯至 `AGENTS.md` 與 `docs/DIRECTOR.md`。
+- **人聲配音系統建置（階段 ② 完成）**：
+  - 升級 `scripts/tts.py`：支援 `--video` / `--check-env`（含推薦語音即時探測）/ `--dry-run`、新版 `voiceover-script.json` 物件格式與單句 `rate`/`pitch`、自動重試、`ffmpeg` 絕對時間戳零漂移混音（`adelay` + `amix` + 柔和限幅）、無 `ffmpeg` 合法靜音 MP3 幀補償，以及自動章節對拍切點報告。
+  - 升級動態降音（Dynamic Ducking）：`engine/audio.js`、`app/player.js` 與 `engine/exporter.js` 依字幕有聲區間自動於人聲開口前 0.14s 柔和壓低 BGM、停頓留白時平順回升。
+  - 補齊 UI 與 QA 配套：片庫卡片「🎙 旁白」徽章、播放器標題與創作資訊「人聲旁白」聲線規格、提示詞範本串接 `docs/VOICEOVER.md`，以及 `scripts/verify.py` 含旁白音檔與滑桿自動驗證。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- [ ] **階段 ② — 人聲配音系統建置**：升級 `scripts/tts.py`、動態 Ducking、片庫旁白徽章、播放器聲線資訊與 `verify.py` 旁白檢核。
-- [ ] **階段 ③ — 引擎校準片配音示範**：依新規範為 `000-studio-welcome`（雲哲男聲、模式 A、維持 `draft`）完成口播稿對齊與人聲配音示範。
+- [ ] **階段 ③ — 引擎校準片配音示範**：待使用者依 `docs/VOICEOVER.md` Checkpoint 2 確認 `000-studio-welcome` 聲線（因微軟端點 `zh-TW-YunJheNeural` 目前異常）與口播稿後，生成配音並以模式 A 對齊分鏡與音效（維持 `draft`）。
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
 
 ## 4. 活躍文件導航

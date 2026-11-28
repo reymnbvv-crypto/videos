@@ -122,6 +122,7 @@ export class PlayerController {
     this.isPlaying = false;
 
     this.audio = new AudioEngine({ outputToSpeakers: true });
+    this.audio.setVoiceSegments(this.subtitles);
     await this.audio.configure(this.meta.audio || {}, basePath);
 
     this.renderLayout();
@@ -201,6 +202,7 @@ export class PlayerController {
               <span class="status-badge status-${escapeHtml(status)}" id="player-status-badge">${STATUS_LABELS[status] || status}</span>
               <span>${escapeHtml(this.meta.aspectRatio)} · ${this.env.width}×${this.env.height} · ${this.env.fps}fps</span>
               <span>${escapeHtml(this.meta.category || '未分類')}</span>
+              ${this.meta.hasVoiceover ? '<span>🎙 人聲旁白</span>' : ''}
             </div>
           </div>
         </div>
@@ -296,8 +298,8 @@ export class PlayerController {
                         <input type="range" id="vol-bgm" min="0" max="1" step="0.05" value="0.35">
                       </div>
                       <div class="mixer-row">
-                        <div class="mixer-row-head"><span>人聲旁白 ${this.meta.hasVoiceover ? '' : '(無音軌)'}</span><span id="vol-voice-val">100%</span></div>
-                        <input type="range" id="vol-voice" min="0" max="1" step="0.05" value="1" ${this.meta.hasVoiceover ? '' : 'disabled'}>
+                        <div class="mixer-row-head"><span>人聲旁白 ${this.audio.hasVoiceover() ? '' : (this.meta.hasVoiceover ? '(載入失敗)' : '(無音軌)')}</span><span id="vol-voice-val">100%</span></div>
+                        <input type="range" id="vol-voice" min="0" max="1" step="0.05" value="1" ${this.audio.hasVoiceover() ? '' : 'disabled'}>
                       </div>
                       <button type="button" class="btn btn-sm" id="mute-toggle-btn">靜音切換 (M)</button>
                     </div>
@@ -602,6 +604,7 @@ export class PlayerController {
 
     await this.audio.start(this.currentTime, this.playbackRate);
     if (!this.isPlaying) return;
+    this.audio.updateDucking(this.currentTime);
     // 若剛好從 0 秒起播，觸發時間 0 的開場音效
     if (this.currentTime === 0) {
       this.audio.triggerCuesInRange(this.audioCues, -0.001, 0.001);
@@ -622,6 +625,7 @@ export class PlayerController {
           this.renderFrame(0);
           this._syncReadout();
           this.audio.start(0, this.playbackRate);
+          this.audio.updateDucking(0);
           this.audio.triggerCuesInRange(this.audioCues, -0.001, 0.001);
           this.rafId = requestAnimationFrame(tick);
           return;
@@ -634,6 +638,7 @@ export class PlayerController {
       }
 
       this.currentTime = nextT;
+      this.audio.updateDucking(nextT);
       this.audio.triggerCuesInRange(this.audioCues, prevT, nextT);
       this.renderFrame(nextT);
       this._syncReadout();
@@ -667,6 +672,7 @@ export class PlayerController {
     this._syncPlayStateUI();
     if (this.isPlaying) {
       this.audio.start(t, this.playbackRate);
+      this.audio.updateDucking(t);
     }
   }
 
@@ -952,6 +958,16 @@ export class PlayerController {
             <div class="spec-cell"><span class="spec-cell-k">幀率 / 時長</span><span class="spec-cell-v">${this.env.fps} fps · ${this.env.duration}s</span></div>
             <div class="spec-cell"><span class="spec-cell-k">美學主題</span><span class="spec-cell-v">${escapeHtml(this.theme.name)}</span></div>
             <div class="spec-cell"><span class="spec-cell-k">背景氛圍音</span><span class="spec-cell-v">${escapeHtml(this.meta.audio?.bgm?.preset || 'none')}</span></div>
+            <div class="spec-cell spec-cell-wide">
+              <span class="spec-cell-k">人聲旁白</span>
+              <span class="spec-cell-v">${this.meta.hasVoiceover
+                ? escapeHtml(
+                    this.meta.audio?.voiceoverMeta?.voiceLabel
+                      ? `${this.meta.audio.voiceoverMeta.voiceLabel}${this.meta.audio.voiceoverMeta.rate ? ` · 語速 ${this.meta.audio.voiceoverMeta.rate}` : ''}`
+                      : (this.meta.audio?.voiceoverMeta?.voice || '已掛載人聲旁白')
+                  )
+                : '無（純視覺＋程式音效）'}</span>
+            </div>
           </div>
         </div>
 

@@ -98,6 +98,7 @@ export class AudioEngine {
     this.isPlaying = false;
     this.playbackRate = 1;
     this.isDucked = false;
+    this.voiceSegments = [];
   }
 
   ensureContext() {
@@ -163,25 +164,60 @@ export class AudioEngine {
     return buffer;
   }
 
-  _applyGains() {
+  _applyGains({ bgmTimeConstant = null } = {}) {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    const duckFactor = this.isDucked ? 0.42 : 1.0;
+    const duckFactor = this.isDucked ? 0.36 : 1.0;
+    const bgmTau = bgmTimeConstant ?? (this.isDucked ? 0.09 : 0.24);
     this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volumes.master, now, 0.02);
     this.sfxGain.gain.setTargetAtTime(this.volumes.sfx, now, 0.02);
-    this.bgmGain.gain.setTargetAtTime(this.volumes.bgm * this.bgmBaseVolume * duckFactor, now, 0.08);
+    this.bgmGain.gain.setTargetAtTime(this.volumes.bgm * this.bgmBaseVolume * duckFactor, now, bgmTau);
     this.voiceGain.gain.setTargetAtTime(this.volumes.voice, now, 0.02);
   }
 
   setVolume(track, value) {
     if (!(track in this.volumes)) return;
     this.volumes[track] = clamp(Number(value), 0, 1);
-    this._applyGains();
+    this._applyGains({ bgmTimeConstant: 0.03 });
   }
 
   setMuted(muted) {
     this.muted = Boolean(muted);
-    this._applyGains();
+    this._applyGains({ bgmTimeConstant: 0.02 });
+  }
+
+  hasVoiceover() {
+    return Boolean(this.voiceMedia || this.voiceBuffer);
+  }
+
+  /** 設定人聲有聲區間（通常對應 subtitles.json），供動態降音（Dynamic Ducking）使用 */
+  setVoiceSegments(segments = []) {
+    if (!Array.isArray(segments)) {
+      this.voiceSegments = [];
+      return;
+    }
+    this.voiceSegments = segments
+      .map((seg) => ({ start: Number(seg.start), end: Number(seg.end) }))
+      .filter((seg) => Number.isFinite(seg.start) && Number.isFinite(seg.end) && seg.end > seg.start);
+  }
+
+  /** 依目前播放時間動態調整 BGM 降音（人聲開口前 0.14s 柔和壓低、句尾 0.18s 後平順回升） */
+  updateDucking(currentTime) {
+    if (!this.isPlaying || !this.hasVoiceover()) {
+      this.setDucking(false);
+      return;
+    }
+    if (!this.voiceSegments.length) {
+      const voiceDur = this.voiceMedia?.duration ?? this.voiceBuffer?.duration ?? 0;
+      this.setDucking(currentTime < voiceDur);
+      return;
+    }
+    const lead = 0.14;
+    const hold = 0.18;
+    const speaking = this.voiceSegments.some(
+      (seg) => currentTime >= seg.start - lead && currentTime <= seg.end + hold
+    );
+    this.setDucking(speaking);
   }
 
   setDucking(active) {
@@ -332,7 +368,7 @@ export class AudioEngine {
         this.setDucking(false);
       };
       el.addEventListener('ended', this.voiceMedia.onEnded, { once: true });
-      this.setDucking(true);
+      this.updateDucking(fromSeconds);
       el.play().catch(() => {});
     } else if (this.voiceBuffer && fromSeconds < this.voiceBuffer.duration) {
       const src = this.ctx.createBufferSource();
@@ -341,7 +377,7 @@ export class AudioEngine {
       src.connect(this.voiceGain);
       src.start(0, Math.max(0, fromSeconds));
       this.activeVoiceSource = src;
-      this.setDucking(true);
+      this.updateDucking(fromSeconds);
       src.onended = () => {
         if (this.activeVoiceSource === src) {
           this.activeVoiceSource = null;

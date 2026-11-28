@@ -317,6 +317,7 @@ export class GalleryController {
             <div class="card-thumb-badges">
               <span class="thumb-chip">${escapeHtml(ratio)}</span>
               ${v.featured ? '<span class="thumb-chip thumb-chip-featured">✦ 精選</span>' : ''}
+              ${v.hasVoiceover ? '<span class="thumb-chip thumb-chip-voice" title="含人聲旁白">🎙 旁白</span>' : ''}
             </div>
             <button type="button" class="card-star-btn ${fav ? 'is-active' : ''}" aria-label="${fav ? '取消收藏' : '加入收藏'}" aria-pressed="${fav}" title="${fav ? '取消收藏' : '加入收藏'}">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="${fav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
@@ -431,8 +432,8 @@ export function renderPromptModalContent(container, copyText) {
       prompt: '請依照 docs/DIRECTOR.md 規範，製作一支 9:16 直式、18 秒的短影音，主題是「【填入主題】」。前 3 秒要有強力反直覺鉤子、大字動態卡點、明快節奏音效與短影音字幕。',
     },
     {
-      title: '3. 加上台灣繁中 AI 人聲旁白（TTS 同步對拍）',
-      prompt: '請依照 docs/DIRECTOR.md 規範，製作一支介紹「【填入主題】」的影片，並使用 scripts/tts.py 生成台灣繁中人聲旁白，讓分鏡切換與字幕和旁白秒數精準對齊，再搭配柔和背景氛圍音與轉場音效。',
+      title: '3. 加上 AI 人聲旁白（先對齊聲線與口播稿，再精準對拍）',
+      prompt: '請依照 docs/DIRECTOR.md 與 docs/VOICEOVER.md 規範，製作一支介紹「【填入主題】」的配音影片。請先與我對齊聲線角色、語速與口播稿對照表，確認後再透過 scripts/tts.py 生成人聲旁白並對齊分鏡與字幕。',
     },
   ];
 

@@ -82,6 +82,7 @@ export async function exportVideoToFile({
   if (includeAudio) {
     exportAudio = new AudioEngine({ outputToSpeakers: false });
     Object.entries(volumes).forEach(([k, v]) => exportAudio.setVolume(k, v));
+    exportAudio.setVoiceSegments(subtitles);
     await exportAudio.configure(meta.audio || {}, videoBaseUrl);
     const audioStream = exportAudio.getExportStream();
     if (audioStream) {
@@ -155,7 +156,10 @@ export async function exportVideoToFile({
     // 先畫第 0 幀再啟動錄製與音訊
     renderAt(0);
     recorder.start(250);
-    if (exportAudio) await exportAudio.start(0, 1);
+    if (exportAudio) {
+      await exportAudio.start(0, 1);
+      exportAudio.updateDucking(0);
+    }
 
     const startPerf = performance.now();
     let prevT = -0.001;
@@ -165,6 +169,7 @@ export async function exportVideoToFile({
       const elapsed = Math.min(duration, (nowPerf - startPerf) / 1000);
       renderAt(elapsed);
       if (exportAudio) {
+        exportAudio.updateDucking(elapsed);
         exportAudio.triggerCuesInRange(cues, prevT, elapsed);
       }
       prevT = elapsed;
