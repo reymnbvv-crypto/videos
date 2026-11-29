@@ -126,23 +126,61 @@ export class AudioEngine {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
     this.ctx = new AudioCtx();
+    this._setupBusGraph(this.ctx);
+    return this.ctx;
+  }
 
-    this.masterGain = this.ctx.createGain();
-    this.sfxGain = this.ctx.createGain();
-    this.bgmGain = this.ctx.createGain();
-    this.voiceGain = this.ctx.createGain();
+  /** 建立三軌匯流排與總輸出防削波母帶保護鏈（同步套用於即時播放、匯出串流與離線量測） */
+  _setupBusGraph(ctx) {
+    this.ctx = ctx;
+    this.masterGain = ctx.createGain();
+    this.sfxGain = ctx.createGain();
+    this.bgmGain = ctx.createGain();
+    this.voiceGain = ctx.createGain();
+
+    // 總輸出母帶保護鏈：壓縮限制器 + 柔膝上限（0.65 以下 100% 線性透明，極端峰值柔限於 0.79 ≈ -2.0 dBFS）
+    this.masterLimiter = ctx.createDynamicsCompressor();
+    this.masterLimiter.threshold.value = -5.5;
+    this.masterLimiter.knee.value = 5.0;
+    this.masterLimiter.ratio.value = 20.0;
+    this.masterLimiter.attack.value = 0.001;
+    this.masterLimiter.release.value = 0.075;
+
+    this.masterCeiling = ctx.createWaveShaper();
+    this.masterCeiling.curve = this._createSoftCeilingCurve(0.64, 0.79);
+    this.masterCeiling.oversample = '4x';
+
+    this.masterOut = this.masterCeiling;
 
     this.sfxGain.connect(this.masterGain);
     this.bgmGain.connect(this.masterGain);
     this.voiceGain.connect(this.masterGain);
+    this.masterGain.connect(this.masterLimiter);
+    this.masterLimiter.connect(this.masterCeiling);
 
     if (this.outputToSpeakers) {
-      this.masterGain.connect(this.ctx.destination);
+      this.masterOut.connect(ctx.destination);
     }
 
     this._applyGains();
     this.noiseBuffer = this._createNoiseBuffer(2.5);
-    return this.ctx;
+  }
+
+  /** 建立 0..linearKnee 完全線性、超過後平滑漸近至 ceiling 的母帶防削波曲線 */
+  _createSoftCeilingCurve(linearKnee = 0.64, ceiling = 0.79, samples = 4096) {
+    const curve = new Float32Array(samples);
+    const headroom = Math.max(0.02, ceiling - linearKnee);
+    for (let i = 0; i < samples; i++) {
+      const x = (i * 2) / (samples - 1) - 1;
+      const ax = Math.abs(x);
+      if (ax <= linearKnee) {
+        curve[i] = x;
+      } else {
+        const y = linearKnee + headroom * Math.tanh((ax - linearKnee) / headroom);
+        curve[i] = x < 0 ? -y : y;
+      }
+    }
+    return curve;
   }
 
   async resume() {
@@ -162,7 +200,7 @@ export class AudioEngine {
     if (!ctx) return null;
     if (!this.exportDest) {
       this.exportDest = ctx.createMediaStreamDestination();
-      this.masterGain.connect(this.exportDest);
+      (this.masterOut || this.masterGain).connect(this.exportDest);
     }
     return this.exportDest.stream;
   }
@@ -684,10 +722,11 @@ export class AudioEngine {
   }
 
   /** 播放單一程式合成音效（方案 A：依倍速縮放時長與內部間距，維持原音高） */
-  playSfx(type = 'pop', { gain = 0.45, pitch = 1.0, rate = this.playbackRate } = {}) {
+  playSfx(type = 'pop', { gain = 0.45, pitch = 1.0, rate = this.playbackRate, atTime = null } = {}) {
     const ctx = this.ensureContext();
-    if (!ctx || ctx.state !== 'running') return;
-    const now = ctx.currentTime;
+    if (!ctx) return;
+    if (atTime === null && ctx.state !== 'running') return;
+    const now = atTime !== null ? atTime : ctx.currentTime;
     const vol = clamp(gain, 0.02, 1.2);
     const p = clamp(pitch, 0.4, 2.5);
     const speed = clamp(Number(rate) || 1, 0.25, 4);
@@ -715,8 +754,8 @@ export class AudioEngine {
         this._sfxToneSweep(now, dur(0.03), 'triangle', 980 * p, 420 * p, vol * 0.25);
         break;
       case 'impact':
-        this._sfxToneSweep(now, dur(0.34), 'sine', 110 * p, 38 * p, vol * 0.8);
-        this._sfxNoiseSweep(now, dur(0.14), 900 * p, 260 * p, 120 * p, vol * 0.35);
+        this._sfxToneSweep(now, dur(0.34), 'sine', 110 * p, 38 * p, vol * 0.68, 0.005);
+        this._sfxNoiseSweep(now, dur(0.14), 900 * p, 260 * p, 120 * p, vol * 0.32, 1.6, 0.006);
         break;
       case 'chime':
         this._sfxBell(now, [523.25 * p, 659.25 * p, 1046.5 * p], dur(0.85), vol * 0.35);
@@ -730,52 +769,52 @@ export class AudioEngine {
           this._sfxToneSweep(now + delay(idx * 0.055), dur(0.32), 'sine', f * p, f * p, vol * 0.24);
         });
         break;
-      /* ---- 戰鬥劍決專屬合成音效 ---- */
+      /* ---- 戰鬥劍決專屬合成音效（極速瞬態對拍＋平衡增益層次） ---- */
       case 'unsheathe':
-        this._sfxNoiseSweep(now, dur(0.30), 1500 * p, 4600 * p, 2400 * p, vol * 0.48, 3.8);
-        this._sfxToneSweep(now, dur(0.26), 'sine', 1760 * p, 2540 * p, vol * 0.18);
-        this._sfxToneSweep(now + delay(0.02), dur(0.24), 'triangle', 2980 * p, 3720 * p, vol * 0.12);
+        this._sfxNoiseSweep(now, dur(0.28), 1600 * p, 4800 * p, 2400 * p, vol * 0.42, 4.0, 0.008);
+        this._sfxToneSweep(now, dur(0.24), 'sine', 1760 * p, 2540 * p, vol * 0.16, 0.005);
+        this._sfxToneSweep(now + delay(0.015), dur(0.22), 'triangle', 2980 * p, 3720 * p, vol * 0.11, 0.004);
         break;
       case 'slash':
-        this._sfxNoiseSweep(now, dur(0.18), 520 * p, 3400 * p, 420 * p, vol * 0.82, 2.2);
-        this._sfxToneSweep(now, dur(0.12), 'triangle', 1240 * p, 260 * p, vol * 0.32);
+        this._sfxNoiseSweep(now, dur(0.17), 560 * p, 3400 * p, 420 * p, vol * 0.64, 2.2, 0.012);
+        this._sfxToneSweep(now, dur(0.11), 'triangle', 1240 * p, 260 * p, vol * 0.24, 0.005);
         break;
       case 'clash':
-        this._sfxNoiseSweep(now, dur(0.065), 2200 * p, 5400 * p, 1600 * p, vol * 0.65, 2.0);
-        this._sfxToneSweep(now, dur(0.07), 'sine', 220 * p, 76 * p, vol * 0.55);
+        this._sfxNoiseSweep(now, dur(0.065), 2400 * p, 5600 * p, 1600 * p, vol * 0.46, 2.0, 0.003);
+        this._sfxToneSweep(now, dur(0.068), 'sine', 210 * p, 74 * p, vol * 0.38, 0.003);
         this._sfxBell(
           now,
           [1340 * p, 2035 * p, 2810 * p, 3960 * p, 5140 * p],
-          dur(0.42),
-          vol * 0.46,
-          0.003
+          dur(0.40),
+          vol * 0.34,
+          0.0025
         );
         break;
       case 'dash':
-        this._sfxToneSweep(now, dur(0.14), 'sine', 175 * p, 48 * p, vol * 0.65);
-        this._sfxNoiseSweep(now, dur(0.24), 320 * p, 2800 * p, 760 * p, vol * 0.72, 1.8);
+        this._sfxToneSweep(now, dur(0.13), 'sine', 175 * p, 48 * p, vol * 0.46, 0.004);
+        this._sfxNoiseSweep(now, dur(0.22), 340 * p, 2800 * p, 760 * p, vol * 0.56, 1.8, 0.016);
         break;
       case 'charge':
-        this._sfxToneSweep(now, dur(0.82), 'triangle', 88 * p, 248 * p, vol * 0.34);
-        this._sfxToneSweep(now, dur(0.82), 'sawtooth', 132 * p, 374 * p, vol * 0.14);
-        this._sfxNoiseSweep(now, dur(0.78), 280 * p, 2100 * p, 3100 * p, vol * 0.36, 2.4);
+        this._sfxToneSweep(now, dur(0.82), 'triangle', 88 * p, 248 * p, vol * 0.28);
+        this._sfxToneSweep(now, dur(0.82), 'sawtooth', 132 * p, 374 * p, vol * 0.11);
+        this._sfxNoiseSweep(now, dur(0.78), 280 * p, 2100 * p, 3100 * p, vol * 0.30, 2.4);
         break;
       case 'shockwave':
-        this._sfxToneSweep(now, dur(0.68), 'sine', 108 * p, 25 * p, vol * 0.96);
-        this._sfxToneSweep(now, dur(0.24), 'triangle', 260 * p, 46 * p, vol * 0.52);
-        this._sfxNoiseSweep(now, dur(0.62), 1850 * p, 460 * p, 95 * p, vol * 0.78, 1.1);
-        this._sfxBell(now + delay(0.015), [1480 * p, 2320 * p, 3410 * p], dur(0.48), vol * 0.22, 0.004);
+        this._sfxToneSweep(now, dur(0.64), 'sine', 106 * p, 26 * p, vol * 0.62, 0.004);
+        this._sfxToneSweep(now, dur(0.22), 'triangle', 250 * p, 48 * p, vol * 0.30, 0.003);
+        this._sfxNoiseSweep(now, dur(0.58), 2200 * p, 620 * p, 95 * p, vol * 0.48, 1.1, 0.005);
+        this._sfxBell(now + delay(0.008), [1480 * p, 2320 * p, 3410 * p], dur(0.45), vol * 0.16, 0.003);
         break;
       default:
         this._sfxToneSweep(now, dur(0.1), 'sine', 420 * p, 620 * p, vol * 0.4);
     }
   }
 
-  _sfxToneSweep(start, duration, wave, fStart, fEnd, peak) {
+  _sfxToneSweep(start, duration, wave, fStart, fEnd, peak, attackOverride = null) {
     const ctx = this.ctx;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
-    const attack = Math.min(0.015, duration * 0.2);
+    const attack = attackOverride !== null ? Math.min(attackOverride, duration * 0.4) : Math.min(0.015, duration * 0.2);
     osc.type = wave;
     osc.frequency.setValueAtTime(Math.max(20, fStart), start);
     osc.frequency.exponentialRampToValueAtTime(Math.max(20, fEnd), start + duration);
@@ -791,7 +830,7 @@ export class AudioEngine {
     osc.stop(start + duration + 0.03);
   }
 
-  _sfxNoiseSweep(start, duration, fStart, fPeak, fEnd, peak, q = 1.6) {
+  _sfxNoiseSweep(start, duration, fStart, fPeak, fEnd, peak, q = 1.6, attackOverride = null) {
     const ctx = this.ctx;
     if (!this.noiseBuffer) return;
     const src = ctx.createBufferSource();
@@ -805,9 +844,10 @@ export class AudioEngine {
     filter.frequency.exponentialRampToValueAtTime(Math.max(60, fPeak), start + duration * 0.45);
     filter.frequency.exponentialRampToValueAtTime(Math.max(60, fEnd), start + duration);
 
+    const attack = attackOverride !== null ? Math.min(attackOverride, duration * 0.4) : duration * 0.35;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, start);
-    g.gain.linearRampToValueAtTime(peak, start + duration * 0.35);
+    g.gain.linearRampToValueAtTime(peak, start + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, start + duration);
 
     src.connect(filter);
