@@ -10,13 +10,13 @@
 - `upload/`：一級外部素材統一收件匣（僅永久保留 `upload/README.md`，素材經取用最佳化移轉後即清空不留存）。
 - `workspace/`：`README.md` 規範與範本；存放製作中影片之專屬臨時工作區 `workspace/<NNN-slug>/`（含 `PLAN.md` 與選配暫存素材），待使用者明確確認完成後刪除並於正式資料夾補上 `README.md`。
 - `scripts/`：`setup_voiceover.sh`、`setup_bgm.sh`、`compose_bgm.py`（FluidSynth＋NumPy 雙引擎離線作曲與外部音樂標準化入庫）、`prepare_assets.py`（`upload/` 圖片縮放轉 WebP／數據檔歸檔並自動清除原檔）、`verify.py`、`tts.py`。
-- `videos/`：`manifest.json` 索引、`005-media-bgm-showcase`（16:9 科普藍・56.5s `yunxi` 原聲＋圖片/CSV/6版型/原創 BGM 新系統示範校準片・`draft` `待驗收`）、`004-sword-duel`（16:9 暗夜剪影流光・34s 劍決動作片 v2・`待驗收`）、`003-etops-history`（16:9 航空航圖藍・273.5s `published` 含正式 `README.md`）、`001-quantum-superposition`、`002-deep-work-rule`、`000-studio-welcome`。
+- `videos/`：`manifest.json` 索引、`005-media-bgm-showcase`（16:9 科普藍・56.5s `yunxi` 原聲＋圖片/CSV/6版型/原創 BGM 新系統示範校準片・`draft` `待驗收`）、`004-sword-duel`（16:9 暗夜剪影流光・34s 劍決動作片 v2・`published` 含正式 `README.md`）、`003-etops-history`（16:9 航空航圖藍・273.5s `published` 含正式 `README.md`）、`001-quantum-superposition`、`002-deep-work-rule`、`000-studio-welcome`。
 - `.gitignore` / `PROGRESS.md`：忽略 Python 快取雜檔與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
 - **Phase 1–4 基礎平台、倍速保調與全螢幕 HUD（完成）**：決定性時間軸引擎、6 套美學主題、亮暗雙主題片庫、劇院播放器、三軌變速不變調混音、全螢幕 2.5 秒自動隱藏控制列、瀏覽器匯出與 `scripts/verify.py` 視覺自檢。
 - **人聲配音系統、製片工作區與正式長片（完成）**：`docs/VOICEOVER.md`、`scripts/setup_voiceover.sh`、`scripts/tts.py`（含 `zh-CN` 純字形繁轉簡防破音與口播／字幕逐字一致規範）、男聲首選原聲 `yunxi`/`yunjian`、`workspace/README.md` 兩段式結案規範、`000-studio-welcome`（四男聲試聽 `draft`）與 `003-etops-history` 273.5s 全 8 幕長片結案（含正式 `README.md`）。
-- **`004-sword-duel` 高速劍決無配音動畫 v2 全面精修（待驗收）**：升級 `engine/audio.js` 母帶保護鏈（`-2.15 dBFS` 零削波）、重排 1.A 互貫換邊落地＋2.B 斜切雙人分割特寫與 40 幀嚴格單調入鞘，保留工作區待最終驗收。
+- **`004-sword-duel` 高速劍決無配音動畫 v2 正式結案（完成）**：升級 `engine/audio.js` 母帶保護鏈（`-2.15 dBFS` 零削波）、重排 1.A 互貫換邊落地＋2.B 斜切雙人分割特寫、60fps 精確 2 幀／4 幀衝擊幀與 40 幀嚴格單調入鞘（附 `?bare=1` 純位移檢驗模式）；獲使用者確認結案後已刪除臨時工作區 `workspace/004-sword-duel/` 並補齊 `videos/004-sword-duel/README.md`。
 - **影片製作模式全面升級：圖片／數據管線、一級 `upload/` 收件匣與固定旋律原創 BGM 曲庫（完成）**：
   - **一級 `upload/` 與非同步資產管線**：建立 `upload/README.md`、`scripts/prepare_assets.py`（自動縮放轉輕量 WebP 並清空 `upload/` 原檔）與 `engine/assets.js`（串接 `player.js`/`gallery.js`/`exporter.js`、`async setup(env)` 與注入 `env.assets`/`env.subtitles`）。
   - **預製圖文數據元件（`engine/components.js`）**：新增 `drawImageFrame`、`drawCalloutPin`、`drawDataTable` 與 6 套響應式預製版型（`split-media` / `compare-media` / `gallery-grid` / `media-and-table` / `hero-photo` / `data-board`）。
@@ -26,9 +26,7 @@
 
 ## 3. 進行中與待辦事項（Next Steps）
 - [ ] **驗收結案 `005-media-bgm-showcase`**：待使用者試看確認示範校準片無須微調後，刪除 `workspace/005-media-bgm-showcase/`、補齊 `videos/005-media-bgm-showcase/README.md` 並移除下方活躍導航。
-- [ ] **驗收結案 `004-sword-duel`**：待使用者看片確認 v2 成片無須微調後，刪除 `workspace/004-sword-duel/`、補齊 `videos/004-sword-duel/README.md` 並移除下方活躍導航。
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
 
 ## 4. 活躍文件導航
 - [`workspace/005-media-bgm-showcase/PLAN.md`](workspace/005-media-bgm-showcase/PLAN.md) — `005-media-bgm-showcase` 圖文素材與原創 BGM 新系統校準片製作計畫（目前狀態：`待驗收`）。
-- [`workspace/004-sword-duel/PLAN.md`](workspace/004-sword-duel/PLAN.md) — `004-sword-duel` 雙雄高速劍決無配音動畫製作計畫與 v2 事件同步表（目前狀態：`待驗收（v2 精修完成）`）。
