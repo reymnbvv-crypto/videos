@@ -11,7 +11,7 @@
   "width": 1920,
   "height": 1080,
   "fps": 60,
-  "duration": 25,
+  "duration": 103.5,
   "posterTime": 2.6,
   "theme": "cinema-dark",
   "hasVoiceover": true,
@@ -20,9 +20,9 @@
     "voiceover": "audio/voiceover.mp3",
     "voiceoverMeta": {
       "engine": "edge-tts",
-      "voice": "zh-CN-YunyangNeural",
-      "voiceKey": "yunyang",
-      "voiceLabel": "中文男聲・雲揚（沉穩專業・科普播報）",
+      "voice": "zh-CN-YunyangNeural / zh-CN-YunxiNeural / zh-CN-YunjianNeural",
+      "voiceKey": "yunyang-yunxi-yunjian",
+      "voiceLabel": "四組男聲連播試聽：雲揚 → 雲希(+0Hz) → 雲希(-3Hz) → 雲健",
       "rate": "+0%",
       "script": "voiceover-script.json"
     }
@@ -30,7 +30,7 @@
   "createdAt": "2026-11-28",
   "generation": {
     "model": "Antigravity Agent",
-    "prompt": "製作一支 CodeReel Studio 引擎校準測試片，驗證分鏡時間軸、元件排版、音效打點、字幕疊加，並依 docs/VOICEOVER.md 以 yunyang 男聲加上模式 A 人聲旁白示範。",
-    "notes": "內建引擎校準與人聲配音示範片（維持 draft 狀態），驗證片庫旁白徽章、三軌動態降音（Dynamic Ducking）、變速不變調、逐格步進與一鍵匯出。"
+    "prompt": "製作一支 CodeReel Studio 引擎校準測試片，驗證分鏡時間軸、元件排版、音效打點、字幕疊加，並依 docs/VOICEOVER.md 以 yunyang / yunxi (+0Hz, -3Hz) / yunjian 四組男聲同台詞連播試聽。",
+    "notes": "內建引擎校準與男聲試聽對照片（維持 draft 狀態），四章節依序播放雲揚原對照、雲希原聲、雲希 -3Hz 與雲健原聲，口播與字幕逐字一致。"
   }
 }

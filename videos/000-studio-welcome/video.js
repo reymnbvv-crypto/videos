@@ -22,30 +22,58 @@ import {
 } from '../../engine/components.js';
 
 export const chapters = [
-  { id: 'boot', title: '引擎啟動校準', start: 0, end: 5.83 },
-  { id: 'pipeline', title: '決定性渲染管線', start: 5.83, end: 14.81 },
-  { id: 'ready', title: '三軌音畫就緒', start: 14.81, end: 25.0 },
+  { id: 'yunyang', title: '01 · 雲揚 yunyang（原對照組）', start: 0, end: 24.23 },
+  { id: 'yunxi', title: '02 · 雲希 yunxi（原聲 +0Hz）', start: 24.23, end: 50.29 },
+  { id: 'yunxi-deep', title: '03 · 雲希 yunxi（微沉穩 -3Hz）', start: 50.29, end: 76.32 },
+  { id: 'yunjian', title: '04 · 雲健 yunjian（原聲 +0Hz）', start: 76.32, end: 103.5 },
 ];
 
-export const audioCues = [
-  { at: 0.08, sfx: 'rise', gain: 0.36 },
-  { at: 1.5, sfx: 'chime', gain: 0.3, pitch: 1.0 },
-  { at: 5.83, sfx: 'whoosh', gain: 0.44 },
-  { at: 6.55, sfx: 'pop', gain: 0.3, pitch: 0.95 },
-  { at: 7.4, sfx: 'pop', gain: 0.3, pitch: 1.08 },
-  { at: 8.25, sfx: 'pop', gain: 0.3, pitch: 1.2 },
-  { at: 9.8, sfx: 'slide', gain: 0.28 },
-  { at: 14.81, sfx: 'whoosh', gain: 0.44 },
-  { at: 15.6, sfx: 'impact', gain: 0.34 },
-  { at: 18.2, sfx: 'pop', gain: 0.28, pitch: 1.05 },
-  { at: 23.6, sfx: 'sparkle', gain: 0.36 },
+// 四輪同句連播對拍：每輪依序重播原始三段分鏡（boot -> pipeline -> ready）
+const SCENE_SEGMENTS = [
+  // Round 1: yunyang (+0Hz)
+  { id: 'boot', start: 0, end: 5.81 },
+  { id: 'pipeline', start: 5.81, end: 14.64 },
+  { id: 'ready', start: 14.64, end: 24.23 },
+  // Round 2: yunxi (+0Hz)
+  { id: 'boot', start: 24.23, end: 30.65 },
+  { id: 'pipeline', start: 30.65, end: 40.01 },
+  { id: 'ready', start: 40.01, end: 50.29 },
+  // Round 3: yunxi (-3Hz)
+  { id: 'boot', start: 50.29, end: 56.71 },
+  { id: 'pipeline', start: 56.71, end: 66.07 },
+  { id: 'ready', start: 66.07, end: 76.32 },
+  // Round 4: yunjian (+0Hz)
+  { id: 'boot', start: 76.32, end: 82.77 },
+  { id: 'pipeline', start: 82.77, end: 92.56 },
+  { id: 'ready', start: 92.56, end: 103.5 },
 ];
+
+const ROUND_STARTS = [
+  { boot: 0.0, pipeline: 5.81, ready: 14.64, end: 23.6 },
+  { boot: 24.23, pipeline: 30.65, ready: 40.01, end: 49.66 },
+  { boot: 50.29, pipeline: 56.71, ready: 66.07, end: 75.7 },
+  { boot: 76.32, pipeline: 82.77, ready: 92.56, end: 102.24 },
+];
+
+export const audioCues = ROUND_STARTS.flatMap((r) => [
+  { at: +(r.boot + 0.08).toFixed(2), sfx: 'rise', gain: 0.34 },
+  { at: +(r.boot + 1.5).toFixed(2), sfx: 'chime', gain: 0.28, pitch: 1.0 },
+  { at: r.pipeline, sfx: 'whoosh', gain: 0.4 },
+  { at: +(r.pipeline + 0.72).toFixed(2), sfx: 'pop', gain: 0.28, pitch: 0.95 },
+  { at: +(r.pipeline + 1.57).toFixed(2), sfx: 'pop', gain: 0.28, pitch: 1.08 },
+  { at: +(r.pipeline + 2.42).toFixed(2), sfx: 'pop', gain: 0.28, pitch: 1.2 },
+  { at: +(r.pipeline + 3.97).toFixed(2), sfx: 'slide', gain: 0.26 },
+  { at: r.ready, sfx: 'whoosh', gain: 0.4 },
+  { at: +(r.ready + 0.79).toFixed(2), sfx: 'impact', gain: 0.32 },
+  { at: +(r.ready + 3.39).toFixed(2), sfx: 'pop', gain: 0.26, pitch: 1.05 },
+  { at: r.end, sfx: 'sparkle', gain: 0.34 },
+]);
 
 export function setup(env) {
   const rng = createPRNG(2026);
   return {
     theme: getTheme(env.meta.theme || 'cinema-dark'),
-    timeline: createTimeline(chapters),
+    timeline: createTimeline(SCENE_SEGMENTS),
     particles: Array.from({ length: 48 }, () => ({
       x: rng(),
       y: rng(),

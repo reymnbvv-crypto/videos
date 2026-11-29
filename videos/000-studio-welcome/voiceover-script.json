@@ -1,26 +1,116 @@
 {
-  "voice": "yunyang",
+  "voice": "yunxi",
   "rate": "+0%",
   "pitch": "+0Hz",
   "leadIn": 0.3,
   "tailOut": 0.9,
   "segments": [
     {
-      "chapter": "boot",
+      "chapter": "yunyang",
+      "voice": "yunyang",
+      "rate": "+0%",
+      "pitch": "+0Hz",
       "text": "歡迎來到 CodeReel Studio，以程式碼驅動的動態影片片庫。",
-      "display": "歡迎來到 **CodeReel Studio** — 以程式碼驅動的動態影片片庫",
-      "pauseAfter": 0.6
+      "display": "歡迎來到 **CodeReel Studio**，以程式碼驅動的動態影片片庫。",
+      "pauseAfter": 0.55
     },
     {
-      "chapter": "pipeline",
-      "text": "每一幀畫面，都由決定性時間函式精準繪製，隨時拖曳進度條、或逐格檢查都完全零漂移。",
-      "display": "每一幀皆由**決定性時間函式**精準繪製，支援任意拖曳與逐格檢查",
-      "pauseAfter": 0.6
+      "chapter": "yunyang",
+      "voice": "yunyang",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "text": "每一幀畫面，都由決定性時間函式精準繪製，隨時拖曳進度條，或逐格檢查都完全零漂移。",
+      "display": "每一幀畫面，都由**決定性時間函式**精準繪製，隨時拖曳進度條，或逐格檢查都完全零漂移。",
+      "pauseAfter": 0.55
     },
     {
-      "chapter": "ready",
+      "chapter": "yunyang",
+      "voice": "yunyang",
+      "rate": "+0%",
+      "pitch": "+0Hz",
       "text": "整合六套美學主題、程式合成音效、人聲旁白與一鍵匯出，系統校準完成，現在就開始創作吧！",
-      "display": "整合 **6 套美學主題**、三軌音畫混音與一鍵匯出，現在就開始創作！",
+      "display": "整合**六套美學主題**、程式合成音效、人聲旁白與一鍵匯出，系統校準完成，現在就開始創作吧！",
+      "pauseAfter": 1.25
+    },
+    {
+      "chapter": "yunxi",
+      "voice": "yunxi",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "text": "歡迎來到 CodeReel Studio，以程式碼驅動的動態影片片庫。",
+      "display": "歡迎來到 **CodeReel Studio**，以程式碼驅動的動態影片片庫。",
+      "pauseAfter": 0.55
+    },
+    {
+      "chapter": "yunxi",
+      "voice": "yunxi",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "text": "每一幀畫面，都由決定性時間函式精準繪製，隨時拖曳進度條，或逐格檢查都完全零漂移。",
+      "display": "每一幀畫面，都由**決定性時間函式**精準繪製，隨時拖曳進度條，或逐格檢查都完全零漂移。",
+      "pauseAfter": 0.55
+    },
+    {
+      "chapter": "yunxi",
+      "voice": "yunxi",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "text": "整合六套美學主題、程式合成音效、人聲旁白與一鍵匯出，系統校準完成，現在就開始創作吧！",
+      "display": "整合**六套美學主題**、程式合成音效、人聲旁白與一鍵匯出，系統校準完成，現在就開始創作吧！",
+      "pauseAfter": 1.25
+    },
+    {
+      "chapter": "yunxi-deep",
+      "voice": "yunxi",
+      "rate": "+0%",
+      "pitch": "-3Hz",
+      "text": "歡迎來到 CodeReel Studio，以程式碼驅動的動態影片片庫。",
+      "display": "歡迎來到 **CodeReel Studio**，以程式碼驅動的動態影片片庫。",
+      "pauseAfter": 0.55
+    },
+    {
+      "chapter": "yunxi-deep",
+      "voice": "yunxi",
+      "rate": "+0%",
+      "pitch": "-3Hz",
+      "text": "每一幀畫面，都由決定性時間函式精準繪製，隨時拖曳進度條，或逐格檢查都完全零漂移。",
+      "display": "每一幀畫面，都由**決定性時間函式**精準繪製，隨時拖曳進度條，或逐格檢查都完全零漂移。",
+      "pauseAfter": 0.55
+    },
+    {
+      "chapter": "yunxi-deep",
+      "voice": "yunxi",
+      "rate": "+0%",
+      "pitch": "-3Hz",
+      "text": "整合六套美學主題、程式合成音效、人聲旁白與一鍵匯出，系統校準完成，現在就開始創作吧！",
+      "display": "整合**六套美學主題**、程式合成音效、人聲旁白與一鍵匯出，系統校準完成，現在就開始創作吧！",
+      "pauseAfter": 1.25
+    },
+    {
+      "chapter": "yunjian",
+      "voice": "yunjian",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "text": "歡迎來到 CodeReel Studio，以程式碼驅動的動態影片片庫。",
+      "display": "歡迎來到 **CodeReel Studio**，以程式碼驅動的動態影片片庫。",
+      "pauseAfter": 0.55
+    },
+    {
+      "chapter": "yunjian",
+      "voice": "yunjian",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "text": "每一幀畫面，都由決定性時間函式精準繪製，隨時拖曳進度條，或逐格檢查都完全零漂移。",
+      "display": "每一幀畫面，都由**決定性時間函式**精準繪製，隨時拖曳進度條，或逐格檢查都完全零漂移。",
+      "pauseAfter": 0.55
+    },
+    {
+      "chapter": "yunjian",
+      "voice": "yunjian",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "text": "整合六套美學主題、程式合成音效、人聲旁白與一鍵匯出，系統校準完成，現在就開始創作吧！",
+      "display": "整合**六套美學主題**、程式合成音效、人聲旁白與一鍵匯出，系統校準完成，現在就開始創作吧！",
       "pauseAfter": 0.0
     }
   ]
