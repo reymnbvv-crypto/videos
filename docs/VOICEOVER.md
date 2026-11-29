@@ -29,14 +29,16 @@
 
 1. **聲線角色（`edge-tts` 中文神經語音，以剛剛 `--check-env` 實測可用的語音為準）**：
 
+   > **男聲偏好設定**：使用者實測偏好 **原聲 `yunxi`（`+0Hz`）** 與 **原聲 `yunjian`（`+0Hz`）**。未來規劃男聲旁白時，預設優先從這兩組原聲依題材推薦（不需預設調降 `pitch`）；**`yunyang` 音色偏尖炸且長聽易耳疲勞，除使用者明確指定外不作為預設推薦**。
+
    | 代碼 | 語音名稱 | 聲線特色 | 推薦題材 |
    | :--- | :--- | :--- | :--- |
+   | `yunxi` | `zh-CN-YunxiNeural` | 中文男聲・雲希（自然清朗・耐聽柔和） | **男聲首選（原聲 `+0Hz`）**：科普解說、產品展示、教學引導、長片知識敘述 |
+   | `yunjian` | `zh-CN-YunjianNeural` | 中文男聲・雲健（沉厚磁性・有張力） | **男聲首選（原聲 `+0Hz`）**：紀錄片敘事、歷史專題、電影感開場、深度故事 |
    | `hsiaochen` | `zh-TW-HsiaoChenNeural` | 台灣女聲・曉臻（自然親切） | 產品導覽、知識故事、生活與效率分享 |
    | `hsiaoyu` | `zh-TW-HsiaoYuNeural` | 台灣女聲・曉雨（明快活潑） | `9:16` 短影音、快節奏觀點、重點清單 |
    | `yunjhe` | `zh-TW-YunJheNeural` | 台灣男聲・雲哲（沉穩清晰） | 科普解說、系統展示（註：微軟端點偶有無音訊異常，先跑 `--check-env` 確認） |
-   | `yunyang` | `zh-CN-YunyangNeural` | 中文男聲・雲揚（沉穩專業・播報感） | 科普解說、技術原理、引擎校準（高穩定度首選男聲） |
-   | `yunxi` | `zh-CN-YunxiNeural` | 中文男聲・雲希（自然清朗） | 產品展示、教學引導、輕鬆知識解說 |
-   | `yunjian` | `zh-CN-YunjianNeural` | 中文男聲・雲健（沉厚磁性） | 紀錄片敘事、電影感開場、深度專題 |
+   | `yunyang` | `zh-CN-YunyangNeural` | 中文男聲・雲揚（硬派新聞播報感） | 僅供明確指定時使用（2–5kHz 偏尖且動態衝擊較強，不作為預設推薦） |
 
 2. **語速與語氣節奏**：
    - 沉穩科普／系統展示：`-5%` ～ `+0%`
@@ -101,7 +103,7 @@ videos/000-studio-welcome/
 ### `voiceover-script.json` 標準格式
 ```json
 {
-  "voice": "yunyang",
+  "voice": "yunxi",
   "rate": "+0%",
   "pitch": "+0Hz",
   "leadIn": 0.3,

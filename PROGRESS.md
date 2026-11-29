@@ -18,7 +18,7 @@
 - **Phase 4 — 全站端對端與視覺自檢精修（完成）**：通過 `scripts/verify.py --all` 零錯誤驗證與 Contact Sheet 構圖細節精修。
 - **播放器音訊倍速與全螢幕 HUD 修復（完成）**：全音軌改採變速不變調（方案 A）與 `#stage-viewport` 全螢幕自動隱藏漸層浮層控制列（2.5 秒淡出、滑鼠喚醒與明確「退出全螢幕」按鈕）。
 - **人聲配音工作流規範、配音系統與示範片（完成）**：
-  - 建立 `docs/VOICEOVER.md`、`scripts/setup_voiceover.sh` 與升級 `scripts/tts.py`（含 `zh-CN` 聲線自動 `zhconv` 純字形繁轉簡防破音），補齊動態降音（Dynamic Ducking）、片庫「🎙 旁白」徽章、播放器聲線規格、`verify.py` 旁白驗證與 `README.md` 教學；並於 `AGENTS.md` 與 `docs/VOICEOVER.md` 明確規範**人聲口播與畫面字幕須逐字完全一致**。
+  - 建立 `docs/VOICEOVER.md`、`scripts/setup_voiceover.sh` 與升級 `scripts/tts.py`（含 `zh-CN` 聲線自動 `zhconv` 純字形繁轉簡防破音），補齊動態降音（Dynamic Ducking）、片庫「🎙 旁白」徽章、播放器聲線規格、`verify.py` 旁白驗證與 `README.md` 教學；並於 `AGENTS.md` 與 `docs/VOICEOVER.md` 明確規範**人聲口播與畫面字幕須逐字完全一致**，且已於 `docs/VOICEOVER.md` 記錄男聲首選偏好（原聲 `yunxi` 與 `yunjian`，避免預設使用偏刺耳的 `yunyang`）。
   - 完成 `000-studio-welcome` 引擎校準片四組男聲連播試聽版（依序 `yunyang` → `yunxi +0Hz` → `yunxi -3Hz` → `yunjian +0Hz`，總長 `103.5s`、口播與字幕逐字一致、維持 `draft` 狀態）。
 - **影片製片工作區與結案正式 `README.md` 規範（完成）**：建立 `workspace/README.md` 並串聯至 `AGENTS.md`、`docs/DIRECTOR.md` 與根目錄 `README.md`——規劃時預設建立 `workspace/<NNN-slug>/PLAN.md`，初版驗證後先標 `待驗收` 保留工作區；待使用者明確確認完成後再刪除 `workspace/<NNN-slug>/` 並於正式資料夾新增 `videos/<NNN-slug>/README.md` 撰寫影片介紹。
 - **`003-etops-history` 全 8 幕配音長片正式結案（完成）**：完成獨立航空史查證、Voice-First 36 句 `yunyang` 人聲定軌（273.5s，全 11 種機型讀法修正與 100% 逐字一致字幕）、球面大圓航圖 `map-data.js`、航空工程向量庫 `aviation-gfx.js`、前後半部全分鏡 `scenes-part1.js`／`scenes-part2.js` 與 56 組對拍音效，通過 36 幀高密度肉眼視覺品管與全站零錯誤驗證；獲使用者確認完成後已刪除臨時工作區並補齊 `videos/003-etops-history/README.md`。
