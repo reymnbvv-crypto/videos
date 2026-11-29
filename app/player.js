@@ -6,7 +6,7 @@
  */
 
 import { preloadVideoAssets } from '../engine/assets.js';
-import { AudioEngine } from '../engine/audio.js';
+import { AudioEngine, BGM_PRESETS, loadBgmCatalog, resolveBgmLabel } from '../engine/audio.js';
 import { clamp, formatTimecode, resolveVideoDimensions } from '../engine/core.js';
 import { exportVideoToFile, getSupportedExportFormat } from '../engine/exporter.js';
 import { drawSubtitleOverlay, exportToSRT, getActiveSubtitle } from '../engine/subtitles.js';
@@ -42,6 +42,7 @@ export class PlayerController {
     this.env = null;
     this.renderState = null;
     this.theme = null;
+    this.bgmCatalog = { tracks: [] };
 
     this.sourceFiles = { videoJs: '', metaJson: '' };
     this.activeTab = 'subtitles'; // 'subtitles' | 'chapters' | 'info' | 'source'
@@ -90,13 +91,14 @@ export class PlayerController {
     }
 
     const basePath = `./videos/${videoId}`;
-    // 並行載入完整 meta、video.js、字幕與原始碼文字
-    const [fullMeta, mod, subs, rawVideoJs, rawMetaJson] = await Promise.all([
+    // 並行載入完整 meta、video.js、字幕、原始碼文字與全站 BGM 曲庫清單
+    const [fullMeta, mod, subs, rawVideoJs, rawMetaJson, bgmCatalog] = await Promise.all([
       fetch(`${basePath}/meta.json`).then((r) => (r.ok ? r.json() : baseMeta)).catch(() => baseMeta),
       import(`../videos/${videoId}/video.js`),
       fetch(`${basePath}/subtitles.json`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
       fetch(`${basePath}/video.js`).then((r) => (r.ok ? r.text() : '')).catch(() => ''),
       fetch(`${basePath}/meta.json`).then((r) => (r.ok ? r.text() : JSON.stringify(baseMeta, null, 2))).catch(() => ''),
+      loadBgmCatalog(),
     ]);
 
     this.meta = { ...baseMeta, ...fullMeta };
@@ -105,6 +107,7 @@ export class PlayerController {
     this.chapters = Array.isArray(mod.chapters) ? mod.chapters : [];
     this.audioCues = Array.isArray(mod.audioCues) ? mod.audioCues : [];
     this.sourceFiles = { videoJs: rawVideoJs, metaJson: rawMetaJson };
+    this.bgmCatalog = bgmCatalog || { tracks: [] };
 
     const dim = resolveVideoDimensions(this.meta);
     this.meta.width = dim.width;
@@ -141,6 +144,7 @@ export class PlayerController {
     this.renderFrame(0);
     this._syncReadout();
     this._syncFullscreenUI();
+    this._syncBgmOverrideUI();
     this._exposeQaHook();
   }
 
@@ -177,6 +181,8 @@ export class PlayerController {
       pause: () => this.pause(),
       setSpeed: (s) => this.setSpeed(s),
       setTab: (tab) => this.switchTab(tab),
+      applyBgmSelection: (val) => this._applyBgmSelectValue(val),
+      restoreOriginalBgm: () => this._restoreOriginalBgm(),
       getState: () => ({
         videoId: this.videoId,
         currentTime: this.currentTime,
@@ -193,6 +199,9 @@ export class PlayerController {
         imageAssetsCount: this.env?.assets?.imageCount ?? 0,
         dataAssetsCount: this.env?.assets?.dataCount ?? 0,
         assetErrors: this.env?.assets?.errors ?? [],
+        bgmOverridden: this.audio?.isBgmOverridden() ?? false,
+        originalBgm: this.audio?.getOriginalBgmConfig() ?? null,
+        activeBgm: this.audio?.getActiveBgmConfig() ?? null,
       }),
     };
   }
@@ -296,7 +305,7 @@ export class PlayerController {
                   <button type="button" class="btn btn-sm ${this.loop ? 'btn-star is-active' : ''}" id="loop-toggle-btn" title="循環播放">循環</button>
 
                   <div class="mixer-anchor">
-                    <button type="button" class="btn btn-sm" id="mixer-toggle-btn" title="三軌音量與靜音 (M)">音量</button>
+                    <button type="button" class="btn btn-sm" id="mixer-toggle-btn" title="三軌音量、BGM 即時試配與靜音 (M)">音量 / BGM</button>
                     <div class="mixer-popover hidden" id="mixer-popover">
                       <div class="mixer-row">
                         <div class="mixer-row-head"><span>總音量</span><span id="vol-master-val">90%</span></div>
@@ -307,14 +316,43 @@ export class PlayerController {
                         <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="0.85">
                       </div>
                       <div class="mixer-row">
-                        <div class="mixer-row-head"><span>背景氛圍 (BGM)</span><span id="vol-bgm-val">35%</span></div>
+                        <div class="mixer-row-head"><span>背景音樂 (BGM)</span><span id="vol-bgm-val">35%</span></div>
                         <input type="range" id="vol-bgm" min="0" max="1" step="0.05" value="0.35">
                       </div>
                       <div class="mixer-row">
                         <div class="mixer-row-head"><span>人聲旁白 ${this.audio.hasVoiceover() ? '' : (this.meta.hasVoiceover ? '(載入失敗)' : '(無音軌)')}</span><span id="vol-voice-val">100%</span></div>
                         <input type="range" id="vol-voice" min="0" max="1" step="0.05" value="1" ${this.audio.hasVoiceover() ? '' : 'disabled'}>
                       </div>
-                      <button type="button" class="btn btn-sm" id="mute-toggle-btn">靜音切換 (M)</button>
+
+                      <div class="mixer-divider"></div>
+
+                      <div class="mixer-bgm-box">
+                        <div class="mixer-bgm-head">
+                          <span>即時試配 BGM（不改原片）</span>
+                          <span class="mixer-override-badge hidden" id="bgm-override-badge">試配中</span>
+                        </div>
+                        <select id="player-bgm-select" class="mixer-bgm-select" aria-label="即時切換試配背景音樂">
+                          <option value="__original__" selected>原片設定（${escapeHtml(resolveBgmLabel(this.audio.getOriginalBgmConfig(), this.bgmCatalog))}）</option>
+                          <option value="preset:none">暫時關閉背景音（無 BGM）</option>
+                          ${(this.bgmCatalog?.tracks || []).length ? `
+                            <optgroup label="固定旋律共用曲庫">
+                              ${(this.bgmCatalog.tracks || []).map((tr) =>
+                                `<option value="track:${escapeHtml(tr.id)}">${escapeHtml(tr.title)} · ${escapeHtml(tr.mood || '原創')}${tr.bpm ? ` (${tr.bpm} BPM)` : ''}</option>`
+                              ).join('')}
+                            </optgroup>
+                          ` : ''}
+                          <optgroup label="內建程式合成氛圍">
+                            ${Object.entries(BGM_PRESETS)
+                              .filter(([key]) => key !== 'none')
+                              .map(([key, info]) => `<option value="preset:${escapeHtml(key)}">${escapeHtml(info.label)} (${escapeHtml(key)})</option>`)
+                              .join('')}
+                          </optgroup>
+                        </select>
+                        <div class="mixer-bgm-actions">
+                          <button type="button" class="btn btn-sm" id="restore-original-bgm-btn" disabled title="還原回本影片生成時的原始 BGM 與音量">↩ 還原原片</button>
+                          <button type="button" class="btn btn-sm" id="mute-toggle-btn">靜音 (M)</button>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
@@ -399,7 +437,7 @@ export class PlayerController {
       e.currentTarget.classList.toggle('is-active', this.loop);
     });
 
-    // 三軌音量浮層
+    // 三軌音量與即時試配 BGM 浮層
     const mixerBtn = q('#mixer-toggle-btn');
     const mixerPop = q('#mixer-popover');
     mixerBtn.addEventListener('click', (e) => {
@@ -422,6 +460,17 @@ export class PlayerController {
     bindVol('#vol-sfx', 'sfx', '#vol-sfx-val');
     bindVol('#vol-bgm', 'bgm', '#vol-bgm-val');
     bindVol('#vol-voice', 'voice', '#vol-voice-val');
+
+    const bgmSel = q('#player-bgm-select');
+    bgmSel.addEventListener('change', async (e) => {
+      await this._applyBgmSelectValue(e.target.value);
+    });
+    bgmSel.addEventListener('focus', () => this._clearHudHideTimer());
+    bgmSel.addEventListener('blur', () => this._scheduleHudAutoHide());
+
+    q('#restore-original-bgm-btn').addEventListener('click', async () => {
+      await this._restoreOriginalBgm();
+    });
 
     q('#mute-toggle-btn').addEventListener('click', () => this.toggleMute());
     q('#fullscreen-btn').addEventListener('click', () => this.toggleFullscreen());
@@ -707,9 +756,76 @@ export class PlayerController {
 
   toggleMute() {
     this.audio.setMuted(!this.audio.muted);
-    const btn = this.container.querySelector('#mixer-toggle-btn');
-    if (btn) btn.textContent = this.audio.muted ? '已靜音' : '音量';
+    this._syncBgmOverrideUI();
     this.app.showToast(this.audio.muted ? '已靜音' : '已恢復音效');
+  }
+
+  async _applyBgmSelectValue(value) {
+    if (!value || value === '__original__') {
+      await this._restoreOriginalBgm();
+      return;
+    }
+
+    let nextCfg = { track: null, src: null, preset: 'none', volume: 0.28 };
+    if (value.startsWith('track:')) {
+      const trackId = value.slice('track:'.length);
+      const found = (this.bgmCatalog?.tracks || []).find((t) => t.id === trackId);
+      nextCfg = {
+        track: trackId,
+        src: null,
+        preset: 'none',
+        volume: found?.defaultVolume ?? 0.28,
+      };
+    } else if (value.startsWith('preset:')) {
+      const presetKey = value.slice('preset:'.length);
+      nextCfg = {
+        track: null,
+        src: null,
+        preset: presetKey,
+        volume: presetKey === 'none' ? 0 : 0.28,
+      };
+    }
+
+    await this.audio.setBgmOverride(nextCfg, {
+      currentTime: this.currentTime,
+      preservePlaying: true,
+    });
+    this._syncBgmOverrideUI();
+    if (this.activeTab === 'info') this.renderInspectorTab();
+    this.app.showToast(`已即時試配：${resolveBgmLabel(nextCfg, this.bgmCatalog)}`);
+  }
+
+  async _restoreOriginalBgm() {
+    await this.audio.restoreOriginalBgm({
+      currentTime: this.currentTime,
+      preservePlaying: true,
+    });
+    const sel = this.container.querySelector('#player-bgm-select');
+    if (sel) sel.value = '__original__';
+    this._syncBgmOverrideUI();
+    if (this.activeTab === 'info') this.renderInspectorTab();
+    this.app.showToast(`已還原原片設定：${resolveBgmLabel(this.audio.getOriginalBgmConfig(), this.bgmCatalog)}`);
+  }
+
+  _syncBgmOverrideUI() {
+    const overridden = this.audio?.isBgmOverridden() ?? false;
+    const badge = this.container.querySelector('#bgm-override-badge');
+    const restoreBtn = this.container.querySelector('#restore-original-bgm-btn');
+    const mixerBtn = this.container.querySelector('#mixer-toggle-btn');
+
+    if (badge) badge.classList.toggle('hidden', !overridden);
+    if (restoreBtn) {
+      restoreBtn.disabled = !overridden;
+      restoreBtn.classList.toggle('btn-primary', overridden);
+    }
+    if (mixerBtn) {
+      mixerBtn.classList.toggle('btn-override-active', overridden && !this.audio.muted);
+      if (this.audio.muted) {
+        mixerBtn.textContent = '已靜音';
+      } else {
+        mixerBtn.textContent = overridden ? '音量 · 試配BGM' : '音量 / BGM';
+      }
+    }
   }
 
   _getFullscreenElement() {
@@ -970,7 +1086,11 @@ export class PlayerController {
             <div class="spec-cell"><span class="spec-cell-k">比例 / 解析度</span><span class="spec-cell-v">${escapeHtml(this.meta.aspectRatio)} (${this.env.width}×${this.env.height})</span></div>
             <div class="spec-cell"><span class="spec-cell-k">幀率 / 時長</span><span class="spec-cell-v">${this.env.fps} fps · ${this.env.duration}s</span></div>
             <div class="spec-cell"><span class="spec-cell-k">美學主題</span><span class="spec-cell-v">${escapeHtml(this.theme.name)}</span></div>
-            <div class="spec-cell"><span class="spec-cell-k">背景氛圍音</span><span class="spec-cell-v">${escapeHtml(this.meta.audio?.bgm?.preset || 'none')}</span></div>
+            <div class="spec-cell"><span class="spec-cell-k">外部圖片 / 數據</span><span class="spec-cell-v">${this.env?.assets?.imageCount || 0} 圖 · ${this.env?.assets?.dataCount || 0} 數據</span></div>
+            <div class="spec-cell spec-cell-wide">
+              <span class="spec-cell-k">背景音樂（BGM）${this.audio?.isBgmOverridden() ? '· 目前試配覆寫中' : ''}</span>
+              <span class="spec-cell-v">${escapeHtml(resolveBgmLabel(this.audio?.getActiveBgmConfig() || this.meta.audio?.bgm, this.bgmCatalog))}${this.audio?.isBgmOverridden() ? `（原片：${escapeHtml(resolveBgmLabel(this.audio.getOriginalBgmConfig(), this.bgmCatalog))}）` : ''}</span>
+            </div>
             <div class="spec-cell spec-cell-wide">
               <span class="spec-cell-k">人聲旁白</span>
               <span class="spec-cell-v">${this.meta.hasVoiceover
@@ -1039,6 +1159,9 @@ export class PlayerController {
     const body = document.querySelector('#export-modal-body');
     const hint = document.querySelector('#export-format-hint');
     const fmt = getSupportedExportFormat();
+    const isOverridden = this.audio?.isBgmOverridden() ?? false;
+    const activeBgmLabel = resolveBgmLabel(this.audio?.getActiveBgmConfig(), this.bgmCatalog);
+    const origBgmLabel = resolveBgmLabel(this.audio?.getOriginalBgmConfig(), this.bgmCatalog);
 
     hint.textContent = fmt
       ? `偵測到瀏覽器支援格式：${fmt.label}（.${fmt.ext}），將以即時決定性時間軸混合畫面、字幕與三軌音訊錄製。`
@@ -1062,6 +1185,16 @@ export class PlayerController {
         <input type="checkbox" id="export-audio-check" checked>
         <span>包含三軌音訊混音（SFX 音效 ＋ BGM ＋ 旁白）</span>
       </label>
+
+      ${isOverridden ? `
+        <div class="export-bgm-note">
+          目前正在即時試配：<strong>${escapeHtml(activeBgmLabel)}</strong>（原片設定為 ${escapeHtml(origBgmLabel)}）。若要匯出原片配樂，請勾選下方選項或先點混音器「還原原片」。
+          <label class="checkbox-row" style="margin-top:6px;">
+            <input type="checkbox" id="export-use-override-bgm-check" checked>
+            <span>匯出時採用目前試配中的 BGM</span>
+          </label>
+        </div>
+      ` : ''}
 
       <div class="hidden" id="export-progress-area">
         <div class="mixer-row-head" style="margin-bottom:6px;">
@@ -1094,6 +1227,7 @@ export class PlayerController {
       const scale = Number(body.querySelector('#export-scale-select').value);
       const burnSubtitles = body.querySelector('#export-subtitles-check').checked;
       const includeAudio = body.querySelector('#export-audio-check').checked;
+      const useOverrideBgm = Boolean(isOverridden && body.querySelector('#export-use-override-bgm-check')?.checked);
       const startBtn = body.querySelector('#export-start-btn');
       const cancelBtn = body.querySelector('#export-cancel-btn');
       const progArea = body.querySelector('#export-progress-area');
@@ -1113,6 +1247,7 @@ export class PlayerController {
           subtitles: this.subtitles,
           videoBaseUrl: `./videos/${this.videoId}`,
           preloadedAssets: this.env?.assets || null,
+          bgmOverrideConfig: useOverrideBgm ? this.audio.getActiveBgmConfig() : null,
           scale,
           burnSubtitles,
           subtitleStyle: this.subtitleMode === 'off' ? 'auto' : this.subtitleMode,

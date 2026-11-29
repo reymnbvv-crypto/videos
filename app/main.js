@@ -3,6 +3,8 @@
  * 負責狀態持久化（主題 / 收藏 / 狀態覆寫）、載入片庫 manifest、Hash 路由與全域彈窗控制。
  */
 
+import { loadBgmCatalog } from '../engine/audio.js';
+import { BgmLibraryController } from './bgm-library.js';
 import { GalleryController, renderPromptModalContent } from './gallery.js';
 import { PlayerController } from './player.js';
 
@@ -15,13 +17,16 @@ const STORAGE_KEYS = {
 class CodeReelApp {
   constructor() {
     this.videos = [];
+    this.bgmTracks = [];
     this.favorites = new Set(this._readJsonStorage(STORAGE_KEYS.favorites, []));
     this.statusOverrides = this._readJsonStorage(STORAGE_KEYS.statusOverrides, {});
     this.theme = localStorage.getItem(STORAGE_KEYS.theme) || 'dark';
 
     this.galleryEl = document.querySelector('#gallery-view');
+    this.bgmEl = document.querySelector('#bgm-view');
     this.playerEl = document.querySelector('#player-view');
     this.gallery = new GalleryController(this.galleryEl, this);
+    this.bgmLibrary = new BgmLibraryController(this.bgmEl, this);
     this.player = new PlayerController(this.playerEl, this);
   }
 
@@ -37,7 +42,12 @@ class CodeReelApp {
   async init() {
     this.applyTheme(this.theme);
     this.bindGlobalControls();
-    await this.loadManifest();
+    await Promise.all([
+      this.loadManifest(),
+      loadBgmCatalog().then((cat) => {
+        this.bgmTracks = cat.tracks || [];
+      }),
+    ]);
     window.addEventListener('hashchange', () => this.handleRoute());
     this.handleRoute();
   }
@@ -122,25 +132,52 @@ class CodeReelApp {
     window.location.hash = '#/';
   }
 
+  navigateToBgm() {
+    window.location.hash = '#/bgm';
+  }
+
   navigateToVideo(id) {
     window.location.hash = `#/video/${encodeURIComponent(id)}`;
   }
 
+  _syncHeaderNav(route) {
+    const galLink = document.querySelector('#nav-gallery-link');
+    const bgmLink = document.querySelector('#nav-bgm-link');
+    if (galLink) galLink.classList.toggle('is-active', route === 'gallery' || route === 'video');
+    if (bgmLink) bgmLink.classList.toggle('is-active', route === 'bgm');
+  }
+
   async handleRoute() {
     const hash = window.location.hash || '#/';
-    const match = hash.match(/^#\/video\/([^/?#]+)/);
+    const videoMatch = hash.match(/^#\/video\/([^/?#]+)/);
+    const isBgm = /^#\/bgm(?:\/|\?|#|$)/.test(hash);
 
-    if (match) {
-      const videoId = decodeURIComponent(match[1]);
+    if (videoMatch) {
+      const videoId = decodeURIComponent(videoMatch[1]);
       this.gallery.destroy();
+      this.bgmLibrary.destroy();
       this.galleryEl.classList.add('hidden');
+      this.bgmEl.classList.add('hidden');
       this.playerEl.classList.remove('hidden');
+      this._syncHeaderNav('video');
       await this.player.mount(videoId);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    } else if (isBgm) {
+      this.player.destroy();
+      this.gallery.destroy();
+      this.playerEl.classList.add('hidden');
+      this.galleryEl.classList.add('hidden');
+      this.bgmEl.classList.remove('hidden');
+      this._syncHeaderNav('bgm');
+      await this.bgmLibrary.mount();
       window.scrollTo({ top: 0, behavior: 'instant' });
     } else {
       this.player.destroy();
+      this.bgmLibrary.destroy();
       this.playerEl.classList.add('hidden');
+      this.bgmEl.classList.add('hidden');
       this.galleryEl.classList.remove('hidden');
+      this._syncHeaderNav('gallery');
       this.gallery.mount();
     }
   }

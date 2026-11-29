@@ -14,5 +14,5 @@
 ## 2. 分階段執行清單
 - [x] **階段 1**：一級 `upload/` 收件匣、`scripts/prepare_assets.py`、`engine/assets.js`、非同步資產預載串接（`player.js`/`gallery.js`/`exporter.js`）、`engine/components.js` 圖片／數據表格／標註線與 6 套預製版型
 - [x] **階段 2**：`scripts/setup_bgm.sh`、`scripts/compose_bgm.py`、`library/bgm/` 曲庫與首批 3 首原創 BGM、`engine/audio.js` 曲庫引用／1x 無縫循環＋倍速保調／試配覆寫與還原原狀
-- [ ] **階段 3**：`#/bgm` 純淨曲庫試聽分頁（`app/bgm-library.js`）、頂部導覽與路由（`index.html`/`app/main.js`/`styles.css`）、播放器即時試配與還原原片 UI（`app/player.js`）、`scripts/verify.py` 升級
+- [x] **階段 3**：`#/bgm` 純淨曲庫試聽分頁（`app/bgm-library.js`）、頂部導覽與路由（`index.html`/`app/main.js`/`styles.css`）、播放器即時試配與還原原片 UI（`app/player.js`）、`scripts/verify.py` 升級
 - [ ] **階段 4**：新增 `005-media-bgm-showcase`（`yunxi` 人聲＋實戰走過 `upload/` 轉入流程＋展示全部新元件與 BGM）、更新全套規範文件（`AGENTS.md`/`docs/DIRECTOR.md`/`docs/BGM.md`/`workspace/README.md`/`README.md`）、全站 QA 視覺驗證與刪除本臨時計畫檔

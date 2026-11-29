@@ -46,6 +46,7 @@ export async function exportVideoToFile({
   subtitles = [],
   videoBaseUrl = '',
   preloadedAssets = null,
+  bgmOverrideConfig = null,
   scale = 1,
   burnSubtitles = true,
   subtitleStyle = 'auto',
@@ -96,7 +97,10 @@ export async function exportVideoToFile({
     exportAudio = new AudioEngine({ outputToSpeakers: false });
     Object.entries(volumes).forEach(([k, v]) => exportAudio.setVolume(k, v));
     exportAudio.setVoiceSegments(subtitles);
-    await exportAudio.configure(meta.audio || {}, videoBaseUrl);
+    const effectiveAudioCfg = bgmOverrideConfig
+      ? { ...(meta.audio || {}), bgm: bgmOverrideConfig }
+      : (meta.audio || {});
+    await exportAudio.configure(effectiveAudioCfg, videoBaseUrl);
     const audioStream = exportAudio.getExportStream();
     if (audioStream) {
       audioStream.getAudioTracks().forEach((tr) => tracks.push(tr));

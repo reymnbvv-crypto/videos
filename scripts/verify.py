@@ -29,6 +29,7 @@ from playwright.sync_api import sync_playwright
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = REPO_ROOT / "videos" / "manifest.json"
+BGM_MANIFEST_PATH = REPO_ROOT / "library" / "bgm" / "manifest.json"
 CHROME_PATH = "/usr/bin/google-chrome"
 VALID_RATIOS = {"16:9", "9:16", "1:1", "4:3", "21:9"}
 VALID_STATUSES = {"published", "draft", "archived"}
@@ -49,7 +50,31 @@ def start_temp_server(root_dir: Path):
     return httpd, port
 
 
-def validate_manifest_and_files(target_video_id=None):
+def validate_bgm_library():
+    if not BGM_MANIFEST_PATH.exists():
+        return {}
+    data = json.loads(BGM_MANIFEST_PATH.read_text(encoding="utf-8"))
+    tracks = data.get("tracks", [])
+    if not isinstance(tracks, list):
+        raise RuntimeError("library/bgm/manifest.json 的 tracks 欄位必須為陣列")
+
+    bgm_map = {}
+    for tr in tracks:
+        tid = tr.get("id")
+        if not tid or tid in bgm_map:
+            raise RuntimeError(f"BGM 曲庫 id 缺失或重複：{tid}")
+        rel = tr.get("src")
+        if not rel:
+            raise RuntimeError(f"BGM 曲目 {tid} 缺少 src 路徑")
+        mp3_path = BGM_MANIFEST_PATH.parent / rel
+        if not mp3_path.exists() or mp3_path.stat().st_size < 4000:
+            raise RuntimeError(f"BGM 曲目 {tid} 音檔不存在或過小：{mp3_path.relative_to(REPO_ROOT)}")
+        bgm_map[tid] = tr
+    return bgm_map
+
+
+def validate_manifest_and_files(target_video_id=None, bgm_map=None):
+    bgm_map = bgm_map if bgm_map is not None else {}
     if not MANIFEST_PATH.exists():
         raise RuntimeError(f"找不到片庫索引檔：{MANIFEST_PATH}")
 
@@ -104,6 +129,34 @@ def validate_manifest_and_files(target_video_id=None):
             if not vo_path.exists() or vo_path.stat().st_size < 1000:
                 raise RuntimeError(f"{vid} 缺少有效旁白音檔：{vo_path.relative_to(REPO_ROOT)}")
 
+        # 檢查 BGM 曲庫引用或單片外部音檔
+        bgm_cfg = (meta.get("audio") or {}).get("bgm") or {}
+        if bgm_cfg.get("track"):
+            tid = bgm_cfg["track"]
+            if tid not in bgm_map:
+                raise RuntimeError(f"{vid} 引用了不存在的曲庫 BGM：{tid}")
+        if bgm_cfg.get("src"):
+            bgm_src = vdir / bgm_cfg["src"]
+            if not bgm_src.exists() or bgm_src.stat().st_size < 1000:
+                raise RuntimeError(f"{vid} 缺少有效自訂 BGM 音檔：{bgm_src.relative_to(REPO_ROOT)}")
+
+        # 檢查 meta.json 宣告的圖片與數據素材檔案
+        assets_cfg = meta.get("assets") or {}
+        for img_key, spec in (assets_cfg.get("images") or {}).items():
+            rel = spec if isinstance(spec, str) else (spec or {}).get("src")
+            if not rel:
+                raise RuntimeError(f"{vid} 的 assets.images.{img_key} 缺少 src")
+            img_path = vdir / rel
+            if not img_path.exists() or img_path.stat().st_size < 100:
+                raise RuntimeError(f"{vid} 缺少圖片素材：{img_path.relative_to(REPO_ROOT)}")
+        for data_key, spec in (assets_cfg.get("data") or {}).items():
+            rel = spec if isinstance(spec, str) else (spec or {}).get("src")
+            if not rel:
+                raise RuntimeError(f"{vid} 的 assets.data.{data_key} 缺少 src")
+            data_path = vdir / rel
+            if not data_path.exists() or data_path.stat().st_size == 0:
+                raise RuntimeError(f"{vid} 缺少數據素材：{data_path.relative_to(REPO_ROOT)}")
+
         if target_video_id is None or target_video_id == vid:
             selected.append(meta)
 
@@ -153,10 +206,11 @@ def build_contact_sheet(frames, out_path: Path, title: str):
     sheet.save(out_path, format="PNG")
 
 
-def verify_gallery_and_videos(videos, screenshot_dir: Path, check_gallery: bool):
+def verify_gallery_and_videos(videos, bgm_map, screenshot_dir: Path, check_gallery: bool):
     httpd, port = start_temp_server(REPO_ROOT)
     base_url = f"http://127.0.0.1:{port}/index.html"
     errors = []
+    tested_bgm_override = False
 
     try:
         with sync_playwright() as p:
@@ -202,6 +256,24 @@ def verify_gallery_and_videos(videos, screenshot_dir: Path, check_gallery: bool)
                 page.click("#theme-toggle-btn")
                 time.sleep(0.2)
 
+                # 驗證純淨 BGM 曲庫頁面（#/bgm）
+                print("▸ 驗證純淨 BGM 曲庫試聽頁面（#/bgm 暗色 / 亮色模式）...")
+                page.goto(f"{base_url}#/bgm", wait_until="networkidle")
+                page.wait_for_selector("#bgm-audition-deck")
+                page.wait_for_function("() => Boolean(window.__CODEREEL_BGM__)")
+                bgm_state = page.evaluate("() => window.__CODEREEL_BGM__.getState()")
+                if bgm_state["trackCount"] != len(bgm_map):
+                    raise RuntimeError(f"BGM 曲庫數量不符：預期 {len(bgm_map)}，實際 {bgm_state['trackCount']}")
+                time.sleep(0.3)
+                if screenshot_dir:
+                    page.screenshot(path=str(screenshot_dir / "bgm_dark.png"))
+                page.click("#theme-toggle-btn")
+                time.sleep(0.25)
+                if screenshot_dir:
+                    page.screenshot(path=str(screenshot_dir / "bgm_light.png"))
+                page.click("#theme-toggle-btn")
+                time.sleep(0.2)
+
             for meta in videos:
                 vid = meta["id"]
                 dur = float(meta["duration"])
@@ -214,11 +286,31 @@ def verify_gallery_and_videos(videos, screenshot_dir: Path, check_gallery: bool)
                 )
                 time.sleep(0.35)
 
+                init_state = page.evaluate("() => window.__CODEREEL_PLAYER__.getState()")
+                if init_state.get("assetErrors"):
+                    raise RuntimeError(f"{vid} 素材載入失敗：{init_state['assetErrors']}")
+
                 # 若為含旁白影片，確認人聲軌道音量滑桿已正確啟用
                 if meta.get("hasVoiceover"):
                     voice_disabled = page.evaluate("() => Boolean(document.querySelector('#vol-voice')?.disabled)")
                     if voice_disabled:
                         raise RuntimeError(f"{vid} 標記含人聲旁白，但播放器 #vol-voice 滑桿仍處於停用狀態")
+
+                # 自動驗證：播放器即時試配另一首 BGM 再切回原片，確認原片 BGM 設定與原音量 100% 復原
+                orig_bgm = init_state.get("originalBgm") or {}
+                has_orig_bgm = bool(orig_bgm.get("track") or orig_bgm.get("src") or (orig_bgm.get("preset") and orig_bgm.get("preset") != "none"))
+                if not tested_bgm_override and has_orig_bgm and bgm_map:
+                    sample_track_id = next((tid for tid in bgm_map.keys() if tid != orig_bgm.get("track")), next(iter(bgm_map.keys())))
+                    page.evaluate("(val) => window.__CODEREEL_PLAYER__.applyBgmSelection(val)", f"track:{sample_track_id}")
+                    st_over = page.evaluate("() => window.__CODEREEL_PLAYER__.getState()")
+                    if not st_over.get("bgmOverridden") or (st_over.get("activeBgm") or {}).get("track") != sample_track_id:
+                        raise RuntimeError(f"{vid} 即時試配 BGM 切換未生效：{st_over}")
+                    page.evaluate("() => window.__CODEREEL_PLAYER__.restoreOriginalBgm()")
+                    st_restored = page.evaluate("() => window.__CODEREEL_PLAYER__.getState()")
+                    if st_restored.get("bgmOverridden") or st_restored.get("activeBgm") != orig_bgm:
+                        raise RuntimeError(f"{vid} 還原原片 BGM 後與原狀不一致：預期 {orig_bgm}，實際 {st_restored.get('activeBgm')}")
+                    tested_bgm_override = True
+                    print(f"  ✓ 即時試配 BGM 與還原原片設定驗證通過（原片：{orig_bgm.get('track') or orig_bgm.get('preset')}）")
 
                 # 驗證 Scrubbing 與逐格步進精準度
                 probe_t = round(dur * 0.35, 2)
@@ -277,7 +369,7 @@ def verify_gallery_and_videos(videos, screenshot_dir: Path, check_gallery: bool)
 def main():
     parser = argparse.ArgumentParser(description="CodeReel Studio 自動化驗證與視覺自檢工具")
     parser.add_argument("--video", help="只驗證指定影片 ID（例如 001-quantum-superposition）")
-    parser.add_argument("--all", action="store_true", help="驗證片庫首頁與所有註冊影片")
+    parser.add_argument("--all", action="store_true", help="驗證片庫首頁、BGM 曲庫與所有註冊影片")
     parser.add_argument("--screenshot-dir", default="/tmp/codereel-qa", help="截圖與 Contact Sheet 輸出目錄")
     args = parser.parse_args()
 
@@ -285,13 +377,18 @@ def main():
     check_gallery = args.all or (target_id is None)
     screenshot_dir = Path(args.screenshot_dir) if args.screenshot_dir else None
 
-    print("▸ 檢查 manifest.json 與影片檔案格式...")
-    videos = validate_manifest_and_files(target_id)
-    print(f"  ✓ 檔案結構驗證通過（共 {len(videos)} 部目標影片）")
+    print("▸ 檢查 BGM 共用曲庫與 manifest.json...")
+    bgm_map = validate_bgm_library()
+    print(f"  ✓ BGM 曲庫驗證通過（共 {len(bgm_map)} 首固定旋律曲目）")
 
-    verify_gallery_and_videos(videos, screenshot_dir, check_gallery)
+    print("▸ 檢查影片 manifest.json、素材與檔案格式...")
+    videos = validate_manifest_and_files(target_id, bgm_map)
+    print(f"  ✓ 影片結構驗證通過（共 {len(videos)} 部目標影片）")
+
+    verify_gallery_and_videos(videos, bgm_map, screenshot_dir, check_gallery)
     print("\n✅ 全部自動化驗證通過（0 Console/Page/HTTP 錯誤）！")
 
 
 if __name__ == "__main__":
     main()
+

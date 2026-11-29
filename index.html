@@ -29,6 +29,11 @@
           </span>
         </a>
 
+        <nav class="header-nav" aria-label="主要功能切換">
+          <a href="#/" class="header-nav-link is-active" id="nav-gallery-link">片庫</a>
+          <a href="#/bgm" class="header-nav-link" id="nav-bgm-link">BGM 曲庫</a>
+        </nav>
+
         <div class="header-actions">
           <span class="header-stat" id="header-video-count" aria-live="polite">載入中…</span>
 
@@ -52,9 +57,10 @@
       </div>
     </header>
 
-    <!-- 主內容區（依路由切換片庫視圖 / 播放器視圖） -->
+    <!-- 主內容區（依路由切換片庫視圖 / BGM 曲庫試聽視圖 / 播放器視圖） -->
     <main class="main-content" id="main-content">
       <section class="view-section" id="gallery-view" aria-label="影片片庫"></section>
+      <section class="view-section hidden" id="bgm-view" aria-label="BGM 配樂曲庫"></section>
       <section class="view-section hidden" id="player-view" aria-label="劇院播放器"></section>
     </main>
   </div>
