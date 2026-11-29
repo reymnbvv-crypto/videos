@@ -18,7 +18,7 @@
 - [x] 美術風格、雙雄配色、兵器設定、比例、無字幕與音效擴充方向定案
 - [x] 實作架構、5 幕細部編舞、電影黑邊破框效果與全片無文字定案
 - [x] 階段 1：擴充 `engine/audio.js`（戰鬥 SFX 與 `duel-pulse` BGM，100% 向下相容）
-- [ ] 階段 2：實作 `stage-world.js`（視差場景）、`fighter-rig.js`（骨架＋2-Bone IK＋飄帶）、`vfx.js`（刀光、閃電、衝擊幀、火花衝擊波）
+- [x] 階段 2：實作 `stage-world.js`（視差場景）、`fighter-rig.js`（骨架＋2-Bone IK＋飄帶）、`vfx.js`（刀光、閃電、衝擊幀、火花衝擊波）
 - [ ] 階段 3：實作 `choreography.js`（時間扭曲頓幀／慢動作、5 幕編舞、運鏡與對拍音效）與 `video.js`、`meta.json`、`subtitles.json`，並註冊 `videos/manifest.json`
 - [ ] 階段 4：通過 `scripts/verify.py --video 004-sword-duel` 零錯誤與高密度關鍵影格（含衝擊幀／騰空／刀光）肉眼視覺品管
 - [ ] 使用者最終驗收確認 → 刪除 `workspace/004-sword-duel/`、建立 `videos/004-sword-duel/README.md` 並清理 `PROGRESS.md` 導航
