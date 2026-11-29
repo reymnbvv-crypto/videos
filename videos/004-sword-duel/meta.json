@@ -1,0 +1,28 @@
+{
+  "id": "004-sword-duel",
+  "title": "月下雙刃：熾焰與蒼雷",
+  "subtitle": "無配音暗夜剪影高速劍決・騰空雲海與破框衝擊幀演出",
+  "description": "純視覺無文字動作短片：兩名持長劍的剪影劍客在巨月古橋上以熾焰赤紅與蒼藍雷光高速交鋒，經歷地面六連拼刀、破地衝擊幀、穿雲騰空 Z 字連閃、月下滯空慢動作角力與天際俯衝破框必殺，最終勢均力敵收刀定格。",
+  "status": "published",
+  "featured": true,
+  "category": "動作動畫",
+  "tags": ["劍決", "動作動畫", "剪影特效", "衝擊幀", "純視覺"],
+  "aspectRatio": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "duration": 34,
+  "posterTime": 18.4,
+  "theme": "cinema-dark",
+  "hasVoiceover": false,
+  "audio": {
+    "bgm": { "preset": "duel-pulse", "volume": 0.30 },
+    "voiceover": null
+  },
+  "createdAt": "2026-11-28",
+  "generation": {
+    "model": "Antigravity Agent",
+    "prompt": "製作一支無配音、無文字、16:9 的暗夜剪影流光高速劍決動畫：同型長劍對決（熾焰赤紅 vs 蒼藍雷光），具高速殘影、穿雲騰空激戰、滯空慢動作、黑白衝擊幀與電影黑邊破框必殺特效，結局勢均力敵收刀，搭配擴充的戰鬥合成音效與戰鼓張力 BGM。",
+    "notes": "5 幕 34 秒純決定性 Canvas 2D 作畫架構：2-Bone IK 武者剪影與歷史取樣飄帶、無漂移分段時間扭曲（Hit-Stop 頓幀與 Bullet-Time 慢動作）、多層火舌／分形閃電刀光絲帶、Break-the-Frame 空間斬裂與 53 組對拍戰鬥合成音效。"
+  }
+}
