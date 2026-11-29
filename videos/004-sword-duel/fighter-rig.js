@@ -122,13 +122,22 @@ export function computeFighterSkeleton(pose) {
   const frontKnee = solveTwoBoneIK(frontHip.x, frontHip.y, frontFoot.x, frontFoot.y, thighLen, shinLen, -f);
   const backKnee = solveTwoBoneIK(backHip.x, backHip.y, backFoot.x, backFoot.y, thighLen, shinLen, -f);
 
+  // 劍鞘（佩於腰際向後微斜，scabbardRoot 為鞘口）
+  const scabbardAngle = f > 0 ? 2.66 : Math.PI - 2.66;
+  const scabbardRoot = { x: pelvis.x - f * 8 * scale, y: pelvis.y + 5 * scale };
+  const scabbardTip = {
+    x: scabbardRoot.x + Math.cos(scabbardAngle) * 148 * scale,
+    y: scabbardRoot.y + Math.sin(scabbardAngle) * 148 * scale,
+  };
+  const mouthDir = { x: -Math.cos(scabbardAngle), y: -Math.sin(scabbardAngle) };
+
   // 劍柄、劍刃與雙手 2-Bone IK（手肘向下／向後彎：bendSign = +f）
   const leadShoulder = { x: shoulder.x + f * 5 * scale, y: shoulder.y + 4 * scale };
   const offShoulder = { x: shoulder.x - f * 7 * scale, y: shoulder.y + 5 * scale };
 
   const handLocalX = (pose.handX ?? 42) * scale;
   const handLocalY = (pose.handY ?? 10) * scale;
-  const leadHand = {
+  const combatLeadHand = {
     x: leadShoulder.x + f * handLocalX,
     y: leadShoulder.y + handLocalY,
   };
@@ -138,24 +147,61 @@ export function computeFighterSkeleton(pose) {
   const swordLen = (pose.swordLength ?? 176) * scale;
   const hiltLen = 30 * scale;
 
+  const combatGuard = {
+    x: combatLeadHand.x + bladeDir.x * 10 * scale,
+    y: combatLeadHand.y + bladeDir.y * 10 * scale,
+  };
+  const combatPommel = {
+    x: combatLeadHand.x - bladeDir.x * (hiltLen - 10 * scale),
+    y: combatLeadHand.y - bladeDir.y * (hiltLen - 10 * scale),
+  };
+  const combatTip = {
+    x: combatGuard.x + bladeDir.x * swordLen,
+    y: combatGuard.y + bladeDir.y * swordLen,
+  };
+
+  // 真實多格漸進入鞘／拔刀機構（sheathed: 0=完全出鞘, 0.16=刀尖對齊鞘口, 0.16..1.0=露刃由長縮短滑入鞘中）
+  const sheathed = clamp(pose.sheathed ?? 0, 0, 1);
+  const alignU = clamp(sheathed / 0.22, 0, 1);
+  const insertU = clamp((sheathed - 0.16) / 0.84, 0, 1);
+  const exposedLen = lerp(104 * scale, 0, insertU);
+
+  const sheathTip = { x: scabbardRoot.x, y: scabbardRoot.y };
+  const sheathGuard = {
+    x: scabbardRoot.x + mouthDir.x * exposedLen,
+    y: scabbardRoot.y + mouthDir.y * exposedLen,
+  };
+  const sheathHand = {
+    x: sheathGuard.x + mouthDir.x * 12 * scale,
+    y: sheathGuard.y + mouthDir.y * 12 * scale,
+  };
+  const sheathPommel = {
+    x: sheathGuard.x + mouthDir.x * 28 * scale,
+    y: sheathGuard.y + mouthDir.y * 28 * scale,
+  };
+
+  const leadHand = {
+    x: lerp(combatLeadHand.x, sheathHand.x, alignU),
+    y: lerp(combatLeadHand.y, sheathHand.y, alignU),
+  };
   const swordGuard = {
-    x: leadHand.x + bladeDir.x * 10 * scale,
-    y: leadHand.y + bladeDir.y * 10 * scale,
+    x: lerp(combatGuard.x, sheathGuard.x, alignU),
+    y: lerp(combatGuard.y, sheathGuard.y, alignU),
   };
   const swordPommel = {
-    x: leadHand.x - bladeDir.x * (hiltLen - 10 * scale),
-    y: leadHand.y - bladeDir.y * (hiltLen - 10 * scale),
+    x: lerp(combatPommel.x, sheathPommel.x, alignU),
+    y: lerp(combatPommel.y, sheathPommel.y, alignU),
   };
   const swordTip = {
-    x: swordGuard.x + bladeDir.x * swordLen,
-    y: swordGuard.y + bladeDir.y * swordLen,
+    x: lerp(combatTip.x, sheathTip.x, alignU),
+    y: lerp(combatTip.y, sheathTip.y, alignU),
   };
   const swordMid = {
     x: lerp(swordGuard.x, swordTip.x, 0.48),
     y: lerp(swordGuard.y, swordTip.y, 0.48),
   };
 
-  // 副手：雙手持握靠近劍尾，或張開維持平衡
+  // 副手：戰鬥時雙手持握或張開平衡；收刀／按柄時自然扶住鞘口（經典居合納刀姿）
   const twoHand = clamp(pose.twoHanded ?? 1, 0, 1);
   const freeOffHand = {
     x: offShoulder.x + f * (pose.offHandX ?? -30) * scale,
@@ -165,23 +211,19 @@ export function computeFighterSkeleton(pose) {
     x: lerp(leadHand.x, swordPommel.x, 0.65),
     y: lerp(leadHand.y, swordPommel.y, 0.65),
   };
-  const offHand = {
+  const combatOffHand = {
     x: lerp(freeOffHand.x, gripOffHand.x, twoHand),
     y: lerp(freeOffHand.y, gripOffHand.y, twoHand),
   };
+  const offHand = {
+    x: lerp(combatOffHand.x, scabbardRoot.x, alignU),
+    y: lerp(combatOffHand.y, scabbardRoot.y, alignU),
+  };
 
-  const upperArm = 36 * scale;
-  const foreArm = 35 * scale;
+  const upperArm = 40 * scale;
+  const foreArm = 39 * scale;
   const leadElbow = solveTwoBoneIK(leadShoulder.x, leadShoulder.y, leadHand.x, leadHand.y, upperArm, foreArm, f);
   const offElbow = solveTwoBoneIK(offShoulder.x, offShoulder.y, offHand.x, offHand.y, upperArm, foreArm, f);
-
-  // 劍鞘（佩於腰際向後微揚）
-  const scabbardAngle = f > 0 ? 2.68 : Math.PI - 2.68;
-  const scabbardRoot = { x: pelvis.x - f * 4 * scale, y: pelvis.y + 4 * scale };
-  const scabbardTip = {
-    x: scabbardRoot.x + Math.cos(scabbardAngle) * 145 * scale,
-    y: scabbardRoot.y + Math.sin(scabbardAngle) * 145 * scale,
-  };
 
   // 若有空中翻騰／俯衝角度 bodyRot，繞骨盆統一旋轉全身關節
   const rot = (pt) => rotateAround(pt, pelvis.x, pelvis.y, bodyRot);
@@ -316,17 +358,18 @@ function drawFlowingRibbon(ctx, anchorHistory, widthStart, widthEnd, fillStyle, 
   ctx.restore();
 }
 
-/** 繪製修長武士長劍（含微弧刀身、護手、發光元素刃口與拔刀/收鞘動畫） */
+/** 繪製修長武士長劍（含微弧刀身、護手、發光元素刃口、真實逐格入鞘與鞘口鎖定冷光） */
 function drawKatana(ctx, skel, palette, impactMode = 'none') {
   const { pose, scale, swordGuard, swordPommel, swordTip, scabbardRoot, scabbardTip } = skel;
   const sheathed = clamp(pose.sheathed ?? 0, 0, 1);
   const bladeEnergy = clamp(pose.bladeEnergy ?? 0.65, 0, 2.2);
+  const sheathGlint = clamp(pose.sheathGlint ?? 0, 0, 1.5);
 
-  // 1. 腰際劍鞘（始終存在）
+  // 1. 腰際劍鞘（始終存在，附鞘口微光標記）
   ctx.save();
   ctx.lineCap = 'round';
   ctx.strokeStyle = impactMode === 'bw-white' ? '#000000' : impactMode === 'bw-black' ? '#FFFFFF' : '#14151D';
-  ctx.lineWidth = 6.5 * scale;
+  ctx.lineWidth = 7.0 * scale;
   ctx.beginPath();
   ctx.moveTo(scabbardRoot.x, scabbardRoot.y);
   ctx.lineTo(scabbardTip.x, scabbardTip.y);
@@ -334,94 +377,85 @@ function drawKatana(ctx, skel, palette, impactMode = 'none') {
 
   if (impactMode === 'none') {
     ctx.strokeStyle = palette.rim;
-    ctx.lineWidth = 1.6 * scale;
+    ctx.lineWidth = 1.8 * scale;
     ctx.beginPath();
     ctx.moveTo(scabbardRoot.x, scabbardRoot.y);
-    ctx.lineTo(lerp(scabbardRoot.x, scabbardTip.x, 0.22), lerp(scabbardRoot.y, scabbardTip.y, 0.22));
+    ctx.lineTo(lerp(scabbardRoot.x, scabbardTip.x, 0.28), lerp(scabbardRoot.y, scabbardTip.y, 0.28));
     ctx.stroke();
   }
   ctx.restore();
 
-  // 若完全收鞘，只繪製露出鞘口的劍柄
-  if (sheathed >= 0.96) {
-    const dirX = (scabbardRoot.x - scabbardTip.x) / (Math.hypot(scabbardRoot.x - scabbardTip.x, scabbardRoot.y - scabbardTip.y) || 1);
-    const dirY = (scabbardRoot.y - scabbardTip.y) / (Math.hypot(scabbardRoot.x - scabbardTip.x, scabbardRoot.y - scabbardTip.y) || 1);
-    const pEnd = { x: scabbardRoot.x + dirX * 26 * scale, y: scabbardRoot.y + dirY * 26 * scale };
-    ctx.save();
-    ctx.strokeStyle = impactMode === 'bw-white' ? '#000000' : impactMode === 'bw-black' ? '#FFFFFF' : '#1E1B24';
-    ctx.lineWidth = 5 * scale;
-    ctx.beginPath();
-    ctx.moveTo(scabbardRoot.x, scabbardRoot.y);
-    ctx.lineTo(pEnd.x, pEnd.y);
-    ctx.stroke();
-    ctx.restore();
-    return;
-  }
-
+  // 刀身與劍柄方向向量（收鞘中仍保留精確護手／劍柄軸線）
   const dx = swordTip.x - swordGuard.x;
   const dy = swordTip.y - swordGuard.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const ux = dx / len;
-  const uy = dy / len;
-  const nx = -uy;
-  const ny = ux;
-  const curveAmt = 9 * scale * skel.facing;
+  const len = Math.hypot(dx, dy);
 
-  const ctrl = {
-    x: lerp(swordGuard.x, swordTip.x, 0.56) + nx * curveAmt,
-    y: lerp(swordGuard.y, swordTip.y, 0.56) + ny * curveAmt,
-  };
+  const hdx = swordGuard.x - swordPommel.x;
+  const hdy = swordGuard.y - swordPommel.y;
+  const hLen = Math.hypot(hdx, hdy) || 1;
+  const axisX = len > 2.5 ? dx / len : hdx / hLen;
+  const axisY = len > 2.5 ? dy / len : hdy / hLen;
+  const nx = -axisY;
+  const ny = axisX;
 
   ctx.save();
 
-  // 刀身元素外光暈（僅正常模式）
-  if (impactMode === 'none' && bladeEnergy > 0.05) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = palette.bladeEdge;
-    ctx.globalAlpha = clamp(0.28 * bladeEnergy, 0, 0.72);
-    ctx.lineWidth = (11 + 5 * bladeEnergy) * scale;
-    ctx.beginPath();
-    ctx.moveTo(swordGuard.x, swordGuard.y);
-    ctx.quadraticCurveTo(ctrl.x, ctrl.y, swordTip.x, swordTip.y);
-    ctx.stroke();
-    ctx.restore();
-  }
+  // 2. 只要露刃長度 > 2.5px 即繪製漸縮刀身（從 100% 逐步滑入鞘口，絕不瞬間消失！）
+  if (len > 2.5) {
+    const curveAmt = 9 * scale * skel.facing * (1 - clamp(sheathed * 1.4, 0, 1)) * clamp(len / (120 * scale), 0.15, 1);
+    const ctrl = {
+      x: lerp(swordGuard.x, swordTip.x, 0.56) + nx * curveAmt,
+      y: lerp(swordGuard.y, swordTip.y, 0.56) + ny * curveAmt,
+    };
 
-  // 刀身實體輪廓（刀背至刀尖銳利漸細）
-  const baseHalf = 3.6 * scale;
-  ctx.beginPath();
-  ctx.moveTo(swordGuard.x + nx * baseHalf, swordGuard.y + ny * baseHalf);
-  ctx.quadraticCurveTo(ctrl.x + nx * (baseHalf * 0.72), ctrl.y + ny * (baseHalf * 0.72), swordTip.x, swordTip.y);
-  ctx.quadraticCurveTo(ctrl.x - nx * (baseHalf * 0.45), ctrl.y - ny * (baseHalf * 0.45), swordGuard.x - nx * (baseHalf * 0.5), swordGuard.y - ny * (baseHalf * 0.5));
-  ctx.closePath();
+    if (impactMode === 'none' && bladeEnergy > 0.05) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = palette.bladeEdge;
+      ctx.globalAlpha = clamp(0.28 * bladeEnergy, 0, 0.72);
+      ctx.lineWidth = (10 + 4.5 * bladeEnergy) * scale;
+      ctx.beginPath();
+      ctx.moveTo(swordGuard.x, swordGuard.y);
+      ctx.quadraticCurveTo(ctrl.x, ctrl.y, swordTip.x, swordTip.y);
+      ctx.stroke();
+      ctx.restore();
+    }
 
-  if (impactMode === 'bw-white') {
-    ctx.fillStyle = '#000000';
-  } else if (impactMode === 'bw-black') {
-    ctx.fillStyle = '#FFFFFF';
-  } else {
-    const bladeGrad = ctx.createLinearGradient(swordGuard.x, swordGuard.y, swordTip.x, swordTip.y);
-    bladeGrad.addColorStop(0, '#E8F0FC');
-    bladeGrad.addColorStop(0.55, palette.bladeHot);
-    bladeGrad.addColorStop(1, '#FFFFFF');
-    ctx.fillStyle = bladeGrad;
-  }
-  ctx.fill();
-
-  // 發光元素刃線
-  if (impactMode === 'none') {
-    ctx.strokeStyle = palette.bladeEdge;
-    ctx.lineWidth = 2.0 * scale;
+    const baseHalf = 3.6 * scale;
+    const tipHalf = sheathed > 0.2 ? 2.4 * scale : 0.4 * scale;
     ctx.beginPath();
     ctx.moveTo(swordGuard.x + nx * baseHalf, swordGuard.y + ny * baseHalf);
-    ctx.quadraticCurveTo(ctrl.x + nx * (baseHalf * 0.72), ctrl.y + ny * (baseHalf * 0.72), swordTip.x, swordTip.y);
-    ctx.stroke();
+    ctx.quadraticCurveTo(ctrl.x + nx * (baseHalf * 0.76), ctrl.y + ny * (baseHalf * 0.76), swordTip.x + nx * tipHalf * 0.5, swordTip.y + ny * tipHalf * 0.5);
+    ctx.lineTo(swordTip.x - nx * tipHalf * 0.3, swordTip.y - ny * tipHalf * 0.3);
+    ctx.quadraticCurveTo(ctrl.x - nx * (baseHalf * 0.45), ctrl.y - ny * (baseHalf * 0.45), swordGuard.x - nx * (baseHalf * 0.5), swordGuard.y - ny * (baseHalf * 0.5));
+    ctx.closePath();
+
+    if (impactMode === 'bw-white') {
+      ctx.fillStyle = '#000000';
+    } else if (impactMode === 'bw-black') {
+      ctx.fillStyle = '#FFFFFF';
+    } else {
+      const bladeGrad = ctx.createLinearGradient(swordGuard.x, swordGuard.y, swordTip.x, swordTip.y);
+      bladeGrad.addColorStop(0, '#E8F0FC');
+      bladeGrad.addColorStop(0.55, palette.bladeHot);
+      bladeGrad.addColorStop(1, '#FFFFFF');
+      ctx.fillStyle = bladeGrad;
+    }
+    ctx.fill();
+
+    if (impactMode === 'none') {
+      ctx.strokeStyle = palette.bladeEdge;
+      ctx.lineWidth = 2.0 * scale;
+      ctx.beginPath();
+      ctx.moveTo(swordGuard.x + nx * baseHalf, swordGuard.y + ny * baseHalf);
+      ctx.quadraticCurveTo(ctrl.x + nx * (baseHalf * 0.76), ctrl.y + ny * (baseHalf * 0.76), swordTip.x, swordTip.y);
+      ctx.stroke();
+    }
   }
 
-  // 護手（Tsuba）與劍柄（Tsuka）
-  ctx.strokeStyle = impactMode === 'bw-white' ? '#000000' : impactMode === 'bw-black' ? '#FFFFFF' : '#181920';
+  // 3. 劍柄（Tsuka）與護手（Tsuba）
+  ctx.strokeStyle = impactMode === 'bw-white' ? '#000000' : impactMode === 'bw-black' ? '#FFFFFF' : '#1A1B24';
   ctx.lineWidth = 5.4 * scale;
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -430,11 +464,41 @@ function drawKatana(ctx, skel, palette, impactMode = 'none') {
   ctx.stroke();
 
   ctx.strokeStyle = impactMode === 'bw-white' ? '#000000' : impactMode === 'bw-black' ? palette.rim : palette.rimHot;
-  ctx.lineWidth = 3.2 * scale;
+  ctx.lineWidth = 3.4 * scale;
   ctx.beginPath();
-  ctx.moveTo(swordGuard.x - nx * 10 * scale, swordGuard.y - ny * 10 * scale);
-  ctx.lineTo(swordGuard.x + nx * 10 * scale, swordGuard.y + ny * 10 * scale);
+  ctx.moveTo(swordGuard.x - nx * 10.5 * scale, swordGuard.y - ny * 10.5 * scale);
+  ctx.lineTo(swordGuard.x + nx * 10.5 * scale, swordGuard.y + ny * 10.5 * scale);
   ctx.stroke();
+
+  // 4. 鞘口鎖定／按柄預備之冷冽金屬星芒閃光（sheathGlint）
+  if (impactMode === 'none' && sheathGlint > 0.03) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(swordGuard.x, swordGuard.y);
+    const r = (34 + 28 * sheathGlint) * scale;
+    const g = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 0.55);
+    g.addColorStop(0, `rgba(255, 255, 255, ${clamp(sheathGlint, 0, 1)})`);
+    g.addColorStop(0.45, palette.rim);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = `rgba(255, 255, 255, ${clamp(sheathGlint, 0, 1)})`;
+    for (const ang of [0, Math.PI / 2]) {
+      ctx.save();
+      ctx.rotate(ang + 0.18);
+      ctx.beginPath();
+      ctx.moveTo(-r, 0);
+      ctx.quadraticCurveTo(0, -2.8 * scale, r, 0);
+      ctx.quadraticCurveTo(0, 2.8 * scale, -r, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
 
   ctx.restore();
 }

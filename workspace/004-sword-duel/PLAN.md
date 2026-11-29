@@ -18,7 +18,7 @@
 - [x] v1 初版 4 階段開發與初輪 QA 完成
 - [x] 接收外部成片審查報告並與使用者定案 v2 修正方向（1.A 互貫換邊落地、2.B 斜切雙人分割特寫）
 - [x] v2 階段 A：升級 `engine/audio.js` 總輸出限制器＋柔膝上限與戰鬥音效瞬態起音
-- [ ] v2 階段 B：升級 `stage-world.js`（全橋地標與近中遠三層雲海）、`fighter-rig.js`（真實逐格入鞘與近景特寫細節）、`vfx.js`（2.B 斜切分割特寫＋劈開轉場、紅藍獨立弧線、收斂常規火花與貼地暗塵浪）
+- [x] v2 階段 B：升級 `stage-world.js`（全橋地標與近中遠三層雲海）、`fighter-rig.js`（真實逐格入鞘與近景特寫細節）、`vfx.js`（2.B 斜切分割特寫＋劈開轉場、紅藍獨立弧線、收斂常規火花與貼地暗塵浪）
 - [ ] v2 階段 C：重排 `choreography.js`（單一 `DUEL_EVENTS` 同步表、全橋左中右高速追逐、動態鎖高防升空出框、高空反向分叉與景深錯層、雙向角力慢動作、加速俯衝與 1.A 換邊降落）與 `video.js`
 - [ ] v2 階段 D：執行 `scripts/verify.py --all`、60fps 逐格與去特效純位移自檢（`?bare=1`），並以 OfflineAudioContext + ffmpeg 實測確保真峰值 ≤ −1.0 dBTP
 - [ ] 使用者最終驗收確認 → 刪除 `workspace/004-sword-duel/`、建立 `videos/004-sword-duel/README.md` 並清理 `PROGRESS.md` 導航

@@ -5,7 +5,7 @@
  */
 
 import { clamp, ease, invLerp, lerp } from '../../engine/core.js';
-import { computeFighterSkeleton, FIGHTER_PALETTES } from './fighter-rig.js';
+import { computeFighterSkeleton, drawFighter, FIGHTER_PALETTES } from './fighter-rig.js';
 
 /** 決定性快速雜湊（回傳 0..1，取代 Math.random 確保 100% 可重現） */
 export function hash01(n) {
@@ -398,70 +398,119 @@ export function drawChargeAura(ctx, kind, skel, t, intensity = 0) {
 }
 
 /**
- * 3. 高空 Z 字高速瞬閃流光軌跡（Act 3 雲海巨月連閃對撞）
+ * 3. 高空分叉曲線高速流光軌跡（支援二次貝茲弧線 cx/cy，紅火餘燼 vs 蒼藍分形雷弧各自獨立、絕不疊白！）
  */
 export function drawAerialClashBeams(ctx, beams, realT) {
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
+  const quadPt = (b, u) => {
+    const cx = b.cx ?? (b.x0 + b.x1) * 0.5;
+    const cy = b.cy ?? (b.y0 + b.y1) * 0.5;
+    const inv = 1 - u;
+    return {
+      x: inv * inv * b.x0 + 2 * inv * u * cx + u * u * b.x1,
+      y: inv * inv * b.y0 + 2 * inv * u * cy + u * u * b.y1,
+    };
+  };
 
   for (const b of beams) {
     const dt = realT - b.t0;
     const dur = Math.max(0.05, b.t1 - b.t0);
-    const fadeDur = b.fade ?? 0.52;
+    const fadeDur = b.fade ?? 0.45;
     if (dt < 0 || dt > dur + fadeDur) continue;
 
-    const headEase = b.easeFn || ease.outQuart;
+    const headEase = b.easeFn || ease.inCubic;
     const headU = headEase(clamp(dt / dur, 0, 1));
-    const tailU = ease.inQuad(clamp((dt - dur * 0.25) / (dur * 0.75 + fadeDur), 0, 1));
+    const tailU = ease.inQuad(clamp((dt - dur * 0.22) / (dur * 0.78 + fadeDur), 0, 1));
+    if (headU - tailU < 0.015) continue;
     const alpha = dt <= dur ? 1 : clamp(1 - (dt - dur) / fadeDur, 0, 1);
 
-    const sx = lerp(b.x0, b.x1, tailU);
-    const sy = lerp(b.y0, b.y1, tailU);
-    const ex = lerp(b.x0, b.x1, headU);
-    const ey = lerp(b.y0, b.y1, headU);
-
+    const steps = 12;
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      pts.push(quadPt(b, lerp(tailU, headU, i / steps)));
+    }
+    const pStart = pts[0];
+    const pEnd = pts[pts.length - 1];
     const isFlame = b.kind === 'flame';
-    const outerColor = isFlame ? '#FF4D24' : '#38BDF8';
-    const coreColor = isFlame ? '#FFF2C6' : '#ECFEFF';
-    const baseW = b.width ?? 16;
+    const baseW = b.width ?? 14;
 
-    // 外光柱
-    const grad = ctx.createLinearGradient(sx, sy, ex, ey);
-    grad.addColorStop(0, 'rgba(0,0,0,0)');
-    grad.addColorStop(0.55, outerColor);
-    grad.addColorStop(1, coreColor);
-
-    ctx.globalAlpha = alpha * 0.78;
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = baseW * 2.2;
+    ctx.save();
     ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.lineTo(ex, ey);
-    ctx.stroke();
+    ctx.lineJoin = 'round';
 
-    // 銳利白熾中軸
-    ctx.globalAlpha = alpha;
-    ctx.strokeStyle = coreColor;
-    ctx.lineWidth = baseW * 0.42;
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.lineTo(ex, ey);
-    ctx.stroke();
+    if (isFlame) {
+      // 先以深熾紅底層描繪（source-over），再疊亮橙金火心，避免與藍線交會時全白化
+      const darkGrad = ctx.createLinearGradient(pStart.x, pStart.y, pEnd.x, pEnd.y);
+      darkGrad.addColorStop(0, 'rgba(180, 26, 12, 0)');
+      darkGrad.addColorStop(0.5, `rgba(235, 56, 22, ${alpha * 0.85})`);
+      darkGrad.addColorStop(1, `rgba(255, 118, 38, ${alpha * 0.95})`);
+      ctx.strokeStyle = darkGrad;
+      ctx.lineWidth = baseW * 1.9;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
 
-    // 若為蒼雷流光，伴隨高壓閃電絲
-    if (!isFlame && alpha > 0.2) {
-      drawFractalLightning(ctx, sx, sy, ex, ey, {
-        seed: Math.floor(realT * 30) + b.t0 * 17,
+      ctx.globalCompositeOperation = 'lighter';
+      const hotGrad = ctx.createLinearGradient(pStart.x, pStart.y, pEnd.x, pEnd.y);
+      hotGrad.addColorStop(0, 'rgba(255, 96, 32, 0)');
+      hotGrad.addColorStop(0.65, `rgba(255, 168, 56, ${alpha * 0.72})`);
+      hotGrad.addColorStop(1, `rgba(255, 244, 198, ${alpha * 0.92})`);
+      ctx.strokeStyle = hotGrad;
+      ctx.lineWidth = baseW * 0.58;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+
+      // 沿弧線飛散的火舌餘燼點
+      const bucket = Math.floor(realT * 28);
+      for (let i = 2; i < pts.length; i += 2) {
+        const frac = i / pts.length;
+        const jx = (hash01(bucket * 11 + i * 7.3 + b.t0) - 0.5) * 34;
+        const jy = (hash01(bucket * 17 + i * 5.1 + b.t0) - 0.5) * 34;
+        ctx.fillStyle = `rgba(255, 164, 58, ${alpha * frac * 0.85})`;
+        ctx.beginPath();
+        ctx.arc(pts[i].x + jx, pts[i].y + jy, 2.2 + frac * 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // 蒼藍雷光：深電藍底軌＋兩段接力分形折線閃電＋分叉電弧
+      const darkGrad = ctx.createLinearGradient(pStart.x, pStart.y, pEnd.x, pEnd.y);
+      darkGrad.addColorStop(0, 'rgba(14, 96, 210, 0)');
+      darkGrad.addColorStop(0.55, `rgba(28, 162, 248, ${alpha * 0.75})`);
+      darkGrad.addColorStop(1, `rgba(128, 226, 255, ${alpha * 0.92})`);
+      ctx.strokeStyle = darkGrad;
+      ctx.lineWidth = baseW * 1.35;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+
+      const midPt = pts[Math.floor(pts.length * 0.5)];
+      const seed = Math.floor(realT * 30) + b.t0 * 19;
+      drawFractalLightning(ctx, pStart.x, pStart.y, midPt.x, midPt.y, {
+        seed,
         jitter: 26,
-        steps: 8,
-        width: 2.4,
-        alpha: alpha * 0.85,
+        steps: 6,
+        width: Math.max(2.2, baseW * 0.19),
+        colorOuter: '#22B8FF',
+        colorCore: '#E8FCFF',
+        alpha: alpha * 0.82,
         branches: 1,
       });
+      drawFractalLightning(ctx, midPt.x, midPt.y, pEnd.x, pEnd.y, {
+        seed: seed + 13.7,
+        jitter: 30,
+        steps: 7,
+        width: Math.max(2.6, baseW * 0.22),
+        colorOuter: '#38BDF8',
+        colorCore: '#FFFFFF',
+        alpha: alpha * 0.95,
+        branches: 2,
+      });
     }
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 /** 輔助：繪製動漫感 4 向＋對角星芒十字閃光 */
@@ -473,17 +522,15 @@ function drawStarFlare(ctx, x, y, radius, alpha, angle = 0, tintA = '#FF6A33', t
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = clamp(alpha, 0, 1);
 
-  // 核心泛光球
-  const g = ctx.createRadialGradient(0, 0, 1, 0, 0, radius * 0.42);
+  const g = ctx.createRadialGradient(0, 0, 1, 0, 0, radius * 0.36);
   g.addColorStop(0, '#FFFFFF');
-  g.addColorStop(0.45, tintA);
+  g.addColorStop(0.42, tintA);
   g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.arc(0, 0, radius * 0.42, 0, Math.PI * 2);
+  ctx.arc(0, 0, radius * 0.36, 0, Math.PI * 2);
   ctx.fill();
 
-  // 水平主光針（Anamorphic Flare）
   const drawSpike = (len, thick, rot, fill) => {
     ctx.save();
     ctx.rotate(rot);
@@ -497,19 +544,18 @@ function drawStarFlare(ctx, x, y, radius, alpha, angle = 0, tintA = '#FF6A33', t
     ctx.restore();
   };
 
-  drawSpike(radius * 1.25, radius * 0.055, 0, tintB);
-  drawSpike(radius * 0.92, radius * 0.048, Math.PI / 2, tintA);
-  drawSpike(radius * 0.56, radius * 0.035, Math.PI / 4, '#FFFFFF');
-  drawSpike(radius * 0.56, radius * 0.035, -Math.PI / 4, '#FFFFFF');
-  drawSpike(radius * 0.96, radius * 0.028, 0, '#FFFFFF');
-  drawSpike(radius * 0.68, radius * 0.025, Math.PI / 2, '#FFFFFF');
+  drawSpike(radius * 1.18, radius * 0.048, 0, tintB);
+  drawSpike(radius * 0.88, radius * 0.042, Math.PI / 2, tintA);
+  drawSpike(radius * 0.50, radius * 0.030, Math.PI / 4, '#FFFFFF');
+  drawSpike(radius * 0.50, radius * 0.030, -Math.PI / 4, '#FFFFFF');
+  drawSpike(radius * 0.88, radius * 0.024, 0, '#FFFFFF');
+  drawSpike(radius * 0.62, radius * 0.022, Math.PI / 2, '#FFFFFF');
 
   ctx.restore();
 }
 
 /**
- * 4. 繪製決定性衝擊事件爆發（火花、壓扁衝擊波、碎石、塵浪、空間斬裂）
- * @param {boolean} breakFrameOnly - false 為世界空間常規層；true 為黑邊上方之「破框大招層」
+ * 4. 繪製決定性衝擊事件爆發（區分常規俐落交鋒 clash-light、高空對撞 aerial-burst、地面重擊與破框大招）
  */
 export function drawImpactEvents(ctx, events, realT, pool, { breakFrameOnly = false } = {}) {
   for (let idx = 0; idx < events.length; idx++) {
@@ -518,57 +564,70 @@ export function drawImpactEvents(ctx, events, realT, pool, { breakFrameOnly = fa
     if (isBreak !== breakFrameOnly) continue;
 
     const dt = realT - ev.t;
-    const dur = ev.duration ?? 0.65;
+    const dur = ev.duration ?? 0.55;
     if (dt < 0 || dt > dur) continue;
     const u = clamp(dt / dur, 0, 1);
     const power = ev.intensity ?? 1.0;
 
-    if (ev.type === 'clash' || ev.type === 'aerial-burst') {
+    if (ev.type === 'clash-light' || ev.type === 'clash' || ev.type === 'aerial-burst') {
+      const isLight = ev.type === 'clash-light';
       const isAerial = ev.type === 'aerial-burst';
-      const ringR = lerp(12, (isAerial ? 290 : 185) * power, ease.outExpo(u));
-      const ringAlpha = Math.pow(1 - u, 1.35);
+      const dom = ev.dominant || 'even';
+      const tintA = dom === 'thunder' ? '#38BDF8' : '#FF6A33';
+      const tintB = dom === 'flame' ? '#FFB03A' : '#5CE1FF';
+
+      const ringR = lerp(8, (isLight ? 105 : isAerial ? 245 : 168) * power, ease.outExpo(u));
+      const ringAlpha = Math.pow(1 - u, 1.45);
 
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
 
-      // 透視壓扁衝擊波雙環
+      // 透視壓扁衝擊波（常規連擊大幅收斂，不搶橋裂重擊層級且不遮擋握劍手！）
       ctx.save();
       ctx.translate(ev.x, ev.y);
       ctx.rotate(ev.angle ?? -0.25);
-      ctx.strokeStyle = `rgba(255, 245, 225, ${ringAlpha * 0.95})`;
-      ctx.lineWidth = lerp(8 * power, 1.2, u);
+      ctx.strokeStyle = dom === 'flame'
+        ? `rgba(255, 165, 86, ${ringAlpha * (isLight ? 0.72 : 0.92)})`
+        : dom === 'thunder'
+          ? `rgba(110, 224, 255, ${ringAlpha * (isLight ? 0.72 : 0.92)})`
+          : `rgba(255, 245, 225, ${ringAlpha * (isLight ? 0.68 : 0.92)})`;
+      ctx.lineWidth = lerp((isLight ? 4.2 : 7.5) * power, 0.9, u);
       ctx.beginPath();
-      ctx.ellipse(0, 0, ringR, ringR * (isAerial ? 0.56 : 0.36), 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, ringR, ringR * (isAerial ? 0.54 : 0.34), 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      if (u > 0.04) {
-        const ring2R = lerp(8, (isAerial ? 380 : 250) * power, ease.outExpo(clamp(u * 0.88, 0, 1)));
-        ctx.strokeStyle = idx % 2 === 0
-          ? `rgba(255, 102, 46, ${ringAlpha * 0.68})`
-          : `rgba(74, 212, 255, ${ringAlpha * 0.68})`;
-        ctx.lineWidth = lerp(5 * power, 0.8, u);
+      if (!isLight && u > 0.04) {
+        const ring2R = lerp(8, (isAerial ? 330 : 220) * power, ease.outExpo(clamp(u * 0.88, 0, 1)));
+        ctx.strokeStyle = dom === 'flame'
+          ? `rgba(255, 92, 42, ${ringAlpha * 0.65})`
+          : `rgba(68, 206, 255, ${ringAlpha * 0.65})`;
+        ctx.lineWidth = lerp(4.5 * power, 0.8, u);
         ctx.beginPath();
-        ctx.ellipse(0, 0, ring2R, ring2R * (isAerial ? 0.85 : 0.72), 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, ring2R, ring2R * (isAerial ? 0.82 : 0.7), 0, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.restore();
 
-      // 十字高光星芒
-      if (u < 0.42) {
-        const fu = u / 0.42;
-        const flareR = lerp(195, 45, ease.outCubic(fu)) * power * (isAerial ? 1.35 : 1.0);
-        drawStarFlare(ctx, ev.x, ev.y, flareR, 1 - fu, (ev.angle ?? 0) + 0.18);
+      // 十字高光星芒（常規連擊保持精巧銳利，絕不蓋掉交鋒刃鋒與手部！）
+      const flareWindow = isLight ? 0.28 : 0.38;
+      if (u < flareWindow) {
+        const fu = u / flareWindow;
+        const baseFlare = isLight ? 92 : isAerial ? 185 : 145;
+        const flareR = lerp(baseFlare, 24, ease.outCubic(fu)) * power;
+        drawStarFlare(ctx, ev.x, ev.y, flareR, (1 - fu) * (isLight ? 0.85 : 1.0), (ev.angle ?? 0) + 0.18, tintA, tintB);
       }
 
-      // 決定性拋物線高速長火星拖尾（紅金＋電藍交錯）
-      const sparkCount = Math.min(pool.sparks.length, Math.round((isAerial ? 46 : 32) * power));
+      // 方向性拋物線高速火星（可依 ev.sparkDir 偏向特定噴濺角度）
+      const sparkCount = Math.min(pool.sparks.length, Math.round((isLight ? 24 : isAerial ? 42 : 32) * power));
       for (let s = 0; s < sparkCount; s++) {
         const sp = pool.sparks[(s + idx * 17) % pool.sparks.length];
         const sLife = dur * sp.lifeScale;
         if (dt > sLife) continue;
         const su = dt / sLife;
-        const speed = sp.speed * (0.72 + 0.45 * power);
-        const ang = sp.angleOffset;
+        const speed = sp.speed * (isLight ? 0.65 : 0.82) * (0.72 + 0.38 * power);
+        const ang = ev.sparkDir !== undefined
+          ? ev.sparkDir + (sp.angleOffset * 0.42)
+          : sp.angleOffset;
         const vx = Math.cos(ang) * speed;
         const vy = Math.sin(ang) * speed;
 
@@ -581,15 +640,17 @@ export function drawImpactEvents(ctx, events, realT, pool, { breakFrameOnly = fa
         };
 
         const pHead = posAt(dt);
-        const pTail = posAt(Math.max(0, dt - 0.026));
-        const sa = Math.pow(1 - su, 1.25);
+        const pTail = posAt(Math.max(0, dt - 0.024));
+        const sa = Math.pow(1 - su, 1.3);
 
-        ctx.strokeStyle = sp.colorRoll < 0.42
-          ? `rgba(255, 138, 56, ${sa})`
-          : sp.colorRoll < 0.82
-            ? `rgba(88, 218, 255, ${sa})`
+        const redChance = dom === 'flame' ? 0.72 : dom === 'thunder' ? 0.22 : 0.44;
+        const blueLimit = dom === 'flame' ? 0.88 : dom === 'thunder' ? 0.86 : 0.84;
+        ctx.strokeStyle = sp.colorRoll < redChance
+          ? `rgba(255, 134, 52, ${sa})`
+          : sp.colorRoll < blueLimit
+            ? `rgba(82, 214, 255, ${sa})`
             : `rgba(255, 252, 240, ${sa})`;
-        ctx.lineWidth = sp.width * (1 - su * 0.55);
+        ctx.lineWidth = sp.width * (isLight ? 0.85 : 1.0) * (1 - su * 0.55);
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(pTail.x, pTail.y);
@@ -597,34 +658,34 @@ export function drawImpactEvents(ctx, events, realT, pool, { breakFrameOnly = fa
         ctx.stroke();
       }
 
-      // 偶發瞬間電弧火花
-      if (u < 0.32 && isAerial) {
+      // 蒼雷主導或高空爆震時迸出俐落電弧
+      if (u < 0.28 && (isAerial || dom === 'thunder')) {
+        const reach = (isLight ? 78 : 135) * power;
         drawFractalLightning(
           ctx,
-          ev.x - 130 * power,
-          ev.y - 60 * power,
-          ev.x + 130 * power,
-          ev.y + 60 * power,
+          ev.x - reach,
+          ev.y - reach * 0.45,
+          ev.x + reach,
+          ev.y + reach * 0.45,
           {
             seed: Math.floor(realT * 30) + idx * 29,
-            jitter: 34 * power,
-            steps: 8,
-            width: 2.5,
-            alpha: (1 - u / 0.32) * 0.9,
-            branches: 2,
+            jitter: (isLight ? 18 : 34) * power,
+            steps: 7,
+            width: isLight ? 1.9 : 2.5,
+            alpha: (1 - u / 0.28) * (isLight ? 0.75 : 0.9),
+            branches: isLight ? 1 : 2,
           }
         );
       }
 
       ctx.restore();
     } else if (ev.type === 'heavy-ground') {
-      // 地面重擊：橫向氣浪＋沖天衝擊柱＋旋轉飛起碎石
+      // 地面重擊：橫向氣浪＋沖天衝擊拱頂＋旋轉飛起碎石
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
 
-      // 橫向貼地巨大氣浪盤
-      const waveW = lerp(30, 820 * power, ease.outExpo(u));
-      const waveH = lerp(18, 95 * power, ease.outExpo(u));
+      const waveW = lerp(30, 860 * power, ease.outExpo(u));
+      const waveH = lerp(18, 98 * power, ease.outExpo(u));
       const alpha = Math.pow(1 - u, 1.2);
       ctx.strokeStyle = `rgba(255, 224, 175, ${alpha * 0.9})`;
       ctx.lineWidth = lerp(14, 1.5, u);
@@ -632,7 +693,6 @@ export function drawImpactEvents(ctx, events, realT, pool, { breakFrameOnly = fa
       ctx.ellipse(ev.x, ev.y, waveW, waveH, 0, Math.PI, Math.PI * 2);
       ctx.stroke();
 
-      // 內圈熾紅/蒼藍衝擊拱頂
       const domeR = lerp(24, 340 * power, ease.outExpo(u));
       const domeG = ctx.createRadialGradient(ev.x, ev.y, 10, ev.x, ev.y, domeR);
       domeG.addColorStop(0, `rgba(255, 248, 225, ${alpha * 0.72})`);
@@ -644,7 +704,6 @@ export function drawImpactEvents(ctx, events, realT, pool, { breakFrameOnly = fa
       ctx.arc(ev.x, ev.y, domeR, Math.PI, Math.PI * 2);
       ctx.fill();
 
-      // 飛濺火星
       for (let s = 0; s < 48; s++) {
         const sp = pool.sparks[(s + 40) % pool.sparks.length];
         const ang = -Math.PI * (0.08 + hash01(s * 7.3 + idx) * 0.84);
@@ -668,7 +727,6 @@ export function drawImpactEvents(ctx, events, realT, pool, { breakFrameOnly = fa
       }
       ctx.restore();
 
-      // 實心翻飛碎石塊（非 lighter，保留剪影實體重量感！）
       ctx.save();
       const rockCount = Math.min(pool.debris.length, Math.round(24 * power));
       for (let d = 0; d < rockCount; d++) {
@@ -698,25 +756,59 @@ export function drawImpactEvents(ctx, events, realT, pool, { breakFrameOnly = fa
       }
       ctx.restore();
     } else if (ev.type === 'slide-dust') {
-      // Act 5 落地滑行橫掃塵浪
-      const dir = ev.dir ?? 1;
+      // Act 5 落地煞停貼地暗塵浪＋翻滾碎礫＋足跟火星（深色實體煙塵輪廓＋微弱冷暖頂緣光，絕非白亮霧團！）
+      const dir = ev.dir ?? 1; // 滑行前進方向（-1 向左, +1 向右）
+      const accent = ev.kind === 'flame' ? 'rgba(255, 132, 68,' : 'rgba(92, 206, 255,';
       ctx.save();
-      for (let i = 0; i < 11; i++) {
-        const delay = i * 0.04;
+      for (let i = 0; i < 14; i++) {
+        const delay = i * 0.042;
         const localT = dt - delay;
         if (localT < 0) continue;
-        const pu = clamp(localT / (dur - delay), 0, 1);
-        const px = ev.x + dir * (i * 22 + localT * 115);
-        const py = ev.y - 6 - ease.outQuad(pu) * (32 + (i % 3) * 18);
-        const rad = lerp(18, 66, ease.outCubic(pu));
-        const a = Math.sin(pu * Math.PI) * 0.34;
-        const dg = ctx.createRadialGradient(px, py, 2, px, py, rad);
-        dg.addColorStop(0, `rgba(148, 174, 212, ${a})`);
-        dg.addColorStop(1, 'rgba(60, 80, 110, 0)');
+        const pu = clamp(localT / Math.max(0.15, dur - delay), 0, 1);
+        const spread = ease.outQuart(pu);
+        const px = ev.x + dir * (i * 19 + spread * 145);
+        const py = ev.y - 4 - spread * (16 + (i % 4) * 11);
+        const rx = lerp(18, 68, ease.outCubic(pu));
+        const ry = lerp(9, 28, ease.outCubic(pu));
+        const a = Math.sin(pu * Math.PI) * 0.72;
+
+        // 貼地暗藍灰煙團本體（半橢圓緊貼橋面）
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.scale(1, ry / Math.max(1, rx));
+        const dg = ctx.createRadialGradient(0, -rx * 0.15, rx * 0.08, 0, 0, rx);
+        dg.addColorStop(0, `rgba(26, 36, 54, ${a})`);
+        dg.addColorStop(0.65, `rgba(14, 20, 32, ${a * 0.72})`);
+        dg.addColorStop(1, 'rgba(10, 15, 24, 0)');
         ctx.fillStyle = dg;
         ctx.beginPath();
-        ctx.arc(px, py, rad, 0, Math.PI * 2);
+        ctx.arc(0, 0, rx, Math.PI, Math.PI * 2);
+        ctx.lineTo(rx, rx * 0.25);
+        ctx.lineTo(-rx, rx * 0.25);
+        ctx.closePath();
         ctx.fill();
+
+        // 頂緣細微月光／元素反光輪廓
+        ctx.strokeStyle = `${accent} ${a * 0.35})`;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(0, 0, rx * 0.84, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 落地停穩後微彈小石礫與火星落定
+      for (let k = 0; k < 10; k++) {
+        const kd = dt - k * 0.035;
+        if (kd < 0 || kd > 1.15) continue;
+        const pvx = dir * (80 + hash01(k * 13.7 + idx) * 210);
+        const pvy = -120 - hash01(k * 7.1 + idx) * 200;
+        const rx = ev.x + pvx * kd;
+        const ry = ev.y - 3 + pvy * kd + 0.5 * 780 * kd * kd;
+        if (ry > ev.y + 4) continue;
+        const pa = clamp(1 - kd / 1.15, 0, 1);
+        ctx.fillStyle = k < 6 ? `rgba(18, 26, 40, ${pa})` : `${accent} ${pa * 0.9})`;
+        ctx.fillRect(rx - 3, ry - 3, 5.5, 4.5);
       }
       ctx.restore();
     } else if (ev.type === 'climax-nova') {
@@ -893,23 +985,21 @@ export function drawImpactFrameOverlay(ctx, width, height, impactFrames, realT, 
     const cy = frame.screenY ?? height * 0.5;
     const ang = frame.angle ?? -0.22;
 
-    if (u < 0.44) {
-      // Phase 1：極致純白閃光＋純黑銳利放射墨線＋純黑剪影雙雄
+    if (u < 0.50) {
+      // Phase 1（前半 60fps 幀）：極致純白閃光＋純黑放射墨線＋鋸齒裂雷＋純黑雙雄剪影
       ctx.save();
       ctx.fillStyle = '#F7F9FC';
       ctx.fillRect(0, 0, width, height);
 
-      // 銳利黑墨放射衝擊束
       drawSpeedLines(ctx, width, height, cx, cy, realT, pool, 1.35, {
         color: '#06070B',
         blend: 'source-over',
       });
 
-      // 黑色負空間衝擊環＋手繪感銳利鋸齒衝擊裂雷
       ctx.strokeStyle = '#040508';
       ctx.lineWidth = 18;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, 340 + u * 480, 175 + u * 210, ang, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, 340 + u * 440, 175 + u * 195, ang, 0, Math.PI * 2);
       ctx.stroke();
 
       for (let k = 0; k < 8; k++) {
@@ -926,10 +1016,8 @@ export function drawImpactFrameOverlay(ctx, width, height, impactFrames, realT, 
         ctx.stroke();
       }
 
-      // 重繪純黑剪影劍客（置於衝擊墨線之上）
       if (renderWorldSilhouettes) renderWorldSilhouettes('bw-white');
 
-      // 中心負空間銳利十字裂光
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(ang);
@@ -940,55 +1028,254 @@ export function drawImpactFrameOverlay(ctx, width, height, impactFrames, realT, 
       return true;
     }
 
-    if (u < 0.84) {
-      // Phase 2：瞬間反轉極致漆黑＋純白雙雄剪影＋高飽和紅藍撕裂光斬
-      ctx.save();
-      ctx.fillStyle = '#020307';
-      ctx.fillRect(0, 0, width, height);
-
-      // 紅藍對抗背景撕裂光帶
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(ang);
-      ctx.fillStyle = '#FF381C';
-      ctx.beginPath();
-      ctx.moveTo(-width, -14);
-      ctx.lineTo(width, -92);
-      ctx.lineTo(width, -4);
-      ctx.lineTo(-width, -2);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = '#18B8FF';
-      ctx.beginPath();
-      ctx.moveTo(-width, 14);
-      ctx.lineTo(width, 92);
-      ctx.lineTo(width, 4);
-      ctx.lineTo(-width, 2);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(-width, -4, width * 2, 8);
-      ctx.restore();
-
-      drawSpeedLines(ctx, width, height, cx, cy, realT + 0.1, pool, 1.25, {
-        color: '#FFFFFF',
-        blend: 'lighter',
-      });
-
-      if (renderWorldSilhouettes) renderWorldSilhouettes('bw-black');
-      ctx.restore();
-      return true;
-    }
-
-    // Phase 3：高能閃白極速淡回彩色世界
-    const fadeOut = 1 - invLerp(0.84, 1.0, u);
+    // Phase 2（後半 60fps 幀）：瞬間反轉極致漆黑＋純白雙雄剪影＋高飽和紅藍撕裂光斬
     ctx.save();
-    ctx.fillStyle = `rgba(255, 250, 240, ${fadeOut * 0.72})`;
+    ctx.fillStyle = '#020307';
     ctx.fillRect(0, 0, width, height);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(ang);
+    ctx.fillStyle = '#FF381C';
+    ctx.beginPath();
+    ctx.moveTo(-width, -14);
+    ctx.lineTo(width, -92);
+    ctx.lineTo(width, -4);
+    ctx.lineTo(-width, -2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#18B8FF';
+    ctx.beginPath();
+    ctx.moveTo(-width, 14);
+    ctx.lineTo(width, 92);
+    ctx.lineTo(width, 4);
+    ctx.lineTo(-width, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(-width, -4, width * 2, 8);
     ctx.restore();
-    return false;
+
+    drawSpeedLines(ctx, width, height, cx, cy, realT + 0.1, pool, 1.25, {
+      color: '#FFFFFF',
+      blend: 'lighter',
+    });
+
+    if (renderWorldSilhouettes) renderWorldSilhouettes('bw-black');
+    ctx.restore();
+    return true;
   }
   return false;
+}
+
+/**
+ * 7. 動漫斜切雙人分割特寫（Act 1 2.B：1.60–3.76s）
+ * 上左格特寫赤焰（眼神閃光、手按劍柄、壓低重心），下右格特寫蒼雷（冷藍電眸、護手微電弧、蓄力沉身）；
+ * 於 3.48s 拔刀瞬間一刀劈開斜向分割線並往兩側滑出，零停頓銜接全橋高速突進！
+ */
+export function drawSplitScreenStandoff(ctx, width, height, realT, simT, getFlamePoseAtSim, getThunderPoseAtSim) {
+  const tInStart = 1.58;
+  const tInEnd = 1.92;
+  const tSlice = 3.48;
+  const tOutEnd = 3.76;
+  if (realT < tInStart || realT > tOutEnd) return;
+
+  const enterU = ease.outExpo(invLerp(tInStart, tInEnd, realT));
+  const sliceU = ease.outExpo(invLerp(tSlice, tOutEnd, realT));
+  const tensionU = invLerp(tInEnd, tSlice, realT);
+
+  // 斜向分割線端點（從左偏下往右偏上斜切）
+  const ly = height * 0.62;
+  const ry = height * 0.36;
+  const diagDx = width;
+  const diagDy = ry - ly;
+  const diagLen = Math.hypot(diagDx, diagDy);
+  // 垂直於分割線的單位法向量（指向左上 vs 右下）
+  const nx = -diagDy / diagLen;
+  const ny = diagDx / diagLen;
+
+  const slideInDist = (1 - enterU) * 680;
+  const slideOutDist = sliceU * 880;
+  const panelAlpha = clamp(enterU * (1 - Math.max(0, sliceU - 0.55) / 0.45), 0, 1);
+
+  const flameSkel = computeFighterSkeleton(getFlamePoseAtSim(simT));
+  const thunderSkel = computeFighterSkeleton(getThunderPoseAtSim(simT));
+
+  // 微張力鏡頭拉近（從 2.35x → 2.75x，清晰看見眼神、圍巾／髮帶與按在劍柄上的雙手！）
+  const zoom = lerp(2.35, 2.78, ease.inOutQuad(tensionU));
+  const tremor = tensionU > 0.45 && sliceU === 0 ? Math.sin(realT * 72) * 3.5 * ((tensionU - 0.45) / 0.55) : 0;
+
+  // ---- 上左面板：赤焰劍客特寫 ----
+  const fShiftX = -nx * (slideInDist + slideOutDist);
+  const fShiftY = -ny * (slideInDist + slideOutDist);
+  ctx.save();
+  ctx.globalAlpha = panelAlpha;
+  ctx.translate(fShiftX, fShiftY);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(width, 0);
+  ctx.lineTo(width, ry);
+  ctx.lineTo(0, ly);
+  ctx.closePath();
+  ctx.clip();
+
+  // 深緋夜幕背景＋斜向緊張光紋
+  const fBg = ctx.createLinearGradient(0, 0, width * 0.85, ly);
+  fBg.addColorStop(0, '#0B060A');
+  fBg.addColorStop(0.55, '#1F0C10');
+  fBg.addColorStop(1, '#3B1412');
+  ctx.fillStyle = fBg;
+  ctx.fillRect(0, 0, width, height);
+
+  const fGlow = ctx.createRadialGradient(width * 0.34, height * 0.28, 12, width * 0.34, height * 0.28, 420);
+  fGlow.addColorStop(0, `rgba(255, 92, 38, ${0.34 + tensionU * 0.24})`);
+  fGlow.addColorStop(1, 'rgba(255, 62, 24, 0)');
+  ctx.fillStyle = fGlow;
+  ctx.fillRect(0, 0, width, height);
+
+  // 斜向漫畫張力細線
+  ctx.save();
+  ctx.strokeStyle = `rgba(255, 132, 66, ${0.12 + tensionU * 0.14})`;
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 14; i++) {
+    const yy = i * 56 - ((realT * 140) % 56);
+    ctx.beginPath();
+    ctx.moveTo(0, yy + 90);
+    ctx.lineTo(width, yy - 60);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 推近渲染赤焰本體（精準鎖焦頭眼與按柄腰際）
+  ctx.save();
+  const fFocusX = lerp(flameSkel.shoulder.x, flameSkel.scabbardRoot.x, 0.25) + 12;
+  const fFocusY = lerp(flameSkel.head.y, flameSkel.pelvis.y, 0.42);
+  ctx.translate(width * 0.35 + tremor, height * 0.30 - tremor * 0.5);
+  ctx.scale(zoom, zoom);
+  ctx.translate(-fFocusX, -fFocusY);
+  drawFighter(ctx, 'flame', simT, getFlamePoseAtSim);
+  ctx.restore();
+  ctx.restore();
+
+  // ---- 下右面板：蒼雷劍客特寫 ----
+  const tShiftX = nx * (slideInDist + slideOutDist);
+  const tShiftY = ny * (slideInDist + slideOutDist);
+  ctx.save();
+  ctx.globalAlpha = panelAlpha;
+  ctx.translate(tShiftX, tShiftY);
+  ctx.beginPath();
+  ctx.moveTo(0, ly);
+  ctx.lineTo(width, ry);
+  ctx.lineTo(width, height);
+  ctx.lineTo(0, height);
+  ctx.closePath();
+  ctx.clip();
+
+  const tBg = ctx.createLinearGradient(width, height, width * 0.15, ry);
+  tBg.addColorStop(0, '#040914');
+  tBg.addColorStop(0.55, '#091A30');
+  tBg.addColorStop(1, '#102D4C');
+  ctx.fillStyle = tBg;
+  ctx.fillRect(0, 0, width, height);
+
+  const tGlow = ctx.createRadialGradient(width * 0.66, height * 0.72, 12, width * 0.66, height * 0.72, 420);
+  tGlow.addColorStop(0, `rgba(56, 196, 255, ${0.34 + tensionU * 0.24})`);
+  tGlow.addColorStop(1, 'rgba(32, 130, 235, 0)');
+  ctx.fillStyle = tGlow;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.save();
+  ctx.strokeStyle = `rgba(92, 214, 255, ${0.12 + tensionU * 0.14})`;
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 14; i++) {
+    const yy = height * 0.32 + i * 56 + ((realT * 140) % 56);
+    ctx.beginPath();
+    ctx.moveTo(0, yy + 90);
+    ctx.lineTo(width, yy - 60);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 推近渲染蒼雷本體（並於護手處躍動細微高壓蓄力電弧！）
+  ctx.save();
+  const tFocusX = lerp(thunderSkel.shoulder.x, thunderSkel.scabbardRoot.x, 0.25) - 12;
+  const tFocusY = lerp(thunderSkel.head.y, thunderSkel.pelvis.y, 0.42);
+  ctx.translate(width * 0.65 - tremor, height * 0.70 + tremor * 0.5);
+  ctx.scale(zoom, zoom);
+  ctx.translate(-tFocusX, -tFocusY);
+  drawFighter(ctx, 'thunder', simT, getThunderPoseAtSim);
+
+  if (tensionU > 0.35) {
+    const boltA = invLerp(0.35, 0.85, tensionU) * 0.85;
+    drawFractalLightning(
+      ctx,
+      thunderSkel.scabbardRoot.x - 16,
+      thunderSkel.scabbardRoot.y - 10,
+      thunderSkel.head.x - 14,
+      thunderSkel.head.y + 8,
+      {
+        seed: Math.floor(realT * 24) + 51,
+        jitter: 12,
+        steps: 6,
+        width: 1.4,
+        alpha: boltA,
+        branches: 1,
+      }
+    );
+  }
+  ctx.restore();
+  ctx.restore();
+
+  // ---- 中央斜向發光分割線（3.48s 拔刀瞬間化作一閃斬痕劈開雙格！）----
+  ctx.save();
+  if (realT < tSlice) {
+    const barAlpha = enterU * (0.85 + 0.15 * Math.sin(realT * 24));
+    ctx.strokeStyle = '#030408';
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.moveTo(0, ly);
+    ctx.lineTo(width, ry);
+    ctx.stroke();
+
+    ctx.globalCompositeOperation = 'lighter';
+    const seamGrad = ctx.createLinearGradient(0, ly, width, ry);
+    seamGrad.addColorStop(0, `rgba(255, 88, 36, ${barAlpha})`);
+    seamGrad.addColorStop(0.5, `rgba(255, 255, 255, ${barAlpha})`);
+    seamGrad.addColorStop(1, `rgba(56, 204, 255, ${barAlpha})`);
+    ctx.strokeStyle = seamGrad;
+    ctx.lineWidth = 4 + tensionU * 4;
+    ctx.beginPath();
+    ctx.moveTo(0, ly);
+    ctx.lineTo(width, ry);
+    ctx.stroke();
+  } else {
+    // 3.48–3.76s：一刀劈開分割線的高能白熾斬光！
+    const slashAlpha = clamp(1 - sliceU * 1.15, 0, 1);
+    if (slashAlpha > 0.02) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = `rgba(255, 118, 52, ${slashAlpha * 0.85})`;
+      ctx.lineWidth = lerp(42, 4, sliceU);
+      ctx.beginPath();
+      ctx.moveTo(0, ly - 10);
+      ctx.lineTo(width, ry - 10);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(68, 212, 255, ${slashAlpha * 0.85})`;
+      ctx.lineWidth = lerp(42, 4, sliceU);
+      ctx.beginPath();
+      ctx.moveTo(0, ly + 10);
+      ctx.lineTo(width, ry + 10);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(255, 255, 255, ${slashAlpha})`;
+      ctx.lineWidth = lerp(18, 2, sliceU);
+      ctx.beginPath();
+      ctx.moveTo(0, ly);
+      ctx.lineTo(width, ry);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
