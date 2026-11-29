@@ -33,7 +33,7 @@ export const DUEL_EVENTS = {
   g4:            { t: 6.95,  x: 388,  y: 534, label: '地面 #4 左端斷柱騰躍俯斬' },
   g5:            { t: 7.75,  x: 845,  y: 706, label: '地面 #5 折返中左低掃交鋒' },
   g6:            { t: 8.40,  x: 1165, y: 599, label: '地面 #6 中右旋躍快擊' },
-  groundShatter: { t: 10.20, x: 960,  y: 798, label: '橋心重擊碎裂（3 幀 60fps 衝擊幀）' },
+  groundShatter: { t: 10.20, x: 960,  y: 798, label: '橋心重擊碎裂（2 幀 60fps 衝擊幀）' },
   launch:        { t: 11.75, x: 960,  y: GROUND_Y, label: '雙雄踏碎飛石沖天穿雲' },
   a0:            { t: 13.55, x: 960,  y: -913, label: '高空 #0 穿雲月心首碰' },
   a1:            { t: 14.40, x: 545,  y: -1051, label: '高空 #1 月左上分叉對撞' },
@@ -268,11 +268,12 @@ const FLAME_TRACK = compileTrack([
   { t: 28.78, x: 1225, y: GROUND_Y, facing: -1, crouch: 0.95, torsoLean: 0.54, stanceWidth: 102, handX: 38, handY: 26, swordAngle: 2.60, auraBurst: 0.2, bladeEnergy: 0.82, trailStrength: 0.15, afterimage: 0.25, ease: ease.outQuad },
   { t: 29.62, x: 1380, y: GROUND_Y, facing: -1, crouch: 0.82, torsoLean: 0.38, stanceWidth: 88, handX: 34, handY: 24, swordAngle: 2.62, auraBurst: 0.1, bladeEnergy: 0.62, eyeGlow: 1.25, trailStrength: 0, afterimage: 0, ease: ease.outQuart },
   { t: 30.80, x: 1380, y: GROUND_Y, facing: -1, crouch: 0.72, torsoLean: 0.30, stanceWidth: 80, handX: 34, handY: 22, swordAngle: 2.58, bladeEnergy: 0.48, eyeGlow: 1.05, ease: ease.inOutQuad },
-  // 31.05s 同步起身振刀 → 31.35s 刀尖對準鞘口 → 32.05s 真實滑縮入鞘鎖定＋金屬冷光！
-  { t: 31.12, x: 1380, y: GROUND_Y, facing: -1, crouch: 0.14, torsoLean: 0.10, stanceWidth: 58, handX: 48, handY: 2, twoHanded: 0, offHandX: -12, offHandY: 30, swordAngle: -0.28, sheathed: 0, bladeEnergy: 0.80, trailStrength: 0.65, ease: ease.outExpo },
-  { t: 31.38, x: 1380, y: GROUND_Y, facing: -1, crouch: 0.10, torsoLean: 0.08, stanceWidth: 56, handX: 32, handY: 22, twoHanded: 0, swordAngle: 0.45, sheathed: 0.18, sheathGlint: 0, bladeEnergy: 0.62, trailStrength: 0, ease: ease.inOutCubic },
-  { t: 32.04, x: 1380, y: GROUND_Y, facing: -1, crouch: 0.08, torsoLean: 0.06, stanceWidth: 56, handX: 10, handY: 36, sheathed: 0.99, sheathGlint: 1.25, bladeEnergy: 0.35, eyeGlow: 0.95, ease: ease.inOutQuad },
-  { t: 32.35, x: 1380, y: GROUND_Y, facing: -1, crouch: 0.06, torsoLean: 0.06, stanceWidth: 56, sheathed: 1.0, sheathGlint: 0, bladeEnergy: 0.08, eyeGlow: 0.75, ease: ease.outCubic },
+  // 31.05s 同步起身振刀 → 31.38s 刀尖對準鞘口 → 31.98s 漸縮入鞘（保持 0 閃光清晰見刃） → 32.05s 鎖定冷光！
+  { t: 31.12, x: 1380, y: GROUND_Y, facing: -1, crouch: 0.14, torsoLean: 0.10, stanceWidth: 58, handX: 48, handY: 2, twoHanded: 0, offHandX: -12, offHandY: 30, swordAngle: -0.28, sheathed: 0, sheathGlint: 0, bladeEnergy: 0.90, trailStrength: 0.65, ease: ease.outExpo },
+  { t: 31.38, x: 1380, y: GROUND_Y, facing: -1, crouch: 0.10, torsoLean: 0.08, stanceWidth: 56, handX: 32, handY: 22, twoHanded: 0, swordAngle: 0.45, sheathed: 0.22, sheathGlint: 0, bladeEnergy: 0.88, trailStrength: 0, ease: ease.inOutCubic },
+  { t: 31.98, x: 1380, y: GROUND_Y, facing: -1, crouch: 0.08, torsoLean: 0.06, stanceWidth: 56, handX: 12, handY: 34, sheathed: 0.92, sheathGlint: 0, bladeEnergy: 0.72, eyeGlow: 0.95, ease: ease.inOutQuad },
+  { t: 32.05, x: 1380, y: GROUND_Y, facing: -1, crouch: 0.08, torsoLean: 0.06, stanceWidth: 56, handX: 10, handY: 36, sheathed: 1.0, sheathGlint: 1.38, bladeEnergy: 0.35, eyeGlow: 1.02, ease: ease.outQuad },
+  { t: 32.36, x: 1380, y: GROUND_Y, facing: -1, crouch: 0.06, torsoLean: 0.06, stanceWidth: 56, sheathed: 1.0, sheathGlint: 0, bladeEnergy: 0.08, eyeGlow: 0.75, ease: ease.outCubic },
   { t: 34.00, x: 1380, y: GROUND_Y, facing: -1, crouch: 0.06, torsoLean: 0.05, stanceWidth: 56, sheathed: 1.0, sheathGlint: 0, bladeEnergy: 0.05, eyeGlow: 0.65, ease: ease.linear },
 ]);
 
@@ -361,11 +362,12 @@ const THUNDER_TRACK = compileTrack([
   { t: 28.78, x: 695, y: GROUND_Y, facing: 1, crouch: 0.95, torsoLean: 0.54, stanceWidth: 102, handX: 38, handY: 26, swordAngle: 2.60, auraBurst: 0.2, bladeEnergy: 0.82, trailStrength: 0.15, afterimage: 0.25, ease: ease.outQuad },
   { t: 29.62, x: 540, y: GROUND_Y, facing: 1, crouch: 0.82, torsoLean: 0.38, stanceWidth: 88, handX: 34, handY: 24, swordAngle: 2.62, auraBurst: 0.1, bladeEnergy: 0.62, eyeGlow: 1.25, trailStrength: 0, afterimage: 0, ease: ease.outQuart },
   { t: 30.80, x: 540, y: GROUND_Y, facing: 1, crouch: 0.72, torsoLean: 0.30, stanceWidth: 80, handX: 34, handY: 22, swordAngle: 2.58, bladeEnergy: 0.48, eyeGlow: 1.05, ease: ease.inOutQuad },
-  // 31.05s 同步起身振刀 → 31.35s 刀尖對準鞘口 → 32.05s 真實滑縮入鞘鎖定＋金屬冷光！
-  { t: 31.12, x: 540, y: GROUND_Y, facing: 1, crouch: 0.14, torsoLean: 0.10, stanceWidth: 58, handX: 48, handY: 2, twoHanded: 0, offHandX: -12, offHandY: 30, swordAngle: -0.28, sheathed: 0, bladeEnergy: 0.80, trailStrength: 0.65, ease: ease.outExpo },
-  { t: 31.38, x: 540, y: GROUND_Y, facing: 1, crouch: 0.10, torsoLean: 0.08, stanceWidth: 56, handX: 32, handY: 22, twoHanded: 0, swordAngle: 0.45, sheathed: 0.18, sheathGlint: 0, bladeEnergy: 0.62, trailStrength: 0, ease: ease.inOutCubic },
-  { t: 32.04, x: 540, y: GROUND_Y, facing: 1, crouch: 0.08, torsoLean: 0.06, stanceWidth: 56, handX: 10, handY: 36, sheathed: 0.99, sheathGlint: 1.25, bladeEnergy: 0.35, eyeGlow: 0.95, ease: ease.inOutQuad },
-  { t: 32.35, x: 540, y: GROUND_Y, facing: 1, crouch: 0.06, torsoLean: 0.06, stanceWidth: 56, sheathed: 1.0, sheathGlint: 0, bladeEnergy: 0.08, eyeGlow: 0.75, ease: ease.outCubic },
+  // 31.05s 同步起身振刀 → 31.38s 刀尖對準鞘口 → 31.98s 漸縮入鞘（保持 0 閃光清晰見刃） → 32.05s 鎖定冷光！
+  { t: 31.12, x: 540, y: GROUND_Y, facing: 1, crouch: 0.14, torsoLean: 0.10, stanceWidth: 58, handX: 48, handY: 2, twoHanded: 0, offHandX: -12, offHandY: 30, swordAngle: -0.28, sheathed: 0, sheathGlint: 0, bladeEnergy: 0.90, trailStrength: 0.65, ease: ease.outExpo },
+  { t: 31.38, x: 540, y: GROUND_Y, facing: 1, crouch: 0.10, torsoLean: 0.08, stanceWidth: 56, handX: 32, handY: 22, twoHanded: 0, swordAngle: 0.45, sheathed: 0.22, sheathGlint: 0, bladeEnergy: 0.88, trailStrength: 0, ease: ease.inOutCubic },
+  { t: 31.98, x: 540, y: GROUND_Y, facing: 1, crouch: 0.08, torsoLean: 0.06, stanceWidth: 56, handX: 12, handY: 34, sheathed: 0.92, sheathGlint: 0, bladeEnergy: 0.72, eyeGlow: 0.95, ease: ease.inOutQuad },
+  { t: 32.05, x: 540, y: GROUND_Y, facing: 1, crouch: 0.08, torsoLean: 0.06, stanceWidth: 56, handX: 10, handY: 36, sheathed: 1.0, sheathGlint: 1.38, bladeEnergy: 0.35, eyeGlow: 1.02, ease: ease.outQuad },
+  { t: 32.36, x: 540, y: GROUND_Y, facing: 1, crouch: 0.06, torsoLean: 0.06, stanceWidth: 56, sheathed: 1.0, sheathGlint: 0, bladeEnergy: 0.08, eyeGlow: 0.75, ease: ease.outCubic },
   { t: 34.00, x: 540, y: GROUND_Y, facing: 1, crouch: 0.06, torsoLean: 0.05, stanceWidth: 56, sheathed: 1.0, sheathGlint: 0, bladeEnergy: 0.05, eyeGlow: 0.65, ease: ease.linear },
 ]);
 
@@ -546,7 +548,7 @@ export const IMPACT_EVENTS = [
   { t: DUEL_EVENTS.btBreak.t, x: DUEL_EVENTS.btBreak.x, y: DUEL_EVENTS.btBreak.y, type: 'aerial-burst', dominant: 'even', intensity: 1.32, duration: 0.72, angle: 0 },
 
   // Act 4：終極必殺——破框三層衝擊波＋空間斬裂（緊接 4 幀 60fps 衝擊幀之後直接爆開！）
-  { t: DUEL_EVENTS.climax.t + 0.055, x: 960, y: 540, type: 'climax-nova', intensity: 1.32, duration: 1.65, angle: -0.24, breakFrame: true },
+  { t: DUEL_EVENTS.climax.t + 0.066, x: 960, y: 540, type: 'climax-nova', intensity: 1.32, duration: 1.65, angle: -0.24, breakFrame: true },
 
   // Act 5（1.A 換邊落地貼地暗塵浪：左側蒼雷向左滑、右側赤焰向右滑！）
   { t: DUEL_EVENTS.landing.t, x: 770,  y: GROUND_Y, type: 'slide-dust', dir: -1, kind: 'thunder', intensity: 1.0, duration: 1.35 },
@@ -584,10 +586,10 @@ export const AERIAL_BEAMS = [
   { t0: 24.10, t1: 25.45, x0: 1540, y0: -985, cx: 1360, cy: -910,  x1: 960,  y1: -765,  kind: 'thunder', width: 26, fade: 0.58, easeFn: ease.inQuart },
 ];
 
-/** 嚴格 60fps 衝擊幀區間（地面重擊 3 幀 0.050s；高潮互貫 4 幀 0.068s） */
+/** 嚴格 60fps 半開區間衝擊幀（地面重擊精確 2 幀 0.033s＝1白1黑；高潮互貫精確 4 幀 0.066s＝2白2黑） */
 export const IMPACT_FRAMES = [
-  { start: DUEL_EVENTS.groundShatter.t, end: DUEL_EVENTS.groundShatter.t + 0.050, screenX: 960, screenY: 690, angle: -0.14 },
-  { start: DUEL_EVENTS.climax.t,        end: DUEL_EVENTS.climax.t + 0.068,        screenX: 960, screenY: 540, angle: -0.24 },
+  { start: DUEL_EVENTS.groundShatter.t, end: DUEL_EVENTS.groundShatter.t + 0.033, screenX: 960, screenY: 690, angle: -0.14 },
+  { start: DUEL_EVENTS.climax.t,        end: DUEL_EVENTS.climax.t + 0.066,        screenX: 960, screenY: 540, angle: -0.24 },
 ];
 
 /* ==================== 7. 與 DUEL_EVENTS 鎖死零偏移之 52 組戰鬥音效表 ==================== */

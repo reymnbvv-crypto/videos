@@ -127,8 +127,9 @@ export function drawBladeTrail(ctx, kind, simT, getPoseAt) {
   if (strength <= 0.04 || (curPose.sheathed ?? 0) > 0.7) return;
 
   const palette = FIGHTER_PALETTES[kind];
-  const samples = 20;
-  const windowSec = 0.135;
+  const samples = 18;
+  const windowSec = 0.078;
+  const maxTipStep = 26;
   const outer = [];
   const inner = [];
 
@@ -137,12 +138,27 @@ export function drawBladeTrail(ctx, kind, simT, getPoseAt) {
     const st = Math.max(0, simT - frac * windowSec);
     const p = getPoseAt(st);
     const skel = computeFighterSkeleton(p);
-    // 越接近尾端越向劍尖收窄，形成凌厲彎月弧形
-    const innerMix = lerp(0.16, 0.86, Math.pow(frac, 0.72));
-    outer.push(skel.swordTip);
+    // 越接近尾端越向劍尖收窄，形成凌厲彎月弧形且不遮擋握柄手部
+    const innerMix = lerp(0.30, 0.92, Math.pow(frac, 0.65));
+    let tipX = skel.swordTip.x;
+    let tipY = skel.swordTip.y;
+    if (i > 0) {
+      const prev = outer[i - 1];
+      const dx = tipX - prev.x;
+      const dy = tipY - prev.y;
+      const d = Math.hypot(dx, dy);
+      if (d > maxTipStep) {
+        const ratio = maxTipStep / d;
+        tipX = prev.x + dx * ratio;
+        tipY = prev.y + dy * ratio;
+      }
+    }
+    const guardVecX = skel.swordGuard.x - skel.swordTip.x;
+    const guardVecY = skel.swordGuard.y - skel.swordTip.y;
+    outer.push({ x: tipX, y: tipY });
     inner.push({
-      x: lerp(skel.swordGuard.x, skel.swordTip.x, innerMix),
-      y: lerp(skel.swordGuard.y, skel.swordTip.y, innerMix),
+      x: tipX + guardVecX * (1 - innerMix),
+      y: tipY + guardVecY * (1 - innerMix),
     });
   }
 
@@ -151,7 +167,7 @@ export function drawBladeTrail(ctx, kind, simT, getPoseAt) {
   for (let i = 1; i < outer.length; i++) {
     travel += Math.hypot(outer[i].x - outer[i - 1].x, outer[i].y - outer[i - 1].y);
   }
-  if (travel < 24) return;
+  if (travel < 22) return;
 
   const drawRibbonPoly = (outerList, innerList, fillStyle, alpha) => {
     ctx.save();
@@ -979,7 +995,7 @@ export function drawSpeedLines(ctx, width, height, cx, cy, t, pool, intensity = 
  */
 export function drawImpactFrameOverlay(ctx, width, height, impactFrames, realT, pool, renderWorldSilhouettes) {
   for (const frame of impactFrames) {
-    if (realT < frame.start || realT > frame.end) continue;
+    if (realT < frame.start || realT >= frame.end) continue;
     const u = invLerp(frame.start, frame.end, realT);
     const cx = frame.screenX ?? width * 0.5;
     const cy = frame.screenY ?? height * 0.5;

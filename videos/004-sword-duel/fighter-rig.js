@@ -160,13 +160,12 @@ export function computeFighterSkeleton(pose) {
     y: combatGuard.y + bladeDir.y * swordLen,
   };
 
-  // 真實多格漸進入鞘／拔刀機構（sheathed: 0=完全出鞘, 0.16=刀尖對齊鞘口, 0.16..1.0=露刃由長縮短滑入鞘中）
+  // 真實多格漸進入鞘／拔刀機構（sheathed: 0=完全出鞘, 0.22=刀尖穩對鞘口, 0.22..1.0=露刃嚴格單調由 114px 滑縮至 0）
   const sheathed = clamp(pose.sheathed ?? 0, 0, 1);
   const alignU = clamp(sheathed / 0.22, 0, 1);
-  const insertU = clamp((sheathed - 0.16) / 0.84, 0, 1);
-  const exposedLen = lerp(104 * scale, 0, insertU);
+  const insertU = clamp((sheathed - 0.22) / 0.78, 0, 1);
+  const exposedLen = lerp(114 * scale, 0, insertU);
 
-  const sheathTip = { x: scabbardRoot.x, y: scabbardRoot.y };
   const sheathGuard = {
     x: scabbardRoot.x + mouthDir.x * exposedLen,
     y: scabbardRoot.y + mouthDir.y * exposedLen,
@@ -174,10 +173,6 @@ export function computeFighterSkeleton(pose) {
   const sheathHand = {
     x: sheathGuard.x + mouthDir.x * 12 * scale,
     y: sheathGuard.y + mouthDir.y * 12 * scale,
-  };
-  const sheathPommel = {
-    x: sheathGuard.x + mouthDir.x * 28 * scale,
-    y: sheathGuard.y + mouthDir.y * 28 * scale,
   };
 
   const leadHand = {
@@ -188,13 +183,22 @@ export function computeFighterSkeleton(pose) {
     x: lerp(combatGuard.x, sheathGuard.x, alignU),
     y: lerp(combatGuard.y, sheathGuard.y, alignU),
   };
+
+  const combatBladeAngle = Math.atan2(bladeDir.y, bladeDir.x);
+  let dAng = scabbardAngle - combatBladeAngle;
+  while (dAng > Math.PI) dAng -= Math.PI * 2;
+  while (dAng < -Math.PI) dAng += Math.PI * 2;
+  const curBladeAngle = combatBladeAngle + dAng * alignU;
+  const curBladeDir = { x: Math.cos(curBladeAngle), y: Math.sin(curBladeAngle) };
+  const curBladeLen = alignU < 1 ? lerp(swordLen, exposedLen, alignU) : exposedLen;
+
   const swordPommel = {
-    x: lerp(combatPommel.x, sheathPommel.x, alignU),
-    y: lerp(combatPommel.y, sheathPommel.y, alignU),
+    x: swordGuard.x - curBladeDir.x * hiltLen,
+    y: swordGuard.y - curBladeDir.y * hiltLen,
   };
   const swordTip = {
-    x: lerp(combatTip.x, sheathTip.x, alignU),
-    y: lerp(combatTip.y, sheathTip.y, alignU),
+    x: swordGuard.x + curBladeDir.x * curBladeLen,
+    y: swordGuard.y + curBladeDir.y * curBladeLen,
   };
   const swordMid = {
     x: lerp(swordGuard.x, swordTip.x, 0.48),
