@@ -19,13 +19,15 @@
 
 ---
 
-## 二、外部素材存放與流向規則（`workspace/<NNN-slug>/assets/`）
+## 二、外部素材投遞與流向規則（根目錄 `upload/` 優先）
 
-使用者可將任何要讓 AI 讀取的外部檔案放入 `workspace/<NNN-slug>/assets/`（例如參考圖片、介面截圖、CSV/JSON 原始數據、文章筆記、自錄語音草檔等）：
+使用者可將任何要讓 AI 讀取或放進影片的外部檔案（圖片、音樂、CSV/JSON 數據表、文章筆記等）直接放入**根目錄一級資料夾 [`upload/`](../upload/README.md)**：
 
-- **僅供參考／中間草稿素材**：留在 `workspace/<NNN-slug>/assets/`，待使用者確認影片完成後隨二級資料夾一併刪除，不佔成品目錄空間。
-- **實際要在影片畫面或音軌中載入的正式素材**（如確定要繪進 Canvas 的圖片、Logo 或自訂音檔）：製作時由 AI 複製並整理至正式成品目錄 `videos/<NNN-slug>/assets/`（或 `audio/`），確保刪除 `workspace/<NNN-slug>/` 後成品依然完全獨立、不破圖。
-- **檔案體積提醒**：文字稿、數據表與輕量圖片（數百 KB～數 MB）直接放入即可；若為數十 MB 以上之超大影音原檔，建議先壓縮或改由對話直接上傳供 AI 讀取，避免 Git 歷史體積膨脹。
+- **取用後即清空 `upload/`**：AI 先清點本次要取用的檔案並與使用者核對；處理完畢後一律移走或刪除，**不留存於 `upload/`**（僅保留 `upload/README.md`）。
+- **正式畫面圖片與數據檔**：透過 `python3 scripts/prepare_assets.py --video <NNN-slug> --files ...` 自動壓縮轉 WebP 並整理至 `videos/<NNN-slug>/assets/`，確保刪除臨時工作區後成品完全獨立不破圖。
+- **納入全站共用 BGM 曲庫之音樂**：透過 `python3 scripts/compose_bgm.py --import-upload ...` 響度標準化後移入 `library/bgm/tracks/` 並註冊至 `library/bgm/manifest.json`。
+- **僅供討論期間暫存參考之草檔**：由 AI 讀取摘要寫入 `PLAN.md`（若討論階段仍需暫存對照，可暫放 `workspace/<NNN-slug>/assets/`），待使用者確認影片完成後隨整個二級資料夾一併刪除，不佔正式目錄空間。
+- **檔案體積提醒**：文字稿、數據表與輕量圖片直接放入即可；高解析圖片會由 `prepare_assets.py` 自動壓縮瘦身。
 
 ---
 

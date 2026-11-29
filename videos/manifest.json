@@ -1,8 +1,44 @@
 {
   "studio": "CodeReel Studio",
   "version": 1,
-  "updatedAt": "2026-11-28",
+  "updatedAt": "2026-11-29",
   "videos": [
+    {
+      "id": "005-media-bgm-showcase",
+      "title": "圖文素材與原創配樂校準片",
+      "subtitle": "照片畫框、標註引線、外部 CSV 數據表、6 套版型與原創曲庫 BGM 實戰展示",
+      "description": "CodeReel Studio 新世代製作模式校準示範片（草稿）：以海洋探險船艦為例，實戰示範透過一級 upload/ 投遞歸檔圖片與 CSV 數據表、非同步預載解碼、6 套預製圖文數據版型、照片標註引線，並搭配離線多聲部原創曲庫配樂《海洋紀年》與原聲雲希（yunxi）旁白。",
+      "status": "draft",
+      "featured": true,
+      "category": "系統測試",
+      "tags": ["圖片畫框", "數據表格", "原創BGM", "預製版型", "人聲旁白"],
+      "aspectRatio": "16:9",
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "duration": 56.5,
+      "posterTime": 4.8,
+      "theme": "science-blue",
+      "hasVoiceover": true,
+      "audio": {
+        "bgm": { "track": "maritime-chronicle", "volume": 0.28 },
+        "voiceover": "audio/voiceover.mp3",
+        "voiceoverMeta": {
+          "engine": "edge-tts",
+          "voice": "zh-CN-YunxiNeural",
+          "voiceKey": "yunxi",
+          "voiceLabel": "中文男聲・雲希（自然清朗・流暢解說）",
+          "rate": "+2%",
+          "script": "voiceover-script.json"
+        }
+      },
+      "createdAt": "2026-11-29",
+      "generation": {
+        "model": "Antigravity Agent",
+        "prompt": "新增一支功能示範校準片（使用原聲 yunxi 人聲），實戰驗證一級 upload/ 投遞歸檔、非同步圖片與 CSV 數據表預載、6 套預製圖文數據版型、照片標註引線與首批原創固定旋律曲庫 BGM（maritime-chronicle）。",
+        "notes": "全 6 幕（56.5s）完整示範 6 套預製版型、3 張 WebP 寫實圖片、外部 vessels.csv 逐列高亮規格表、3 組照片標註引線、env.subtitles 句級時間碼對拍與原創無縫循環曲庫 BGM。"
+      }
+    },
     {
       "id": "004-sword-duel",
       "title": "月下雙刃：熾焰與蒼雷",

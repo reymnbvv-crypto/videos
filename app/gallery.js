@@ -453,7 +453,11 @@ export function renderPromptModalContent(container, copyText) {
     },
     {
       title: '3. 加上 AI 人聲旁白（先對齊聲線與口播稿，再精準對拍）',
-      prompt: '請依照 docs/DIRECTOR.md 與 docs/VOICEOVER.md 規範，製作一支介紹「【填入主題】」的配音影片。請先與我對齊聲線角色、語速與口播稿對照表，確認後再透過 scripts/tts.py 生成人聲旁白並對齊分鏡與字幕。',
+      prompt: '請依照 docs/DIRECTOR.md 與 docs/VOICEOVER.md 規範，製作一支介紹「【填入主題】」的配音影片。請先與我對齊聲線角色（如原聲 yunxi 或 yunjian）、語速與口播稿對照表，確認後再透過 scripts/tts.py 生成人聲旁白並對齊分鏡與字幕。',
+    },
+    {
+      title: '4. 結合外部照片／數據表（upload/）與原創曲庫 BGM',
+      prompt: '我已將照片與規格表放進根目錄 upload/，請依照 docs/DIRECTOR.md 與 docs/BGM.md 規範，先清點並用 scripts/prepare_assets.py 整理至影片素材目錄（取用後清空 upload/），運用預製圖文與數據表格版型製作介紹「【填入主題】」的影片，並從 library/bgm/ 曲庫挑選（或譜寫新曲）搭配合適的固定旋律 BGM。',
     },
   ];
 

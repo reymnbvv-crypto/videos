@@ -65,8 +65,10 @@
 - **技術棧與執行方式**：原生 HTML5 Canvas 2D + Vanilla CSS + ES Modules，零建置工具，直接以 **GitHub Pages**（`main` 根目錄）發布；本機預覽可用 `python3 -m http.server 8000`。
 - **介面與語言規範**：預設使用繁體中文（台灣用語）撰寫介面文字、影片文案、字幕與程式碼註解。
 - **專案特定限制**：
-  1. 凡新建或修改程式碼影片時，**必須先閱讀 [`docs/DIRECTOR.md`](docs/DIRECTOR.md)**，遵守決定性渲染（禁止在 `render()` 內使用非決定性狀態）、安全邊距、適時音效打點（`audioCues`）與預設比例（未指定則 `16:9`、未指定旁白則純視覺＋程式音效＋字幕）。
+  1. 凡新建或修改程式碼影片時，**必須先閱讀 [`docs/DIRECTOR.md`](docs/DIRECTOR.md)**，遵守決定性渲染（禁止在 `render()` 內使用非決定性狀態）、安全邊距、適時音效打點（`audioCues`）、圖片／CSV 數據透過 `meta.json → assets` 同源預載與預製版型使用規範（未指定比例則 `16:9`、未指定旁白則純視覺＋程式音效＋字幕）。
   2. 凡新建配音影片、替既有影片加配音或修改人聲旁白時，**必須先閱讀 [`docs/VOICEOVER.md`](docs/VOICEOVER.md)**，遵守開工前 2 階段對齊（聲線與風格定位 → 口播稿與字幕審核，預設採 `edge-tts` 與既有影片模式 A 彈性對拍），並保留 `voiceover-script.json`；**畫面字幕（`display`）與人聲口播（`text`）的實質文字內容必須完全逐字一致，嚴禁為了精簡而增刪、改寫或替換字詞**（僅允許於相同字詞外加上 `**重點高亮**` 標記，或於極少數經實測 TTS 會誤讀的符號改以同讀音寫法替代）。
-  3. 凡開始規劃影片（除明確要求直接完成且無須討論／無配音問題外），**預設建立 `workspace/<NNN-slug>/PLAN.md`**（外部素材放 `assets/`，詳見 [`workspace/README.md`](workspace/README.md)），於討論過程持續追蹤，並**待使用者明確確認完成後再刪除該二級資料夾**。
-  4. 每支正式影片獨立存放於 `videos/<NNN-slug>/` 並同步註冊於 `videos/manifest.json`；**影片經使用者明確確認完成（即刪除臨時工作區後）才於正式資料夾內建立 `videos/<NNN-slug>/README.md` 撰寫影片介紹**。
-  5. 影片製作完成推送前，必須透過 `scripts/verify.py` 執行無錯誤驗證與關鍵影格截圖視覺自檢。
+  3. 凡挑選原創曲庫配樂、撰寫新固定旋律 BGM 入庫或匯入外部音樂至曲庫時，**必須先閱讀 [`docs/BGM.md`](docs/BGM.md)**；共用曲庫存放於 `library/bgm/`（含樂譜 `scores/`、母帶 `tracks/` 與索引 `manifest.json`），影片可透過 `audio.bgm.track` 引用，並於網頁 `#/bgm` 純淨試聽及播放器即時試配／一鍵還原原片設定。
+  4. **一級外部素材投遞區（`upload/`）**：詳見 [`upload/README.md`](upload/README.md)。使用者可將任意外部圖片、音樂、數據檔或參考文件放入根目錄 `upload/`；取用前先清點確認，**凡本次取用處理完畢之檔案必須移轉至正式目錄或刪除，絕不留存於 `upload/`**（僅永久保留 `upload/README.md`）。
+  5. 凡開始規劃影片（除明確要求直接完成且無須討論／無配音問題外），**預設建立 `workspace/<NNN-slug>/PLAN.md`**（詳見 [`workspace/README.md`](workspace/README.md)），於討論過程持續追蹤，並**待使用者明確確認完成後再刪除該二級資料夾**。
+  6. 每支正式影片獨立存放於 `videos/<NNN-slug>/` 並同步註冊於 `videos/manifest.json`；**影片經使用者明確確認完成（即刪除臨時工作區後）才於正式資料夾內建立 `videos/<NNN-slug>/README.md` 撰寫影片介紹**。
+  7. 影片製作完成推送前，必須透過 `scripts/verify.py` 執行無錯誤驗證與關鍵影格截圖視覺自檢。

@@ -1,0 +1,67 @@
+{
+  "id": "005-media-bgm-showcase",
+  "title": "圖文素材與原創配樂校準片",
+  "subtitle": "照片畫框、標註引線、外部 CSV 數據表、6 套版型與原創曲庫 BGM 實戰展示",
+  "description": "CodeReel Studio 新世代製作模式校準示範片（草稿）：以海洋探險船艦為例，實戰示範透過一級 upload/ 投遞歸檔圖片與 CSV 數據表、非同步預載解碼、6 套預製圖文數據版型、照片標註引線，並搭配離線多聲部原創曲庫配樂《海洋紀年》與原聲雲希（yunxi）旁白。",
+  "status": "draft",
+  "featured": true,
+  "category": "系統測試",
+  "tags": ["圖片畫框", "數據表格", "原創BGM", "預製版型", "人聲旁白"],
+  "aspectRatio": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "duration": 56.5,
+  "posterTime": 4.8,
+  "theme": "science-blue",
+  "hasVoiceover": true,
+  "assets": {
+    "images": {
+      "aurora-polaris": {
+        "src": "assets/aurora-polaris.webp",
+        "caption": "極光北極星號（Aurora Polaris）極地深海科考船",
+        "credit": "CodeReel Studio · AI 紀錄片風格示範素材",
+        "focalX": 0.5,
+        "focalY": 0.54
+      },
+      "bridge-console": {
+        "src": "assets/bridge-console.webp",
+        "caption": "現代極地科考船全景駕駛艦橋與數位海圖控制台",
+        "credit": "CodeReel Studio · AI 紀錄片風格示範素材",
+        "focalX": 0.52,
+        "focalY": 0.5
+      },
+      "tall-ship": {
+        "src": "assets/tall-ship.webp",
+        "caption": "十九世紀三桅遠洋木造探險帆船（歷史檔案風格）",
+        "credit": "CodeReel Studio · AI 檔案照風格示範素材",
+        "focalX": 0.5,
+        "focalY": 0.48
+      }
+    },
+    "data": {
+      "vessels": "assets/vessels.csv"
+    }
+  },
+  "audio": {
+    "bgm": {
+      "track": "maritime-chronicle",
+      "volume": 0.28
+    },
+    "voiceover": "audio/voiceover.mp3",
+    "voiceoverMeta": {
+      "engine": "edge-tts",
+      "voice": "zh-CN-YunxiNeural",
+      "voiceKey": "yunxi",
+      "voiceLabel": "中文男聲・雲希（自然清朗・流暢解說）",
+      "rate": "+2%",
+      "script": "voiceover-script.json"
+    }
+  },
+  "createdAt": "2026-11-29",
+  "generation": {
+    "model": "Antigravity Agent",
+    "prompt": "新增一支功能示範校準片（使用原聲 yunxi 人聲），實戰驗證一級 upload/ 投遞歸檔、非同步圖片與 CSV 數據表預載、6 套預製圖文數據版型、照片標註引線與首批原創固定旋律曲庫 BGM（maritime-chronicle）。",
+    "notes": "全 6 幕（56.5s）完整示範 drawHeroPhotoLayout＋drawCalloutPin、drawSplitMediaLayout、drawMediaTableLayout（直讀外部 vessels.csv 並逐列高亮）、drawCompareMediaLayout、drawGalleryGridLayout 與 drawDataBoardLayout，並直接讀取 env.subtitles 句級時間碼對拍。"
+  }
+}

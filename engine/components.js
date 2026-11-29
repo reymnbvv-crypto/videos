@@ -642,6 +642,7 @@ export function drawImageFrame(ctx, imageInput, x, y, w, h, {
   kenBurns = null,     // { zoomFrom: 1, zoomTo: 1.06, panX: 0, panY: 0 } 或 true
   caption = null,
   credit = null,
+  creditAlign = 'left',
   badge = '',
   scrim = null,        // null = 有 caption/credit 時自動開啟底部護底
   tint = null,         // 例如 { color: '#0A192F', alpha: 0.14 }
@@ -818,15 +819,17 @@ export function drawImageFrame(ctx, imageInput, x, y, w, h, {
     const padText = Math.max(16, Math.round(Math.min(innerW, innerH) * 0.036));
     const capSize = Math.round(clamp(innerW * 0.028, 19, 25));
     const credSize = Math.round(clamp(innerW * 0.019, 14, 18));
+    const credRight = creditAlign === 'right';
     let bottomY = innerY + innerH - padText;
 
     if (finalCredit) {
       ctx.font = `500 ${credSize}px ${FONT_FAMILIES.mono}`;
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.76)';
-      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.78)';
+      ctx.textAlign = credRight ? 'right' : 'left';
       ctx.textBaseline = 'bottom';
-      ctx.fillText(fitSingleLineText(ctx, finalCredit, innerW - padText * 2), innerX + padText, bottomY);
-      bottomY -= credSize + 6;
+      const cxText = credRight ? innerX + innerW - padText : innerX + padText;
+      ctx.fillText(fitSingleLineText(ctx, finalCredit, innerW - padText * 2), cxText, bottomY);
+      if (!credRight) bottomY -= credSize + 6;
     }
 
     if (finalCaption) {
@@ -1049,8 +1052,8 @@ export function drawDataTable(ctx, x, y, w, h, {
   const availH = Math.max(80, bodyBottom - bodyTop);
   const headerH = srcHeaders.length ? Math.min(54, Math.max(38, fontSize * 1.9)) : 0;
   const rowCount = Math.max(1, srcRows.length);
-  const rowH = Math.min(64, Math.max(34, (availH - headerH) / rowCount));
-  const effFont = Math.min(fontSize, Math.max(18, Math.round(rowH * 0.45)));
+  const rowH = Math.min(76, Math.max(34, (availH - headerH) / rowCount));
+  const effFont = Math.min(fontSize, Math.max(18, Math.round(rowH * 0.44)));
   const cellPad = 12;
 
   // 繪製表頭
@@ -1407,7 +1410,7 @@ export function drawGalleryGridLayout(ctx, safe, {
   const count = list.length;
   if (!count) return;
 
-  const availH = safe.y + safe.height - cursorY;
+  const availH = safe.y + safe.height - cursorY - 20;
   const gap = 24;
   let cols, rows;
   if (safe.isPortrait) {
@@ -1489,7 +1492,7 @@ export function drawMediaTableLayout(ctx, safe, {
     cursorY += hHead + 22;
   }
 
-  const availH = safe.y + safe.height - cursorY;
+  const availH = safe.y + safe.height - cursorY - 12;
   const gap = safe.isPortrait ? 24 : 36;
   let mediaRect, tableRect;
 
@@ -1547,6 +1550,7 @@ export function drawHeroPhotoLayout(ctx, safe, {
     revealProgress: clamp(localTime / 0.6),
     kenBurns: { zoomFrom: 1.0, zoomTo: 1.07, panX: -12 },
     scrim: true,
+    creditAlign: titleAlign === 'bottom-left' ? 'right' : 'left',
     ...imageOptions,
   });
 
@@ -1557,14 +1561,14 @@ export function drawHeroPhotoLayout(ctx, safe, {
   const isTop = titleAlign === 'top-left';
   const grad = isTop
     ? ctx.createLinearGradient(0, frameRect.innerY, 0, frameRect.innerY + frameRect.innerH * 0.52)
-    : ctx.createLinearGradient(0, frameRect.innerY + frameRect.innerH * 0.46, 0, frameRect.innerY + frameRect.innerH);
+    : ctx.createLinearGradient(0, frameRect.innerY + frameRect.innerH * 0.44, 0, frameRect.innerY + frameRect.innerH);
   if (isTop) {
     grad.addColorStop(0, 'rgba(8, 10, 14, 0.84)');
     grad.addColorStop(1, 'rgba(8, 10, 14, 0)');
   } else {
     grad.addColorStop(0, 'rgba(8, 10, 14, 0)');
-    grad.addColorStop(0.55, 'rgba(8, 10, 14, 0.56)');
-    grad.addColorStop(1, 'rgba(8, 10, 14, 0.90)');
+    grad.addColorStop(0.52, 'rgba(8, 10, 14, 0.58)');
+    grad.addColorStop(1, 'rgba(8, 10, 14, 0.92)');
   }
   ctx.fillStyle = grad;
   ctx.fillRect(frameRect.innerX, frameRect.innerY, frameRect.innerW, frameRect.innerH);
@@ -1573,10 +1577,10 @@ export function drawHeroPhotoLayout(ctx, safe, {
   // 使用亮文字覆寫確保在照片深色漸層上清晰可讀
   const overlayTheme = { ...theme, text: '#F8FAFC', textMuted: 'rgba(226, 232, 240, 0.86)' };
   const pad = safe.isPortrait ? 32 : 46;
-  const maxW = safe.isPortrait ? frameRect.innerW - pad * 2 : frameRect.innerW * 0.66;
+  const maxW = safe.isPortrait ? frameRect.innerW - pad * 2 : frameRect.innerW * 0.64;
   const textY = isTop
     ? frameRect.innerY + pad
-    : frameRect.innerY + frameRect.innerH - (subtitle ? 226 : 164);
+    : frameRect.innerY + frameRect.innerH - (subtitle ? 246 : 180);
 
   if (kicker || title || subtitle) {
     drawTitleBlock(ctx, {
