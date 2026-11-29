@@ -12,6 +12,7 @@ import { clamp } from './core.js';
 export const SFX_PRESETS = [
   'whoosh', 'pop', 'chime', 'tick', 'type',
   'rise', 'impact', 'sparkle', 'slide', 'notify',
+  'unsheathe', 'slash', 'clash', 'dash', 'charge', 'shockwave',
 ];
 
 export const BGM_PRESETS = {
@@ -63,6 +64,25 @@ export const BGM_PRESETS = {
     stepSeconds: 2.2,
     wave: 'sine',
     cutoff: 880,
+  },
+  'duel-pulse': {
+    label: '決戰鼓動張力',
+    chords: [
+      [73.42, 110.00, 146.83, 174.61, 220.00], // Dm deep tension
+      [58.27, 116.54, 146.83, 174.61, 220.00], // Bbmaj7
+      [65.41, 98.00,  146.83, 196.00, 233.08], // Gm9
+      [55.00, 110.00, 138.59, 164.81, 220.00], // A7 tension
+    ],
+    stepSeconds: 2.0,
+    wave: 'sawtooth',
+    cutoff: 390,
+    pulsePattern: [
+      { at: 0.0, accent: 1.0, freq: 98 },
+      { at: 0.5, accent: 0.55, freq: 112 },
+      { at: 1.0, accent: 0.82, freq: 92 },
+      { at: 1.375, accent: 0.52, freq: 118 },
+      { at: 1.75, accent: 0.68, freq: 105 },
+    ],
   },
 };
 
@@ -548,7 +568,40 @@ export class AudioEngine {
 
     this.bgmPadNodes = this.bgmPadNodes.filter((b) => b.endTime > now);
     this.bgmPadNodes.push({ oscs, gain: chordGain, filter, endTime: now + dur + 0.05 });
-    if (this.bgmPadNodes.length > 6) this.bgmPadNodes.shift();
+
+    // 若預設包含 pulsePattern（例如 duel-pulse），依倍速排程緊湊低音戰鼓脈動
+    if (Array.isArray(preset.pulsePattern) && preset.pulsePattern.length) {
+      const phaseInStep = Math.max(0, preset.stepSeconds - remainMediaSec);
+      const beatDur = Math.max(0.06, Math.min(0.24, 0.20 / rate));
+      for (const beat of preset.pulsePattern) {
+        if (beat.at < phaseInStep - 0.015 || beat.at >= preset.stepSeconds - 0.02) continue;
+        const tBeat = now + Math.max(0, (beat.at - phaseInStep) / rate);
+        const drumOsc = this.ctx.createOscillator();
+        const drumGain = this.ctx.createGain();
+        drumOsc.type = 'sine';
+        drumOsc.frequency.setValueAtTime(beat.freq * 1.45, tBeat);
+        drumOsc.frequency.exponentialRampToValueAtTime(Math.max(32, beat.freq * 0.42), tBeat + beatDur);
+
+        const peak = 0.28 * clamp(beat.accent ?? 0.7, 0.2, 1.2);
+        drumGain.gain.setValueAtTime(0.0001, tBeat);
+        drumGain.gain.linearRampToValueAtTime(peak, tBeat + 0.008);
+        drumGain.gain.exponentialRampToValueAtTime(0.0001, tBeat + beatDur);
+
+        drumOsc.connect(drumGain);
+        drumGain.connect(this.bgmGain);
+        drumOsc.start(tBeat);
+        drumOsc.stop(tBeat + beatDur + 0.03);
+        this.bgmPadNodes.push({
+          oscs: [drumOsc],
+          gain: drumGain,
+          filter: null,
+          endTime: tBeat + beatDur + 0.03,
+        });
+      }
+    }
+    if (this.bgmPadNodes.length > 28) {
+      this.bgmPadNodes.splice(0, this.bgmPadNodes.length - 28);
+    }
 
     this.bgmChordIndex = normalizedIdx;
     this.bgmStepMediaRemaining = remainMediaSec;
@@ -677,6 +730,42 @@ export class AudioEngine {
           this._sfxToneSweep(now + delay(idx * 0.055), dur(0.32), 'sine', f * p, f * p, vol * 0.24);
         });
         break;
+      /* ---- 戰鬥劍決專屬合成音效 ---- */
+      case 'unsheathe':
+        this._sfxNoiseSweep(now, dur(0.30), 1500 * p, 4600 * p, 2400 * p, vol * 0.48, 3.8);
+        this._sfxToneSweep(now, dur(0.26), 'sine', 1760 * p, 2540 * p, vol * 0.18);
+        this._sfxToneSweep(now + delay(0.02), dur(0.24), 'triangle', 2980 * p, 3720 * p, vol * 0.12);
+        break;
+      case 'slash':
+        this._sfxNoiseSweep(now, dur(0.18), 520 * p, 3400 * p, 420 * p, vol * 0.82, 2.2);
+        this._sfxToneSweep(now, dur(0.12), 'triangle', 1240 * p, 260 * p, vol * 0.32);
+        break;
+      case 'clash':
+        this._sfxNoiseSweep(now, dur(0.065), 2200 * p, 5400 * p, 1600 * p, vol * 0.65, 2.0);
+        this._sfxToneSweep(now, dur(0.07), 'sine', 220 * p, 76 * p, vol * 0.55);
+        this._sfxBell(
+          now,
+          [1340 * p, 2035 * p, 2810 * p, 3960 * p, 5140 * p],
+          dur(0.42),
+          vol * 0.46,
+          0.003
+        );
+        break;
+      case 'dash':
+        this._sfxToneSweep(now, dur(0.14), 'sine', 175 * p, 48 * p, vol * 0.65);
+        this._sfxNoiseSweep(now, dur(0.24), 320 * p, 2800 * p, 760 * p, vol * 0.72, 1.8);
+        break;
+      case 'charge':
+        this._sfxToneSweep(now, dur(0.82), 'triangle', 88 * p, 248 * p, vol * 0.34);
+        this._sfxToneSweep(now, dur(0.82), 'sawtooth', 132 * p, 374 * p, vol * 0.14);
+        this._sfxNoiseSweep(now, dur(0.78), 280 * p, 2100 * p, 3100 * p, vol * 0.36, 2.4);
+        break;
+      case 'shockwave':
+        this._sfxToneSweep(now, dur(0.68), 'sine', 108 * p, 25 * p, vol * 0.96);
+        this._sfxToneSweep(now, dur(0.24), 'triangle', 260 * p, 46 * p, vol * 0.52);
+        this._sfxNoiseSweep(now, dur(0.62), 1850 * p, 460 * p, 95 * p, vol * 0.78, 1.1);
+        this._sfxBell(now + delay(0.015), [1480 * p, 2320 * p, 3410 * p], dur(0.48), vol * 0.22, 0.004);
+        break;
       default:
         this._sfxToneSweep(now, dur(0.1), 'sine', 420 * p, 620 * p, vol * 0.4);
     }
@@ -702,7 +791,7 @@ export class AudioEngine {
     osc.stop(start + duration + 0.03);
   }
 
-  _sfxNoiseSweep(start, duration, fStart, fPeak, fEnd, peak) {
+  _sfxNoiseSweep(start, duration, fStart, fPeak, fEnd, peak, q = 1.6) {
     const ctx = this.ctx;
     if (!this.noiseBuffer) return;
     const src = ctx.createBufferSource();
@@ -711,7 +800,7 @@ export class AudioEngine {
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.Q.value = 1.6;
+    filter.Q.value = q;
     filter.frequency.setValueAtTime(Math.max(60, fStart), start);
     filter.frequency.exponentialRampToValueAtTime(Math.max(60, fPeak), start + duration * 0.45);
     filter.frequency.exponentialRampToValueAtTime(Math.max(60, fEnd), start + duration);
@@ -729,9 +818,9 @@ export class AudioEngine {
     src.stop(start + duration + 0.04);
   }
 
-  _sfxBell(start, freqs, duration, peak) {
+  _sfxBell(start, freqs, duration, peak, attackOverride = null) {
     const ctx = this.ctx;
-    const attack = Math.min(0.012, duration * 0.15);
+    const attack = attackOverride ?? Math.min(0.012, duration * 0.15);
     freqs.forEach((f, idx) => {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();

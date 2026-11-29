@@ -28,4 +28,4 @@
 - [ ] **持續創作**：透過 Antigravity Remote 依 `workspace/README.md`、`docs/DIRECTOR.md` 與 `docs/VOICEOVER.md` 製作更多不同主題、風格比例或含 AI 人聲旁白的程式碼影片。
 
 ## 4. 活躍文件導航
-- [`workspace/004-sword-duel/PLAN.md`](workspace/004-sword-duel/PLAN.md) — `004-sword-duel` 雙雄高速劍決無配音動畫製作計畫（目前狀態：`討論中`）。
+- [`workspace/004-sword-duel/PLAN.md`](workspace/004-sword-duel/PLAN.md) — `004-sword-duel` 雙雄高速劍決無配音動畫製作計畫（目前狀態：`製作中`）。
