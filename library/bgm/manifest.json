@@ -1,0 +1,118 @@
+{
+  "studio": "CodeReel Studio",
+  "version": 1,
+  "updatedAt": "2026-11-29",
+  "tracks": [
+    {
+      "id": "maritime-chronicle",
+      "title": "海洋紀年",
+      "subtitle": "史詩紀錄・鋼琴、大提琴與柔和弦樂航行主題",
+      "description": "以 D 小調展開的紀錄片敘事配樂：清朗鋼琴奏出固定航行主題，大提琴與柔和弦樂群層層推進，豎琴如海面波光流動，B 段轉入明亮 F 大調後優雅回歸主調，適合船艦、航空與歷史長片。",
+      "mood": "史詩紀錄",
+      "tags": [
+        "紀錄片",
+        "歷史",
+        "船艦航空",
+        "鋼琴弦樂",
+        "電影感"
+      ],
+      "recommendedFor": "船艦／航空／歷史紀錄片、工程演變長片、深度人物專題",
+      "bpm": 92,
+      "key": "D minor / F major",
+      "bars": 16,
+      "duration": 41.74,
+      "loopSeamless": true,
+      "defaultVolume": 0.28,
+      "source": "composed",
+      "instruments": [
+        "Acoustic Piano",
+        "Cello",
+        "Slow Strings",
+        "Orchestral Harp",
+        "Timpani"
+      ],
+      "src": "tracks/maritime-chronicle.mp3",
+      "score": "scores/maritime-chronicle.json",
+      "audioStats": {
+        "peakDbfs": -3.01,
+        "rmsDbfs": -18.0,
+        "sizeKB": 653.1
+      },
+      "createdAt": "2026-11-29"
+    },
+    {
+      "id": "prism-discovery",
+      "title": "稜鏡探索",
+      "subtitle": "現代科普・電鋼琴、鐘琴琶音與溫暖合成脈動",
+      "description": "清澈理性的現代知識探索配樂：Rhodes 電鋼琴勾勒具記憶點的固定旋律，搭配輕盈鐘琴琶音、彈性電貝斯、絲滑類比 Pad 與低干擾現代節奏，與科學解說、程式架構與數據視覺化高度契合。",
+      "mood": "科技探索",
+      "tags": [
+        "科普",
+        "科技",
+        "程式架構",
+        "電鋼琴",
+        "現代脈動"
+      ],
+      "recommendedFor": "科學原理、AI／程式教學、系統架構解析、數據圖表展示",
+      "bpm": 108,
+      "key": "A minor / C major",
+      "bars": 16,
+      "duration": 35.56,
+      "loopSeamless": true,
+      "defaultVolume": 0.26,
+      "source": "composed",
+      "instruments": [
+        "Electric Piano",
+        "Vibraphone",
+        "Finger Bass",
+        "Warm Analog Pad",
+        "Soft Modern Beat"
+      ],
+      "src": "tracks/prism-discovery.mp3",
+      "score": "scores/prism-discovery.json",
+      "audioStats": {
+        "peakDbfs": -3.26,
+        "rmsDbfs": -17.55,
+        "sizeKB": 556.8
+      },
+      "createdAt": "2026-11-29"
+    },
+    {
+      "id": "atelier-breeze",
+      "title": "編輯室微風",
+      "subtitle": "暖調輕快・馬林巴琴、尼龍木吉他與柔和 Lo-Fi 律動",
+      "description": "陽光暖調的 G 大調原創配樂：圓潤馬林巴琴奏出輕快跳躍的固定主旋律，搭配尼龍弦木吉他分解和弦、輕鬆 Walking Bass 與微搖擺 Lo-Fi 節奏，專為觀點分享、知識卡片與直式短影音設計。",
+      "mood": "暖調輕快",
+      "tags": [
+        "短影音",
+        "效率觀點",
+        "暖編輯風",
+        "馬林巴琴",
+        "木吉他"
+      ],
+      "recommendedFor": "效率觀點、知識清單、設計與生活分享、9:16 直式短影音",
+      "bpm": 104,
+      "key": "G major",
+      "bars": 16,
+      "duration": 36.92,
+      "loopSeamless": true,
+      "defaultVolume": 0.28,
+      "source": "composed",
+      "instruments": [
+        "Marimba",
+        "Nylon Guitar",
+        "Electric Piano 2",
+        "Acoustic Bass",
+        "Warm Lo-Fi Beat"
+      ],
+      "src": "tracks/atelier-breeze.mp3",
+      "score": "scores/atelier-breeze.json",
+      "audioStats": {
+        "peakDbfs": -2.32,
+        "rmsDbfs": -18.11,
+        "sizeKB": 578.0
+      },
+      "createdAt": "2026-11-29"
+    }
+  ]
+}

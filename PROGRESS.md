@@ -5,10 +5,11 @@
 - `AGENTS.md` / `docs/DIRECTOR.md` / `docs/VOICEOVER.md`：專案最高開發規範、AI 導演創作手冊與人聲配音工作流協作規範。
 - `index.html` / `styles.css`：零建置單頁應用入口與亮暗雙主題設計系統（放映室炭黑／編輯桌紙白）。
 - `app/`：`main.js`（狀態持久化與 Hash 路由）、`gallery.js`（片庫篩選、真實縮圖與懸停預覽、提示詞彈窗）、`player.js`（劇院播放器、章節條、逐格/倍速、三軌音量、4 分頁側欄、瀏覽器匯出）。
-- `engine/`：`core.js`、`themes.js`（6 套美學主題）、`assets.js`（圖片解碼與 CSV/JSON 統一預載）、`components.js`（含 `drawImageFrame`/`drawCalloutPin`/`drawDataTable` 與 6 套預製圖文數據版型）、`audio.js`（三軌混音、母帶保護鏈、16 種合成 SFX 與 BGM）、`subtitles.js`、`exporter.js`。
+- `engine/`：`core.js`、`themes.js`（6 套美學主題）、`assets.js`（圖片解碼與 CSV/JSON 統一預載）、`components.js`（含 `drawImageFrame`/`drawCalloutPin`/`drawDataTable` 與 6 套預製圖文數據版型）、`audio.js`（三軌混音、曲庫引用、1x 無縫循環＋倍速保調、即時試配／還原原片與母帶保護鏈）、`subtitles.js`、`exporter.js`。
+- `library/bgm/`：全站共用固定旋律 BGM 曲庫（`manifest.json` 索引、`scores/*.json` 可編輯多聲部樂譜與 `tracks/*.mp3` 無縫循環母帶；已入庫首批 3 首原創曲 `maritime-chronicle`、`prism-discovery`、`atelier-breeze`）。
 - `upload/`：一級外部素材統一收件匣（僅永久保留 `upload/README.md`，素材經取用最佳化移轉後即清空不留存）。
 - `workspace/`：`README.md` 規範與範本；存放製作中影片之專屬臨時工作區 `workspace/<NNN-slug>/`（含 `PLAN.md` 與選配暫存素材），待使用者明確確認完成後刪除並於正式資料夾補上 `README.md`。
-- `scripts/`：`setup_voiceover.sh`、`prepare_assets.py`（`upload/` 圖片縮放轉 WebP／數據檔歸檔並自動清除原檔）、`verify.py`（Playwright 零錯誤驗證與 3×2 Contact Sheet 視覺自檢）、`tts.py`（`edge-tts` 人聲旁白與字幕對拍）。
+- `scripts/`：`setup_voiceover.sh`、`setup_bgm.sh`、`compose_bgm.py`（FluidSynth＋NumPy 雙引擎離線作曲與外部音樂標準化入庫）、`prepare_assets.py`（`upload/` 圖片縮放轉 WebP／數據檔歸檔並自動清除原檔）、`verify.py`、`tts.py`。
 - `videos/`：`manifest.json` 索引、`004-sword-duel`（16:9 暗夜剪影流光・34s 無配音無文字高速劍決動作片 v2・`待驗收`）、`003-etops-history`（16:9 航空航圖藍・273.5s `yunyang` 人聲長片・`published` 含正式 `README.md`）、`001-quantum-superposition`（16:9 科普藍）、`002-deep-work-rule`（9:16 暖編輯風）、`000-studio-welcome`（16:9 草稿校準與 `edge-tts` 人聲旁白示範片）。
 - `.gitignore` / `PROGRESS.md`：忽略 Python 快取雜檔與跨對話進度交接紀錄。
 
@@ -21,13 +22,15 @@
 - **人聲配音工作流規範、配音系統與示範片（完成）**：建立 `docs/VOICEOVER.md`、`scripts/setup_voiceover.sh` 與升級 `scripts/tts.py`（含 `zh-CN` 純字形繁轉簡防破音）、動態降音（Dynamic Ducking）、片庫「🎙 旁白」徽章、`000-studio-welcome` 四組男聲連播試聽版（103.5s、`draft`）與男聲首選偏好（原聲 `yunxi`/`yunjian`）。
 - **影片製片工作區與結案正式 `README.md` 規範（完成）**：建立 `workspace/README.md` 兩段式結案機制；完成 `003-etops-history` 全 8 幕 273.5s 正式長片結案並補齊 `videos/003-etops-history/README.md`。
 - **`004-sword-duel` 高速劍決無配音動畫 v2 全面精修（待驗收）**：升級 `engine/audio.js` 母帶保護鏈（`-2.15 dBFS` 零削波）、重排 1.A 互貫換邊落地＋2.B 斜切雙人分割特寫與 40 幀嚴格單調入鞘，通過 36 幀視覺與 15 節點決定性複核，保留工作區待最終驗收。
-- **製作模式升級（階段 1 完成）**：建立一級素材投遞區 `upload/`（`upload/README.md`）、`scripts/prepare_assets.py`（自動縮放轉 WebP 並清空 `upload/` 原檔）、`engine/assets.js` 非同步圖片／CSV／JSON 預載管線（串接 `player.js`/`gallery.js`/`exporter.js` 與 `async setup(env)`），並於 `engine/components.js` 新增 `drawImageFrame`、`drawCalloutPin`、`drawDataTable` 與 6 套響應式預製圖文數據版型；通過 `verify.py --all` 全站回歸零錯誤驗證。
+- **製作模式升級（階段 1–2 完成）**：
+  - 階段 1：建立一級 `upload/` 收件匣、`scripts/prepare_assets.py`、`engine/assets.js` 非同步圖片／CSV／JSON 預載管線，並於 `engine/components.js` 新增 `drawImageFrame`、`drawCalloutPin`、`drawDataTable` 與 6 套預製版型。
+  - 階段 2：建立 `scripts/setup_bgm.sh`、`scripts/compose_bgm.py`（FluidSynth＋NumPy 雙引擎、雙遍尾音折回無縫循環、中頻人聲避讓 EQ、`-2.32~-3.26 dBFS` 零削波母帶）與首批 3 首原創曲庫 BGM（`maritime-chronicle`、`prism-discovery`、`atelier-breeze`）；升級 `engine/audio.js` 支援曲庫引用、1x 無縫循環＋倍速保調、即時試配覆寫與 100% 還原原片設定。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- [ ] **製作模式升級（階段 2–4）**：實作離線固定旋律 BGM 作曲與共用曲庫 `library/bgm/`（首批 3 首原創 BGM）、`#/bgm` 純淨曲庫試聽與播放器即時試配還原、新增 `yunxi` 人聲功能示範校準片 `005-media-bgm-showcase`，以及全套規範文件同步。
+- [ ] **製作模式升級（階段 3–4）**：實作 `#/bgm` 純淨曲庫試聽分頁與播放器即時試配／還原 UI、升級 `verify.py`、新增 `yunxi` 人聲功能示範校準片 `005-media-bgm-showcase`，以及全套規範文件同步。
 - [ ] **驗收結案 `004-sword-duel`**：待使用者看片確認 v2 成片無須微調後，刪除 `workspace/004-sword-duel/`、補齊 `videos/004-sword-duel/README.md` 並移除下方活躍導航。
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
 
 ## 4. 活躍文件導航
-- [`PLAN_MEDIA_BGM_UPGRADE.md`](PLAN_MEDIA_BGM_UPGRADE.md) — 圖片／數據素材管線、一級 `upload/` 收件匣與自製固定旋律 BGM 曲庫系統升級計畫（目前進度：階段 1 完成，進行階段 2）。
+- [`PLAN_MEDIA_BGM_UPGRADE.md`](PLAN_MEDIA_BGM_UPGRADE.md) — 圖片／數據素材管線、一級 `upload/` 收件匣與自製固定旋律 BGM 曲庫系統升級計畫（目前進度：階段 1–2 完成，進行階段 3）。
 - [`workspace/004-sword-duel/PLAN.md`](workspace/004-sword-duel/PLAN.md) — `004-sword-duel` 雙雄高速劍決無配音動畫製作計畫與 v2 事件同步表（目前狀態：`待驗收（v2 精修完成）`）。
