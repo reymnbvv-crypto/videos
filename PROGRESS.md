@@ -10,7 +10,7 @@
 - `upload/`：一級外部素材統一收件匣（僅永久保留 `upload/README.md`，素材經取用最佳化移轉後即清空不留存）。
 - `workspace/`：`README.md` 規範與範本；存放製作中影片之專屬臨時工作區 `workspace/<NNN-slug>/`（含 `PLAN.md` 與選配暫存素材），待使用者明確確認完成後刪除並於正式資料夾補上 `README.md`。
 - `scripts/`：`setup_voiceover.sh`、`setup_bgm.sh`、`compose_bgm.py`（FluidSynth＋NumPy 雙引擎離線作曲與外部音樂標準化入庫）、`prepare_assets.py`（`upload/` 圖片縮放轉 WebP／數據檔歸檔並自動清除原檔）、`verify.py`、`tts.py`。
-- `videos/`：`manifest.json` 索引、`005-media-bgm-showcase`（16:9 科普藍・56.5s `yunxi` 原聲＋圖片/CSV/6版型/原創 BGM 新系統示範校準片・`draft` `待驗收`）、`004-sword-duel`（16:9 暗夜剪影流光・34s 劍決動作片 v2・`待驗收`）、`003-etops-history`（16:9 航空航圖藍・273.5s `published` 含正式 `README.md`）、`001-quantum-superposition`、`002-deep-work-rule`、`000-studio-welcome`。
+- `videos/`：`manifest.json` 索引、`005-media-bgm-showcase`（16:9 科普藍・56.5s `yunxi` 原聲＋圖片/CSV/6版型/原創 BGM 新系統校準示範片・`draft` 含正式 `README.md`）、`004-sword-duel`（16:9 暗夜剪影流光・34s 劍決動作片 v2・`待驗收`）、`003-etops-history`（16:9 航空航圖藍・273.5s `published` 含正式 `README.md`）、`001-quantum-superposition`、`002-deep-work-rule`、`000-studio-welcome`。
 - `.gitignore` / `PROGRESS.md`：忽略 Python 快取雜檔與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
@@ -22,13 +22,11 @@
   - **預製圖文數據元件（`engine/components.js`）**：新增 `drawImageFrame`、`drawCalloutPin`、`drawDataTable` 與 6 套響應式預製版型（`split-media` / `compare-media` / `gallery-grid` / `media-and-table` / `hero-photo` / `data-board`）。
   - **離線固定旋律 BGM 作曲與曲庫（`library/bgm/`）**：建立 `scripts/setup_bgm.sh`、`scripts/compose_bgm.py`（FluidSynth＋NumPy 雙引擎、雙遍尾音折回無縫循環、`-2.32~-3.26 dBFS` 防削波母帶與外部音樂入庫）與首批 3 首原創曲（`maritime-chronicle`、`prism-discovery`、`atelier-breeze`）；升級 `engine/audio.js` 支援曲庫引用、1x 無縫循環＋倍速保調、即時試配與 100% 還原原片設定。
   - **純淨曲庫試聽與即時試配 UI**：新增 `#/bgm` 獨立純淨曲庫試聽分頁（`app/bgm-library.js`）、頂部 `片庫 / BGM 曲庫` 切換、播放器混音器即時試配選單與「↩ 還原原片」按鈕，並升級 `scripts/verify.py` 與全套規範文件（`AGENTS.md`/`docs/DIRECTOR.md`/`docs/BGM.md`/`workspace/README.md`/`README.md`）。
-  - **新系統功能示範校準片 `005-media-bgm-showcase`（待驗收）**：實戰走完 `upload/` 轉檔清空流程，以原聲 `yunxi`（56.5s）＋《海洋紀年》原創 BGM 完整展示 3 張寫實船艦圖、外部 `vessels.csv` 逐列高亮表、標註引線與全部 6 套版型，通過全站 6 部影片零錯誤回歸與逐格視覺複核。
+  - **新系統功能示範校準片 `005-media-bgm-showcase` 正式結案（完成）**：實戰走完 `upload/` 轉檔清空流程，以原聲 `yunxi`（56.5s）＋《海洋紀年》原創 BGM 完整展示 3 張寫實船艦圖、外部 `vessels.csv` 逐列高亮表、標註引線與全部 6 套版型，獲使用者確認後已刪除臨時工作區並補齊 `videos/005-media-bgm-showcase/README.md`。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- [ ] **驗收結案 `005-media-bgm-showcase`**：待使用者試看確認示範校準片無須微調後，刪除 `workspace/005-media-bgm-showcase/`、補齊 `videos/005-media-bgm-showcase/README.md` 並移除下方活躍導航。
 - [ ] **驗收結案 `004-sword-duel`**：待使用者看片確認 v2 成片無須微調後，刪除 `workspace/004-sword-duel/`、補齊 `videos/004-sword-duel/README.md` 並移除下方活躍導航。
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
 
 ## 4. 活躍文件導航
-- [`workspace/005-media-bgm-showcase/PLAN.md`](workspace/005-media-bgm-showcase/PLAN.md) — `005-media-bgm-showcase` 圖文素材與原創 BGM 新系統校準片製作計畫（目前狀態：`待驗收`）。
 - [`workspace/004-sword-duel/PLAN.md`](workspace/004-sword-duel/PLAN.md) — `004-sword-duel` 雙雄高速劍決無配音動畫製作計畫與 v2 事件同步表（目前狀態：`待驗收（v2 精修完成）`）。
