@@ -161,8 +161,8 @@ const FLAME_TRACK = compileTrack([
   // 瞬息拔刀橫斬
   { t: 3.72, x: 645, y: GROUND_Y, crouch: 0.74, torsoLean: 0.58, handX: 52, handY: 8, twoHanded: 1, swordAngle: -0.95, sheathed: 0, bladeEnergy: 1.35, trailStrength: 1.0, afterimage: 0.65, ease: ease.outExpo },
   // 極速突進 → Clash #1（4.35s）
-  { t: 4.10, x: 750, y: GROUND_Y, crouch: 0.78, torsoLean: 0.68, stanceWidth: 96, handX: 34, handY: -12, swordAngle: -1.85, trailStrength: 0.9, afterimage: 1.0, ease: ease.inQuad },
-  { t: 4.35, x: 846, y: GROUND_Y, crouch: 0.56, torsoLean: 0.44, stanceWidth: 90, handX: 48, handY: 10, swordAngle: -0.35, bladeEnergy: 1.5, trailStrength: 1.2, afterimage: 0.95, ease: ease.outExpo },
+  { t: 4.10, x: 740, y: GROUND_Y, crouch: 0.78, torsoLean: 0.68, stanceWidth: 96, handX: 34, handY: -12, swordAngle: -1.85, trailStrength: 0.9, afterimage: 1.0, ease: ease.inQuad },
+  { t: 4.35, x: 836, y: GROUND_Y, crouch: 0.56, torsoLean: 0.44, stanceWidth: 90, handX: 48, handY: 12, swordAngle: -0.94, bladeEnergy: 1.5, trailStrength: 1.2, afterimage: 0.95, ease: ease.outExpo },
 
   // Act 2：交錯換位＋連續 6 連拼刀
   { t: 4.60, x: 882, y: GROUND_Y, crouch: 0.62, torsoLean: 0.55, handX: 52, handY: 22, swordAngle: 0.42, trailStrength: 0.85, afterimage: 0.7, ease: ease.outQuad },
@@ -170,23 +170,23 @@ const FLAME_TRACK = compileTrack([
   { t: 5.18, x: 1255, y: GROUND_Y, facing: 1, crouch: 0.72, torsoLean: 0.70, stanceWidth: 98, handX: -12, handY: 20, swordAngle: 2.65, trailStrength: 0.75, afterimage: 1.0, ease: ease.outExpo },
   { t: 5.38, x: 1215, y: GROUND_Y, facing: -1, crouch: 0.74, torsoLean: 0.55, handX: 30, handY: 28, swordAngle: 1.45, trailStrength: 0.7, afterimage: 0.8, ease: ease.outQuad },
   // Clash #2（5.65s，右側反身低斬對碰）
-  { t: 5.65, x: 1072, y: GROUND_Y, facing: -1, crouch: 0.68, torsoLean: 0.48, handX: 48, handY: 22, swordAngle: 0.18, bladeEnergy: 1.4, trailStrength: 1.2, afterimage: 0.9, ease: ease.outExpo },
+  { t: 5.65, x: 1084, y: GROUND_Y, facing: -1, crouch: 0.68, torsoLean: 0.48, handX: 46, handY: 20, swordAngle: -0.82, bladeEnergy: 1.4, trailStrength: 1.2, afterimage: 0.9, ease: ease.outExpo },
   // Clash #3（6.20s，高揚上撩反擊）
   { t: 5.95, x: 1045, y: GROUND_Y, facing: -1, crouch: 0.52, torsoLean: 0.34, handX: 24, handY: 36, swordAngle: 1.35, trailStrength: 0.85, afterimage: 0.65, ease: ease.inOutQuad },
-  { t: 6.20, x: 1018, y: GROUND_Y, facing: -1, crouch: 0.32, torsoLean: 0.25, handX: 52, handY: -12, swordAngle: -0.78, bladeEnergy: 1.45, trailStrength: 1.25, afterimage: 0.85, ease: ease.outExpo },
+  { t: 6.20, x: 1030, y: GROUND_Y, facing: -1, crouch: 0.32, torsoLean: 0.25, handX: 50, handY: -8, swordAngle: -1.04, bladeEnergy: 1.45, trailStrength: 1.25, afterimage: 0.85, ease: ease.outExpo },
   // Clash #4（6.75s，小騰空旋斬對撞，同時換回左側）
   { t: 6.50, x: 905, y: GROUND_Y - 125, facing: 1, bodyRot: 0.32, crouch: 0.45, frontFootLift: 36, backFootLift: 24, handX: 32, handY: -22, swordAngle: -1.95, trailStrength: 1.0, afterimage: 0.9, ease: ease.outCubic },
-  { t: 6.75, x: 896, y: GROUND_Y - 105, facing: 1, bodyRot: 0.24, crouch: 0.48, frontFootLift: 28, backFootLift: 32, handX: 50, handY: 6, swordAngle: -0.25, bladeEnergy: 1.55, trailStrength: 1.3, afterimage: 0.9, ease: ease.outExpo },
+  { t: 6.75, x: 890, y: GROUND_Y - 105, facing: 1, bodyRot: 0.22, crouch: 0.48, frontFootLift: 28, backFootLift: 32, handX: 48, handY: 8, swordAngle: -0.92, bladeEnergy: 1.55, trailStrength: 1.3, afterimage: 0.9, ease: ease.outExpo },
   // 落地連擊 Clash #5（7.35s）& Clash #6（7.85s）
   { t: 7.08, x: 850, y: GROUND_Y, facing: 1, bodyRot: 0, crouch: 0.65, frontFootLift: 0, backFootLift: 0, handX: 20, handY: -18, swordAngle: -2.15, trailStrength: 0.75, afterimage: 0.6, ease: ease.outQuad },
-  { t: 7.35, x: 852, y: GROUND_Y, crouch: 0.48, torsoLean: 0.44, handX: 50, handY: 14, swordAngle: -0.15, bladeEnergy: 1.45, trailStrength: 1.25, afterimage: 0.85, ease: ease.outExpo },
+  { t: 7.35, x: 838, y: GROUND_Y, crouch: 0.48, torsoLean: 0.44, handX: 48, handY: 14, swordAngle: -0.88, bladeEnergy: 1.45, trailStrength: 1.25, afterimage: 0.85, ease: ease.outExpo },
   { t: 7.60, x: 830, y: GROUND_Y, crouch: 0.60, torsoLean: 0.38, handX: 28, handY: 32, swordAngle: 1.25, trailStrength: 0.9, afterimage: 0.7, ease: ease.inOutQuad },
-  { t: 7.85, x: 838, y: GROUND_Y, crouch: 0.46, torsoLean: 0.46, handX: 52, handY: -4, swordAngle: -0.62, bladeEnergy: 1.5, trailStrength: 1.25, afterimage: 0.85, ease: ease.outExpo },
+  { t: 7.85, x: 826, y: GROUND_Y, crouch: 0.46, torsoLean: 0.46, handX: 50, handY: 4, swordAngle: -0.98, bladeEnergy: 1.5, trailStrength: 1.25, afterimage: 0.85, ease: ease.outExpo },
   // 後躍蓄勢 → 破地重劈（10.18s）
   { t: 8.45, x: 565, y: GROUND_Y - 95, bodyRot: -0.22, crouch: 0.55, frontFootLift: 22, backFootLift: 38, handX: 26, handY: -16, swordAngle: -2.0, trailStrength: 0.4, afterimage: 0.75, ease: ease.outCubic },
   { t: 9.05, x: 550, y: GROUND_Y, bodyRot: 0, crouch: 0.86, torsoLean: 0.58, frontFootLift: 0, backFootLift: 0, stanceWidth: 94, handX: 16, handY: -24, swordAngle: -2.35, auraBurst: 1.15, eyeGlow: 1.9, trailStrength: 0.3, afterimage: 0.25, ease: ease.outCubic },
   { t: 9.85, x: 740, y: GROUND_Y - 110, bodyRot: 0.28, crouch: 0.45, frontFootLift: 28, backFootLift: 40, handX: 28, handY: -36, swordAngle: -2.05, auraBurst: 1.25, bladeEnergy: 1.75, trailStrength: 1.15, afterimage: 1.0, ease: ease.inCubic },
-  { t: 10.18, x: 855, y: GROUND_Y, bodyRot: 0, crouch: 0.76, torsoLean: 0.62, frontFootLift: 0, backFootLift: 0, handX: 50, handY: 22, swordAngle: 0.36, auraBurst: 1.3, bladeEnergy: 1.9, trailStrength: 1.35, afterimage: 0.9, ease: ease.outExpo },
+  { t: 10.18, x: 842, y: GROUND_Y, bodyRot: 0, crouch: 0.76, torsoLean: 0.62, frontFootLift: 0, backFootLift: 0, handX: 48, handY: 22, swordAngle: 0.42, auraBurst: 1.3, bladeEnergy: 1.9, trailStrength: 1.35, afterimage: 0.9, ease: ease.outExpo },
   // 震地氣浪彈飛後退
   { t: 11.15, x: 575, y: GROUND_Y, crouch: 0.74, torsoLean: 0.36, handX: 38, handY: 16, swordAngle: -0.75, auraBurst: 0.55, trailStrength: 0.2, afterimage: 0.45, ease: ease.outCubic },
 
@@ -195,19 +195,19 @@ const FLAME_TRACK = compileTrack([
   { t: 12.45, x: 705, y: 120, bodyRot: 0.28, crouch: 0.42, frontFootLift: 42, backFootLift: 18, handX: 38, handY: -16, swordAngle: -1.65, trailStrength: 0.95, afterimage: 1.0, ease: ease.outCubic },
   { t: 13.30, x: 780, y: -620, bodyRot: 0.34, crouch: 0.38, frontFootLift: 48, backFootLift: 24, handX: 34, handY: -24, swordAngle: -1.95, trailStrength: 1.05, afterimage: 1.0, ease: ease.inOutCubic },
   // 穿雲首碰（13.62s）
-  { t: 13.62, x: 850, y: -710, bodyRot: 0.22, crouch: 0.42, handX: 50, handY: 4, swordAngle: -0.32, bladeEnergy: 1.65, trailStrength: 1.3, afterimage: 0.9, ease: ease.outExpo },
+  { t: 13.62, x: 838, y: -710, bodyRot: 0.18, crouch: 0.42, handX: 48, handY: 8, swordAngle: -0.96, bladeEnergy: 1.65, trailStrength: 1.3, afterimage: 0.9, ease: ease.outExpo },
 
   // 高空 Z 字高速連閃（14.10–17.25s，精準落在每個對撞頂點！）
   { t: 14.15, x: 460, y: -860, facing: 1, bodyRot: 0.45, crouch: 0.55, handX: 36, handY: -12, swordAngle: -1.8, trailStrength: 1.0, afterimage: 1.0, ease: ease.outQuad },
-  { t: 14.55, x: 545, y: -885, facing: 1, bodyRot: 0.35, handX: 48, handY: 6, swordAngle: -0.28, trailStrength: 1.3, afterimage: 1.0, ease: ease.outExpo },
-  { t: 15.10, x: 1230, y: -635, facing: 1, bodyRot: 0.52, handX: 48, handY: 12, swordAngle: 0.22, trailStrength: 1.35, afterimage: 1.0, ease: ease.outExpo },
-  { t: 15.62, x: 830, y: -515, facing: -1, bodyRot: 0.48, handX: 48, handY: -6, swordAngle: -0.42, trailStrength: 1.35, afterimage: 1.0, ease: ease.outExpo },
-  { t: 16.12, x: 1125, y: -925, facing: 1, bodyRot: 0.42, handX: 48, handY: 4, swordAngle: -0.18, trailStrength: 1.35, afterimage: 1.0, ease: ease.outExpo },
-  { t: 16.72, x: 852, y: -755, facing: 1, bodyRot: 0.28, handX: 50, handY: 6, swordAngle: -0.35, bladeEnergy: 1.7, trailStrength: 1.35, afterimage: 0.95, ease: ease.outExpo },
+  { t: 14.55, x: 530, y: -885, facing: 1, bodyRot: 0.30, handX: 48, handY: 8, swordAngle: -0.95, trailStrength: 1.3, afterimage: 1.0, ease: ease.outExpo },
+  { t: 15.10, x: 1215, y: -635, facing: 1, bodyRot: 0.42, handX: 48, handY: 12, swordAngle: -0.85, trailStrength: 1.35, afterimage: 1.0, ease: ease.outExpo },
+  { t: 15.62, x: 845, y: -515, facing: -1, bodyRot: 0.38, handX: 48, handY: 4, swordAngle: -0.95, trailStrength: 1.35, afterimage: 1.0, ease: ease.outExpo },
+  { t: 16.12, x: 1110, y: -925, facing: 1, bodyRot: 0.36, handX: 48, handY: 8, swordAngle: -0.92, trailStrength: 1.35, afterimage: 1.0, ease: ease.outExpo },
+  { t: 16.72, x: 838, y: -755, facing: 1, bodyRot: 0.24, handX: 48, handY: 8, swordAngle: -0.98, bladeEnergy: 1.7, trailStrength: 1.35, afterimage: 0.95, ease: ease.outExpo },
 
-  // 巨月正前方 Bullet-Time 慢動作角力特寫（17.50–19.45s）
-  { t: 17.55, x: 848, y: -740, facing: 1, bodyRot: 0.16, crouch: 0.38, frontFootLift: 28, backFootLift: 40, torsoLean: 0.44, handX: 52, handY: 2, swordAngle: -0.52, auraBurst: 1.1, bladeEnergy: 1.85, eyeGlow: 2.1, trailStrength: 0.45, afterimage: 0.2, ease: ease.outCubic },
-  { t: 19.45, x: 862, y: -748, facing: 1, bodyRot: 0.22, crouch: 0.44, frontFootLift: 32, backFootLift: 44, torsoLean: 0.50, handX: 54, handY: 6, swordAngle: -0.38, auraBurst: 1.35, bladeEnergy: 2.0, eyeGlow: 2.2, trailStrength: 0.35, afterimage: 0.15, ease: ease.linear },
+  // 巨月正前方 Bullet-Time 慢動作角力特寫（17.50–19.45s — 雙劍高舉成銳利英雄 X 交鋒！）
+  { t: 17.55, x: 826, y: -725, facing: 1, bodyRot: 0.14, crouch: 0.38, frontFootLift: 28, backFootLift: 40, torsoLean: 0.42, handX: 48, handY: 10, swordAngle: -1.06, auraBurst: 1.1, bladeEnergy: 1.85, eyeGlow: 2.1, trailStrength: 0.45, afterimage: 0.2, ease: ease.outCubic },
+  { t: 19.45, x: 838, y: -732, facing: 1, bodyRot: 0.18, crouch: 0.44, frontFootLift: 32, backFootLift: 44, torsoLean: 0.48, handX: 50, handY: 12, swordAngle: -0.98, auraBurst: 1.35, bladeEnergy: 2.0, eyeGlow: 2.2, trailStrength: 0.35, afterimage: 0.15, ease: ease.linear },
   // 猛然互震彈開至高空左側頂點
   { t: 20.45, x: 520, y: -840, facing: 1, bodyRot: -0.35, crouch: 0.42, frontFootLift: 36, backFootLift: 20, handX: 30, handY: -12, swordAngle: -1.85, auraBurst: 0.85, trailStrength: 0.85, afterimage: 0.95, ease: ease.outExpo },
 
@@ -215,8 +215,8 @@ const FLAME_TRACK = compileTrack([
   { t: 21.60, x: 470, y: -885, facing: 1, bodyRot: 0.08, crouch: 0.30, torsoLean: 0.24, frontFootLift: 26, backFootLift: 44, handX: 22, handY: -34, swordAngle: -2.18, auraBurst: 1.3, bladeEnergy: 1.9, eyeGlow: 2.1, trailStrength: 0.25, afterimage: 0.1, ease: ease.outCubic },
   { t: 24.05, x: 455, y: -895, facing: 1, bodyRot: 0.14, crouch: 0.42, torsoLean: 0.34, handX: 16, handY: -38, swordAngle: -2.42, auraBurst: 1.6, bladeEnergy: 2.2, eyeGlow: 2.2, trailStrength: 0.35, afterimage: 0.15, ease: ease.inOutQuad },
   // 化作熾焰流光高速俯衝交會（25.45s 終極對撞！）
-  { t: 24.85, x: 695, y: -795, facing: 1, bodyRot: 0.68, crouch: 0.50, torsoLean: 0.62, handX: 44, handY: -16, swordAngle: -1.42, auraBurst: 1.5, bladeEnergy: 2.2, trailStrength: 1.4, afterimage: 1.0, ease: ease.inCubic },
-  { t: 25.45, x: 865, y: -675, facing: 1, bodyRot: 0.56, crouch: 0.46, torsoLean: 0.56, handX: 54, handY: 6, swordAngle: -0.24, auraBurst: 1.6, bladeEnergy: 2.2, trailStrength: 1.4, afterimage: 1.0, ease: ease.outExpo },
+  { t: 24.85, x: 695, y: -795, facing: 1, bodyRot: 0.62, crouch: 0.50, torsoLean: 0.58, handX: 44, handY: -16, swordAngle: -1.42, auraBurst: 1.5, bladeEnergy: 2.2, trailStrength: 1.4, afterimage: 1.0, ease: ease.inCubic },
+  { t: 25.45, x: 830, y: -675, facing: 1, bodyRot: 0.30, crouch: 0.44, torsoLean: 0.46, handX: 50, handY: 10, swordAngle: -0.94, auraBurst: 1.6, bladeEnergy: 2.2, trailStrength: 1.4, afterimage: 1.0, ease: ease.outExpo },
   // 貫穿餘波後優雅翻身墜返地面
   { t: 26.35, x: 1185, y: -560, facing: 1, bodyRot: 0.85, crouch: 0.52, handX: 40, handY: 22, swordAngle: 0.85, auraBurst: 0.8, trailStrength: 1.15, afterimage: 0.9, ease: ease.outCubic },
   { t: 27.55, x: 840, y: 120, facing: 1, bodyRot: -0.25, crouch: 0.58, frontFootLift: 24, backFootLift: 38, handX: 30, handY: 16, swordAngle: -0.95, auraBurst: 0.45, trailStrength: 0.55, afterimage: 0.75, ease: ease.inOutCubic },
@@ -241,8 +241,8 @@ const THUNDER_TRACK = compileTrack([
   // 瞬息拔刀橫斬
   { t: 3.74, x: 1275, y: GROUND_Y, crouch: 0.74, torsoLean: 0.58, handX: 52, handY: 8, twoHanded: 1, swordAngle: -0.92, sheathed: 0, bladeEnergy: 1.35, trailStrength: 1.0, afterimage: 0.65, ease: ease.outExpo },
   // 極速突進 → Clash #1（4.35s）
-  { t: 4.10, x: 1170, y: GROUND_Y, crouch: 0.78, torsoLean: 0.68, stanceWidth: 96, handX: 34, handY: -12, swordAngle: -1.85, trailStrength: 0.9, afterimage: 1.0, ease: ease.inQuad },
-  { t: 4.35, x: 1074, y: GROUND_Y, crouch: 0.56, torsoLean: 0.44, stanceWidth: 90, handX: 48, handY: 10, swordAngle: -0.35, bladeEnergy: 1.5, trailStrength: 1.2, afterimage: 0.95, ease: ease.outExpo },
+  { t: 4.10, x: 1180, y: GROUND_Y, crouch: 0.78, torsoLean: 0.68, stanceWidth: 96, handX: 34, handY: -12, swordAngle: -1.85, trailStrength: 0.9, afterimage: 1.0, ease: ease.inQuad },
+  { t: 4.35, x: 1084, y: GROUND_Y, crouch: 0.56, torsoLean: 0.44, stanceWidth: 90, handX: 48, handY: 12, swordAngle: -0.94, bladeEnergy: 1.5, trailStrength: 1.2, afterimage: 0.95, ease: ease.outExpo },
 
   // Act 2：交錯換位＋連續 6 連拼刀
   { t: 4.60, x: 1038, y: GROUND_Y, crouch: 0.62, torsoLean: 0.55, handX: 52, handY: 22, swordAngle: 0.42, trailStrength: 0.85, afterimage: 0.7, ease: ease.outQuad },
@@ -250,23 +250,23 @@ const THUNDER_TRACK = compileTrack([
   { t: 5.18, x: 665, y: GROUND_Y, facing: -1, crouch: 0.72, torsoLean: 0.70, stanceWidth: 98, handX: -12, handY: 20, swordAngle: 2.65, trailStrength: 0.75, afterimage: 1.0, ease: ease.outExpo },
   { t: 5.38, x: 705, y: GROUND_Y, facing: 1, crouch: 0.74, torsoLean: 0.55, handX: 30, handY: 28, swordAngle: 1.45, trailStrength: 0.7, afterimage: 0.8, ease: ease.outQuad },
   // Clash #2（5.65s，左側反身低斬對碰）
-  { t: 5.65, x: 848, y: GROUND_Y, facing: 1, crouch: 0.68, torsoLean: 0.48, handX: 48, handY: 22, swordAngle: 0.18, bladeEnergy: 1.4, trailStrength: 1.2, afterimage: 0.9, ease: ease.outExpo },
+  { t: 5.65, x: 836, y: GROUND_Y, facing: 1, crouch: 0.68, torsoLean: 0.48, handX: 46, handY: 20, swordAngle: -0.82, bladeEnergy: 1.4, trailStrength: 1.2, afterimage: 0.9, ease: ease.outExpo },
   // Clash #3（6.20s，高架格擋）
   { t: 5.95, x: 815, y: GROUND_Y, facing: 1, crouch: 0.52, torsoLean: 0.34, handX: 28, handY: -22, swordAngle: -2.05, trailStrength: 0.85, afterimage: 0.65, ease: ease.inOutQuad },
-  { t: 6.20, x: 802, y: GROUND_Y, facing: 1, crouch: 0.34, torsoLean: 0.25, handX: 52, handY: -12, swordAngle: -0.78, bladeEnergy: 1.45, trailStrength: 1.25, afterimage: 0.85, ease: ease.outExpo },
+  { t: 6.20, x: 790, y: GROUND_Y, facing: 1, crouch: 0.34, torsoLean: 0.25, handX: 50, handY: -8, swordAngle: -1.04, bladeEnergy: 1.45, trailStrength: 1.25, afterimage: 0.85, ease: ease.outExpo },
   // Clash #4（6.75s，小騰空旋斬對撞，同時換回右側）
   { t: 6.50, x: 1125, y: GROUND_Y - 125, facing: -1, bodyRot: 0.32, crouch: 0.45, frontFootLift: 36, backFootLift: 24, handX: 32, handY: -22, swordAngle: -1.95, trailStrength: 1.0, afterimage: 0.9, ease: ease.outCubic },
-  { t: 6.75, x: 1134, y: GROUND_Y - 105, facing: -1, bodyRot: 0.24, crouch: 0.48, frontFootLift: 28, backFootLift: 32, handX: 50, handY: 6, swordAngle: -0.25, bladeEnergy: 1.55, trailStrength: 1.3, afterimage: 0.9, ease: ease.outExpo },
+  { t: 6.75, x: 1140, y: GROUND_Y - 105, facing: -1, bodyRot: 0.22, crouch: 0.48, frontFootLift: 28, backFootLift: 32, handX: 48, handY: 8, swordAngle: -0.92, bladeEnergy: 1.55, trailStrength: 1.3, afterimage: 0.9, ease: ease.outExpo },
   // 落地連擊 Clash #5（7.35s）& Clash #6（7.85s）
   { t: 7.08, x: 1070, y: GROUND_Y, facing: -1, bodyRot: 0, crouch: 0.65, frontFootLift: 0, backFootLift: 0, handX: 20, handY: -18, swordAngle: -2.15, trailStrength: 0.75, afterimage: 0.6, ease: ease.outQuad },
-  { t: 7.35, x: 1068, y: GROUND_Y, crouch: 0.48, torsoLean: 0.44, handX: 50, handY: 14, swordAngle: -0.15, bladeEnergy: 1.45, trailStrength: 1.25, afterimage: 0.85, ease: ease.outExpo },
+  { t: 7.35, x: 1082, y: GROUND_Y, crouch: 0.48, torsoLean: 0.44, handX: 48, handY: 14, swordAngle: -0.88, bladeEnergy: 1.45, trailStrength: 1.25, afterimage: 0.85, ease: ease.outExpo },
   { t: 7.60, x: 1062, y: GROUND_Y, crouch: 0.60, torsoLean: 0.38, handX: 28, handY: 32, swordAngle: 1.25, trailStrength: 0.9, afterimage: 0.7, ease: ease.inOutQuad },
-  { t: 7.85, x: 1052, y: GROUND_Y, crouch: 0.46, torsoLean: 0.46, handX: 52, handY: -4, swordAngle: -0.62, bladeEnergy: 1.5, trailStrength: 1.25, afterimage: 0.85, ease: ease.outExpo },
+  { t: 7.85, x: 1064, y: GROUND_Y, crouch: 0.46, torsoLean: 0.46, handX: 50, handY: 4, swordAngle: -0.98, bladeEnergy: 1.5, trailStrength: 1.25, afterimage: 0.85, ease: ease.outExpo },
   // 後躍蓄勢 → 破地重劈（10.18s）
   { t: 8.45, x: 1355, y: GROUND_Y - 95, bodyRot: -0.22, crouch: 0.55, frontFootLift: 22, backFootLift: 38, handX: 26, handY: -16, swordAngle: -2.0, trailStrength: 0.4, afterimage: 0.75, ease: ease.outCubic },
   { t: 9.05, x: 1370, y: GROUND_Y, bodyRot: 0, crouch: 0.86, torsoLean: 0.58, frontFootLift: 0, backFootLift: 0, stanceWidth: 94, handX: 16, handY: -24, swordAngle: -2.35, auraBurst: 1.15, eyeGlow: 1.9, trailStrength: 0.3, afterimage: 0.25, ease: ease.outCubic },
   { t: 9.85, x: 1180, y: GROUND_Y - 110, bodyRot: 0.28, crouch: 0.45, frontFootLift: 28, backFootLift: 40, handX: 28, handY: -36, swordAngle: -2.05, auraBurst: 1.25, bladeEnergy: 1.75, trailStrength: 1.15, afterimage: 1.0, ease: ease.inCubic },
-  { t: 10.18, x: 1065, y: GROUND_Y, bodyRot: 0, crouch: 0.76, torsoLean: 0.62, frontFootLift: 0, backFootLift: 0, handX: 50, handY: 22, swordAngle: 0.36, auraBurst: 1.3, bladeEnergy: 1.9, trailStrength: 1.35, afterimage: 0.9, ease: ease.outExpo },
+  { t: 10.18, x: 1078, y: GROUND_Y, bodyRot: 0, crouch: 0.76, torsoLean: 0.62, frontFootLift: 0, backFootLift: 0, handX: 48, handY: 22, swordAngle: 0.42, auraBurst: 1.3, bladeEnergy: 1.9, trailStrength: 1.35, afterimage: 0.9, ease: ease.outExpo },
   // 震地氣浪彈飛後退
   { t: 11.15, x: 1345, y: GROUND_Y, crouch: 0.74, torsoLean: 0.36, handX: 38, handY: 16, swordAngle: -0.75, auraBurst: 0.55, trailStrength: 0.2, afterimage: 0.45, ease: ease.outCubic },
 
@@ -275,19 +275,19 @@ const THUNDER_TRACK = compileTrack([
   { t: 12.45, x: 1215, y: 120, bodyRot: 0.28, crouch: 0.42, frontFootLift: 42, backFootLift: 18, handX: 38, handY: -16, swordAngle: -1.65, trailStrength: 0.95, afterimage: 1.0, ease: ease.outCubic },
   { t: 13.30, x: 1140, y: -620, bodyRot: 0.34, crouch: 0.38, frontFootLift: 48, backFootLift: 24, handX: 34, handY: -24, swordAngle: -1.95, trailStrength: 1.05, afterimage: 1.0, ease: ease.inOutCubic },
   // 穿雲首碰（13.62s）
-  { t: 13.62, x: 1070, y: -710, bodyRot: 0.22, crouch: 0.42, handX: 50, handY: 4, swordAngle: -0.32, bladeEnergy: 1.65, trailStrength: 1.3, afterimage: 0.9, ease: ease.outExpo },
+  { t: 13.62, x: 1082, y: -710, bodyRot: 0.18, crouch: 0.42, handX: 48, handY: 8, swordAngle: -0.96, bladeEnergy: 1.65, trailStrength: 1.3, afterimage: 0.9, ease: ease.outExpo },
 
   // 高空 Z 字高速連閃（14.10–17.25s）
   { t: 14.15, x: 1460, y: -860, facing: -1, bodyRot: 0.45, crouch: 0.55, handX: 36, handY: -12, swordAngle: -1.8, trailStrength: 1.0, afterimage: 1.0, ease: ease.outQuad },
-  { t: 14.55, x: 735, y: -885, facing: -1, bodyRot: 0.35, handX: 48, handY: 6, swordAngle: -0.28, trailStrength: 1.3, afterimage: 1.0, ease: ease.outExpo },
-  { t: 15.10, x: 1430, y: -635, facing: -1, bodyRot: 0.52, handX: 48, handY: 12, swordAngle: 0.22, trailStrength: 1.35, afterimage: 1.0, ease: ease.outExpo },
-  { t: 15.62, x: 630, y: -515, facing: 1, bodyRot: 0.48, handX: 48, handY: -6, swordAngle: -0.42, trailStrength: 1.35, afterimage: 1.0, ease: ease.outExpo },
-  { t: 16.12, x: 1335, y: -925, facing: -1, bodyRot: 0.42, handX: 48, handY: 4, swordAngle: -0.18, trailStrength: 1.35, afterimage: 1.0, ease: ease.outExpo },
-  { t: 16.72, x: 1068, y: -755, facing: -1, bodyRot: 0.28, handX: 50, handY: 6, swordAngle: -0.35, bladeEnergy: 1.7, trailStrength: 1.35, afterimage: 0.95, ease: ease.outExpo },
+  { t: 14.55, x: 750, y: -885, facing: -1, bodyRot: 0.30, handX: 48, handY: 8, swordAngle: -0.95, trailStrength: 1.3, afterimage: 1.0, ease: ease.outExpo },
+  { t: 15.10, x: 1445, y: -635, facing: -1, bodyRot: 0.42, handX: 48, handY: 12, swordAngle: -0.85, trailStrength: 1.35, afterimage: 1.0, ease: ease.outExpo },
+  { t: 15.62, x: 615, y: -515, facing: 1, bodyRot: 0.38, handX: 48, handY: 4, swordAngle: -0.95, trailStrength: 1.35, afterimage: 1.0, ease: ease.outExpo },
+  { t: 16.12, x: 1350, y: -925, facing: -1, bodyRot: 0.36, handX: 48, handY: 8, swordAngle: -0.92, trailStrength: 1.35, afterimage: 1.0, ease: ease.outExpo },
+  { t: 16.72, x: 1082, y: -755, facing: -1, bodyRot: 0.24, handX: 48, handY: 8, swordAngle: -0.98, bladeEnergy: 1.7, trailStrength: 1.35, afterimage: 0.95, ease: ease.outExpo },
 
-  // 巨月正前方 Bullet-Time 慢動作角力特寫（17.50–19.45s）
-  { t: 17.55, x: 1072, y: -740, facing: -1, bodyRot: 0.16, crouch: 0.38, frontFootLift: 28, backFootLift: 40, torsoLean: 0.44, handX: 52, handY: 2, swordAngle: -0.52, auraBurst: 1.1, bladeEnergy: 1.85, eyeGlow: 2.1, trailStrength: 0.45, afterimage: 0.2, ease: ease.outCubic },
-  { t: 19.45, x: 1058, y: -748, facing: -1, bodyRot: 0.22, crouch: 0.44, frontFootLift: 32, backFootLift: 44, torsoLean: 0.50, handX: 54, handY: 6, swordAngle: -0.38, auraBurst: 1.35, bladeEnergy: 2.0, eyeGlow: 2.2, trailStrength: 0.35, afterimage: 0.15, ease: ease.linear },
+  // 巨月正前方 Bullet-Time 慢動作角力特寫（17.50–19.45s — 雙劍高舉成銳利英雄 X 交鋒！）
+  { t: 17.55, x: 1094, y: -725, facing: -1, bodyRot: 0.14, crouch: 0.38, frontFootLift: 28, backFootLift: 40, torsoLean: 0.42, handX: 48, handY: 10, swordAngle: -1.06, auraBurst: 1.1, bladeEnergy: 1.85, eyeGlow: 2.1, trailStrength: 0.45, afterimage: 0.2, ease: ease.outCubic },
+  { t: 19.45, x: 1082, y: -732, facing: -1, bodyRot: 0.18, crouch: 0.44, frontFootLift: 32, backFootLift: 44, torsoLean: 0.48, handX: 50, handY: 12, swordAngle: -0.98, auraBurst: 1.35, bladeEnergy: 2.0, eyeGlow: 2.2, trailStrength: 0.35, afterimage: 0.15, ease: ease.linear },
   // 猛然互震彈開至高空右側頂點
   { t: 20.45, x: 1400, y: -840, facing: -1, bodyRot: -0.35, crouch: 0.42, frontFootLift: 36, backFootLift: 20, handX: 30, handY: -12, swordAngle: -1.85, auraBurst: 0.85, trailStrength: 0.85, afterimage: 0.95, ease: ease.outExpo },
 
@@ -295,8 +295,8 @@ const THUNDER_TRACK = compileTrack([
   { t: 21.60, x: 1450, y: -885, facing: -1, bodyRot: 0.08, crouch: 0.30, torsoLean: 0.24, frontFootLift: 26, backFootLift: 44, handX: 22, handY: -34, swordAngle: -2.18, auraBurst: 1.3, bladeEnergy: 1.9, eyeGlow: 2.1, trailStrength: 0.25, afterimage: 0.1, ease: ease.outCubic },
   { t: 24.05, x: 1465, y: -895, facing: -1, bodyRot: 0.14, crouch: 0.42, torsoLean: 0.34, handX: 16, handY: -38, swordAngle: -2.42, auraBurst: 1.6, bladeEnergy: 2.2, eyeGlow: 2.2, trailStrength: 0.35, afterimage: 0.15, ease: ease.inOutQuad },
   // 化作蒼雷流光高速俯衝交會（25.45s 終極對撞！）
-  { t: 24.85, x: 1225, y: -795, facing: -1, bodyRot: 0.68, crouch: 0.50, torsoLean: 0.62, handX: 44, handY: -16, swordAngle: -1.42, auraBurst: 1.5, bladeEnergy: 2.2, trailStrength: 1.4, afterimage: 1.0, ease: ease.inCubic },
-  { t: 25.45, x: 1055, y: -675, facing: -1, bodyRot: 0.56, crouch: 0.46, torsoLean: 0.56, handX: 54, handY: 6, swordAngle: -0.24, auraBurst: 1.6, bladeEnergy: 2.2, trailStrength: 1.4, afterimage: 1.0, ease: ease.outExpo },
+  { t: 24.85, x: 1225, y: -795, facing: -1, bodyRot: 0.62, crouch: 0.50, torsoLean: 0.58, handX: 44, handY: -16, swordAngle: -1.42, auraBurst: 1.5, bladeEnergy: 2.2, trailStrength: 1.4, afterimage: 1.0, ease: ease.inCubic },
+  { t: 25.45, x: 1090, y: -675, facing: -1, bodyRot: 0.30, crouch: 0.44, torsoLean: 0.46, handX: 50, handY: 10, swordAngle: -0.94, auraBurst: 1.6, bladeEnergy: 2.2, trailStrength: 1.4, afterimage: 1.0, ease: ease.outExpo },
   // 貫穿餘波後優雅翻身墜返地面
   { t: 26.35, x: 735, y: -560, facing: -1, bodyRot: 0.85, crouch: 0.52, handX: 40, handY: 22, swordAngle: 0.85, auraBurst: 0.8, trailStrength: 1.15, afterimage: 0.9, ease: ease.outCubic },
   { t: 27.55, x: 1080, y: 120, facing: -1, bodyRot: -0.25, crouch: 0.58, frontFootLift: 24, backFootLift: 38, handX: 30, handY: 16, swordAngle: -0.95, auraBurst: 0.45, trailStrength: 0.55, afterimage: 0.75, ease: ease.inOutCubic },
@@ -434,29 +434,29 @@ export function getCameraAt(realT) {
 /* ==================== 5. 碰撞爆發事件、高空 Z 字流光與黑白衝擊幀 ==================== */
 
 export const IMPACT_EVENTS = [
-  // Act 2：地面 6 連拼刀與震地重劈
-  { t: 4.35,  x: 960,  y: 705, type: 'clash',        intensity: 1.25, duration: 0.62, angle: -0.25 },
-  { t: 5.65,  x: 960,  y: 740, type: 'clash',        intensity: 1.08, duration: 0.54, angle: 0.28  },
-  { t: 6.20,  x: 910,  y: 672, type: 'clash',        intensity: 1.12, duration: 0.56, angle: -0.45 },
-  { t: 6.75,  x: 1015, y: 615, type: 'clash',        intensity: 1.22, duration: 0.60, angle: 0.20  },
-  { t: 7.35,  x: 960,  y: 715, type: 'clash',        intensity: 1.10, duration: 0.52, angle: -0.18 },
-  { t: 7.85,  x: 945,  y: 705, type: 'clash',        intensity: 1.18, duration: 0.56, angle: 0.34  },
+  // Act 2：地面 6 連拼刀與震地重劈（精準鎖定雙刃實際交會座標）
+  { t: 4.35,  x: 960,  y: 659, type: 'clash',        intensity: 1.25, duration: 0.62, angle: -0.25 },
+  { t: 5.65,  x: 960,  y: 680, type: 'clash',        intensity: 1.08, duration: 0.54, angle: 0.28  },
+  { t: 6.20,  x: 910,  y: 622, type: 'clash',        intensity: 1.12, duration: 0.56, angle: -0.45 },
+  { t: 6.75,  x: 1015, y: 575, type: 'clash',        intensity: 1.22, duration: 0.60, angle: 0.20  },
+  { t: 7.35,  x: 960,  y: 662, type: 'clash',        intensity: 1.10, duration: 0.52, angle: -0.18 },
+  { t: 7.85,  x: 945,  y: 646, type: 'clash',        intensity: 1.18, duration: 0.56, angle: 0.34  },
   { t: 10.18, x: 960,  y: GROUND_Y, type: 'heavy-ground', intensity: 1.35, duration: 1.25, angle: 0 },
-  { t: 10.18, x: 960,  y: 745, type: 'clash',        intensity: 1.45, duration: 0.72, angle: -0.12 },
+  { t: 10.18, x: 960,  y: 795, type: 'clash',        intensity: 1.45, duration: 0.72, angle: -0.12 },
 
   // Act 3：穿雲首碰＋高空 5 連 Z 字對撞＋Bullet-Time 解鎖衝擊
   { t: 11.75, x: 595,  y: GROUND_Y, type: 'heavy-ground', intensity: 0.65, duration: 0.75, angle: 0 },
   { t: 11.75, x: 1325, y: GROUND_Y, type: 'heavy-ground', intensity: 0.65, duration: 0.75, angle: 0 },
-  { t: 13.62, x: 960,  y: -810, type: 'aerial-burst', intensity: 1.25, duration: 0.72, angle: -0.22 },
-  { t: 14.55, x: 640,  y: -975, type: 'aerial-burst', intensity: 1.05, duration: 0.62, angle: 0.30  },
-  { t: 15.10, x: 1330, y: -720, type: 'aerial-burst', intensity: 1.10, duration: 0.62, angle: -0.34 },
-  { t: 15.62, x: 730,  y: -605, type: 'aerial-burst', intensity: 1.12, duration: 0.62, angle: 0.25  },
-  { t: 16.12, x: 1230, y: -1010, type: 'aerial-burst', intensity: 1.16, duration: 0.64, angle: -0.28 },
-  { t: 16.72, x: 960,  y: -845, type: 'aerial-burst', intensity: 1.42, duration: 0.85, angle: 0.16  },
+  { t: 13.62, x: 960,  y: -879, type: 'aerial-burst', intensity: 1.25, duration: 0.72, angle: -0.22 },
+  { t: 14.55, x: 640,  y: -1025, type: 'aerial-burst', intensity: 1.05, duration: 0.62, angle: 0.30  },
+  { t: 15.10, x: 1330, y: -748, type: 'aerial-burst', intensity: 1.10, duration: 0.62, angle: -0.34 },
+  { t: 15.62, x: 730,  y: -650, type: 'aerial-burst', intensity: 1.12, duration: 0.62, angle: 0.25  },
+  { t: 16.12, x: 1230, y: -1052, type: 'aerial-burst', intensity: 1.16, duration: 0.64, angle: -0.28 },
+  { t: 16.72, x: 960,  y: -908, type: 'aerial-burst', intensity: 1.42, duration: 0.85, angle: 0.16  },
   // Bullet-Time 期間間歇迸射微小火花
-  { t: 17.85, x: 960,  y: -855, type: 'clash',        intensity: 0.78, duration: 0.95, angle: -0.35 },
-  { t: 18.65, x: 960,  y: -855, type: 'clash',        intensity: 0.85, duration: 0.95, angle: 0.35  },
-  { t: 19.52, x: 960,  y: -845, type: 'aerial-burst', intensity: 1.35, duration: 0.76, angle: 0     },
+  { t: 17.85, x: 960,  y: -904, type: 'clash',        intensity: 0.78, duration: 0.95, angle: -0.35 },
+  { t: 18.65, x: 960,  y: -902, type: 'clash',        intensity: 0.85, duration: 0.95, angle: 0.35  },
+  { t: 19.52, x: 960,  y: -900, type: 'aerial-burst', intensity: 1.35, duration: 0.76, angle: 0     },
 
   // Act 4：終極必殺——破框空間斬裂＋巨型三層衝擊波（螢幕座標直接突破電影黑邊！）
   { t: 25.48, x: 960,  y: 540,  type: 'climax-nova',  intensity: 1.32, duration: 1.65, angle: -0.24, breakFrame: true },
@@ -468,9 +468,9 @@ export const IMPACT_EVENTS = [
 
 /** 高空高速 Z 字對撞與俯衝必殺流光線段（世界座標） */
 export const AERIAL_BEAMS = [
-  // 穿雲直上雙流光
-  { t0: 11.75, t1: 13.55, x0: 590,  y0: 760,  x1: 855,  y1: -800, kind: 'flame',   width: 14, fade: 0.45 },
-  { t0: 11.75, t1: 13.55, x0: 1330, y0: 760,  x1: 1065, y1: -800, kind: 'thunder', width: 14, fade: 0.45 },
+  // 穿雲直上雙流光（與沖天軌跡同步，尾焰緊貼雙雄腳下）
+  { t0: 11.78, t1: 13.60, x0: 590,  y0: 820,  x1: 838,  y1: -735, kind: 'flame',   width: 15, fade: 0.48, easeFn: ease.inOutCubic },
+  { t0: 11.78, t1: 13.60, x0: 1330, y0: 820,  x1: 1082, y1: -735, kind: 'thunder', width: 15, fade: 0.48, easeFn: ease.inOutCubic },
   // Z 字連閃 5 回合
   { t0: 14.12, t1: 14.55, x0: 420,  y0: -930, x1: 640,  y1: -975, kind: 'flame',   width: 16, fade: 0.52 },
   { t0: 14.12, t1: 14.55, x0: 1490, y0: -920, x1: 640,  y1: -975, kind: 'thunder', width: 16, fade: 0.52 },

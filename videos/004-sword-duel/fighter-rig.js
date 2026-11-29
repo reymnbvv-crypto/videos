@@ -223,42 +223,60 @@ export function computeFighterSkeleton(pose) {
   };
 }
 
-/** 繪製漸細有機四邊形肢體（比單線更有動漫武者份量感） */
-function drawTaperedSegment(ctx, a, b, rStart, rEnd, fillStyle, strokeStyle = null, lineWidth = 1.5) {
+/** 繪製平滑漸細有機膠囊肢體（圓頭朝外封口，無接縫缺口） */
+function drawTaperedSegment(ctx, a, b, rStart, rEnd, fillStyle) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const len = Math.hypot(dx, dy);
   if (len < 0.5) return;
   const nx = -dy / len;
   const ny = dx / len;
+  const a1 = Math.atan2(ny, nx);
+  const a2 = Math.atan2(-ny, -nx);
 
   ctx.beginPath();
   ctx.moveTo(a.x + nx * rStart, a.y + ny * rStart);
   ctx.lineTo(b.x + nx * rEnd, b.y + ny * rEnd);
-  ctx.arc(b.x, b.y, rEnd, Math.atan2(ny, nx), Math.atan2(-ny, -nx), false);
+  ctx.arc(b.x, b.y, rEnd, a1, a2, true);
   ctx.lineTo(a.x - nx * rStart, a.y - ny * rStart);
-  ctx.arc(a.x, a.y, rStart, Math.atan2(-ny, -nx), Math.atan2(ny, nx), false);
+  ctx.arc(a.x, a.y, rStart, a2, a1, true);
   ctx.closePath();
 
   ctx.fillStyle = fillStyle;
   ctx.fill();
-  if (strokeStyle) {
-    ctx.strokeStyle = strokeStyle;
-    ctx.lineWidth = lineWidth;
-    ctx.stroke();
-  }
 }
 
-/** 繪製決定性歷史取樣的飄逸絲帶（赤焰長圍巾 / 蒼雷羽織與束髮帶） */
-function drawFlowingRibbon(ctx, anchorHistory, widthStart, widthEnd, fillStyle, edgeColor, t, windSeed = 0) {
+/** 繪製決定性歷史取樣的飄逸絲帶（具段長夾限，高速瞬移亦維持流暢空氣動力尾跡） */
+function drawFlowingRibbon(ctx, anchorHistory, widthStart, widthEnd, fillStyle, edgeColor, t, windSeed = 0, maxSegLen = 22) {
   if (!anchorHistory || anchorHistory.length < 3) return;
-  const pts = anchorHistory.map((p, idx) => {
-    const frac = idx / (anchorHistory.length - 1);
-    const flutter = Math.sin(t * 14.5 - idx * 0.92 + windSeed) * (5 + frac * 17);
-    const driftY = Math.cos(t * 9.2 - idx * 0.7 + windSeed) * (2.5 + frac * 8);
+
+  // 先對歷史座標套用段長夾限，防止 3000px/s 瞬移將圍巾拉成貫穿全畫面的細線
+  const clamped = [{ x: anchorHistory[0].x, y: anchorHistory[0].y, facing: anchorHistory[0].facing }];
+  for (let i = 1; i < anchorHistory.length; i++) {
+    const prev = clamped[i - 1];
+    const raw = anchorHistory[i];
+    const dx = raw.x - prev.x;
+    const dy = raw.y - prev.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxSegLen) {
+      const k = maxSegLen / dist;
+      clamped.push({ x: prev.x + dx * k, y: prev.y + dy * k, facing: raw.facing });
+    } else if (dist < 4) {
+      // 靜止時受夜風往身後吹拂展開
+      clamped.push({ x: prev.x - raw.facing * (maxSegLen * 0.72), y: prev.y - 2, facing: raw.facing });
+    } else {
+      clamped.push({ x: raw.x, y: raw.y, facing: raw.facing });
+    }
+  }
+
+  const pts = clamped.map((p, idx) => {
+    if (idx === 0) return { x: p.x, y: p.y };
+    const frac = idx / (clamped.length - 1);
+    const flutter = Math.sin(t * 14.5 - idx * 0.92 + windSeed) * (4 + frac * 15);
+    const driftY = Math.cos(t * 9.2 - idx * 0.7 + windSeed) * (2 + frac * 7);
     return {
-      x: p.x - p.facing * frac * 34 + flutter * 0.35,
-      y: p.y + flutter * 0.55 + driftY - frac * 6,
+      x: p.x - p.facing * frac * 16 + flutter * 0.3,
+      y: p.y + flutter * 0.5 + driftY - frac * 5,
     };
   });
 
@@ -487,12 +505,12 @@ export function drawFighter(ctx, kind, simT, getPoseAt, { impactMode = 'none' } 
   const rimStroke = isBWWhite ? null : isBWBlack ? palette.rim : palette.rim;
 
   // 歷史取樣飄帶座標（決定性物理風吹拖曳）
-  const sampleCount = 8;
+  const sampleCount = 10;
   const neckHistory = [];
   const waistHistory = [];
   const headHistory = [];
   for (let i = 0; i < sampleCount; i++) {
-    const pastT = Math.max(0, simT - i * 0.026);
+    const pastT = Math.max(0, simT - i * 0.024);
     const p = getPoseAt(pastT);
     const s = computeFighterSkeleton(p);
     neckHistory.push({ x: s.shoulder.x - s.facing * 4 * s.scale, y: s.shoulder.y - 2 * s.scale, facing: s.facing });
@@ -518,80 +536,85 @@ export function drawFighter(ctx, kind, simT, getPoseAt, { impactMode = 'none' } 
   const clothFill = isBWWhite ? '#000000' : isBWBlack ? '#FFFFFF' : palette.clothFill;
   const clothEdge = isBWWhite ? null : palette.clothEdge;
   if (kind === 'flame') {
-    drawFlowingRibbon(ctx, neckHistory, 18 * scale, 5 * scale, clothFill, clothEdge, simT, 0.4);
-    drawFlowingRibbon(ctx, neckHistory.slice(0, 6), 11 * scale, 3 * scale, bodyColor, clothEdge, simT, 2.3);
+    drawFlowingRibbon(ctx, neckHistory, 18 * scale, 4.2 * scale, clothFill, clothEdge, simT, 0.4, 24 * scale);
+    drawFlowingRibbon(ctx, neckHistory.slice(0, 7), 11 * scale, 2.5 * scale, bodyColor, clothEdge, simT, 2.3, 21 * scale);
   } else {
-    drawFlowingRibbon(ctx, waistHistory, 32 * scale, 18 * scale, clothFill, clothEdge, simT, 1.1);
-    drawFlowingRibbon(ctx, headHistory, 10 * scale, 2.5 * scale, bodyColor, clothEdge, simT, 3.2);
+    drawFlowingRibbon(ctx, waistHistory, 33 * scale, 16 * scale, clothFill, clothEdge, simT, 1.1, 22 * scale);
+    drawFlowingRibbon(ctx, headHistory, 10 * scale, 2.2 * scale, bodyColor, clothEdge, simT, 3.2, 20 * scale);
   }
 
-  // 3. 後腳與副手（較暗拉出前後層次）
-  drawTaperedSegment(ctx, skel.backHip, skel.backKnee, 11 * scale, 14.5 * scale, backLimbColor, rimStroke, 1.2);
-  drawTaperedSegment(ctx, skel.backKnee, skel.backFoot, 12.5 * scale, 4.6 * scale, backLimbColor, rimStroke, 1.1);
-  drawTaperedSegment(ctx, skel.offShoulder, skel.offElbow, 8 * scale, 7 * scale, backLimbColor, rimStroke, 1.1);
-  drawTaperedSegment(ctx, skel.offElbow, skel.offHand, 7 * scale, 4.5 * scale, backLimbColor);
+  // 繪製一組完整無縫武者剪影骨架（供邊緣光外擴層與實體深黑剪影層共用）
+  const renderBodySilhouette = (fillMain, fillBack, pad = 0, shiftX = 0, shiftY = 0) => {
+    const sh = (pt) => ({ x: pt.x + shiftX, y: pt.y + shiftY });
+    // 後肢體
+    drawTaperedSegment(ctx, sh(skel.backHip), sh(skel.backKnee), (10.5 + pad) * scale, (14 + pad) * scale, fillBack);
+    drawTaperedSegment(ctx, sh(skel.backKnee), sh(skel.backFoot), (11.5 + pad) * scale, (4.4 + pad * 0.7) * scale, fillBack);
+    drawTaperedSegment(ctx, sh(skel.offShoulder), sh(skel.offElbow), (7.6 + pad) * scale, (6.5 + pad) * scale, fillBack);
+    drawTaperedSegment(ctx, sh(skel.offElbow), sh(skel.offHand), (6.5 + pad) * scale, (4.4 + pad * 0.7) * scale, fillBack);
 
-  // 4. 軀幹（寬肩細腰武道剪影＋羽織肩領）
-  drawTaperedSegment(ctx, skel.pelvis, skel.shoulder, 11.5 * scale, 18 * scale, bodyColor, rimStroke, 1.9);
+    // 寬肩細腰軀幹＋武道袴裙擺銜接
+    drawTaperedSegment(ctx, sh(skel.pelvis), sh(skel.shoulder), (12.5 + pad) * scale, (17.5 + pad) * scale, fillMain);
+
+    // 前腿（寬口劍道袴上寬下窄流暢輪廓）
+    drawTaperedSegment(ctx, sh(skel.frontHip), sh(skel.frontKnee), (12 + pad) * scale, (15.5 + pad) * scale, fillMain);
+    drawTaperedSegment(ctx, sh(skel.frontKnee), sh(skel.frontFoot), (12.5 + pad) * scale, (4.6 + pad * 0.7) * scale, fillMain);
+
+    // 頭部與動漫銳利髮型剪影
+    ctx.save();
+    ctx.translate(skel.head.x + shiftX, skel.head.y + shiftY);
+    ctx.rotate(skel.bodyRot);
+    ctx.fillStyle = fillMain;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, (14.2 + pad) * scale, (15.2 + pad) * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    if (kind === 'flame') {
+      ctx.moveTo(-f * 5 * scale, (-14 - pad) * scale);
+      ctx.lineTo(-f * (24 + pad) * scale, -19 * scale);
+      ctx.lineTo(-f * 13 * scale, -8 * scale);
+      ctx.lineTo(-f * (27 + pad) * scale, -4 * scale);
+      ctx.lineTo(-f * 12 * scale, 2 * scale);
+      ctx.lineTo(-f * (20 + pad) * scale, 10 * scale);
+      ctx.lineTo(-f * 5 * scale, 9 * scale);
+    } else {
+      ctx.moveTo(-f * 4 * scale, (-14 - pad) * scale);
+      ctx.lineTo(-f * (22 + pad) * scale, -13 * scale);
+      ctx.lineTo(-f * 12 * scale, -5 * scale);
+      ctx.lineTo(-f * (23 + pad) * scale, -1 * scale);
+      ctx.lineTo(-f * 11 * scale, 6 * scale);
+      ctx.lineTo(-f * 4 * scale, 10 * scale);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  };
+
+  // 3. 雙層無縫剪影：先繪略偏移的高亮元素背光輪廓（Rim Light），再疊純黑武者本體，徹底消除關節割裂感！
+  if (rimStroke) {
+    renderBodySilhouette(rimStroke, rimStroke, 2.0, f * 2.1 * scale, -1.0 * scale);
+  }
+  renderBodySilhouette(bodyColor, backLimbColor, 0, 0, 0);
 
   // 劍道腰帶（Obi）強調色
   if (impactMode === 'none') {
     ctx.save();
     ctx.strokeStyle = palette.sash;
-    ctx.lineWidth = 5.5 * scale;
+    ctx.lineWidth = 6.0 * scale;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(skel.pelvis.x - 11 * scale, skel.pelvis.y + 1 * scale);
-    ctx.lineTo(skel.pelvis.x + 11 * scale, skel.pelvis.y + 1 * scale);
+    ctx.moveTo(skel.pelvis.x - 11.5 * scale, skel.pelvis.y + 1 * scale);
+    ctx.lineTo(skel.pelvis.x + 11.5 * scale, skel.pelvis.y + 1 * scale);
     ctx.stroke();
     ctx.restore();
   }
 
-  // 5. 前腳（寬口劍道袴上寬下窄輪廓）
-  drawTaperedSegment(ctx, skel.frontHip, skel.frontKnee, 12 * scale, 16 * scale, bodyColor, rimStroke, 1.7);
-  drawTaperedSegment(ctx, skel.frontKnee, skel.frontFoot, 13.5 * scale, 4.8 * scale, bodyColor, rimStroke, 1.4);
-
-  // 6. 頭部與標誌性動漫髮型剪影
-  ctx.save();
-  ctx.translate(skel.head.x, skel.head.y);
-  ctx.rotate(skel.bodyRot);
-  ctx.fillStyle = bodyColor;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 14.5 * scale, 15.5 * scale, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 髮型尖刺輪廓（赤焰：狂放飛揚短尖髮；蒼雷：俐落後掠碎髮）
-  ctx.beginPath();
-  if (kind === 'flame') {
-    ctx.moveTo(-f * 6 * scale, -14 * scale);
-    ctx.lineTo(-f * 24 * scale, -19 * scale);
-    ctx.lineTo(-f * 13 * scale, -8 * scale);
-    ctx.lineTo(-f * 27 * scale, -4 * scale);
-    ctx.lineTo(-f * 12 * scale, 2 * scale);
-    ctx.lineTo(-f * 20 * scale, 10 * scale);
-    ctx.lineTo(-f * 6 * scale, 9 * scale);
-  } else {
-    ctx.moveTo(-f * 4 * scale, -14 * scale);
-    ctx.lineTo(-f * 22 * scale, -13 * scale);
-    ctx.lineTo(-f * 12 * scale, -5 * scale);
-    ctx.lineTo(-f * 23 * scale, -1 * scale);
-    ctx.lineTo(-f * 11 * scale, 6 * scale);
-    ctx.lineTo(-f * 4 * scale, 10 * scale);
-  }
-  ctx.closePath();
-  ctx.fill();
-
-  if (rimStroke) {
-    ctx.strokeStyle = rimStroke;
-    ctx.lineWidth = 1.6 * scale;
-    ctx.beginPath();
-    ctx.arc(0, 0, 14.5 * scale, f > 0 ? -0.9 : Math.PI - 0.9, f > 0 ? 0.9 : Math.PI + 0.9);
-    ctx.stroke();
-  }
-
-  // 發光銳利眼眸＋高速眼神拖尾閃光
+  // 4. 發光銳利眼眸＋高速眼神拖尾閃光
   const eyeGlow = clamp(pose.eyeGlow ?? 0.9, 0, 2.2);
   if (eyeGlow > 0.05) {
+    ctx.save();
+    ctx.translate(skel.head.x, skel.head.y);
+    ctx.rotate(skel.bodyRot);
     const ex = f * 7.5 * scale;
     const ey = -1.5 * scale;
     if (impactMode === 'none') {
@@ -606,7 +629,6 @@ export function drawFighter(ctx, kind, simT, getPoseAt, { impactMode = 'none' } 
       ctx.arc(ex, ey, 16 * scale * eyeGlow, 0, Math.PI * 2);
       ctx.fill();
 
-      // 眼神星芒長尾（高速蓄力／拔刀／角力超帥氣！）
       if (eyeGlow > 1.05) {
         const streakLen = (26 + (eyeGlow - 1) * 44) * scale;
         ctx.strokeStyle = palette.core;
@@ -626,15 +648,33 @@ export function drawFighter(ctx, kind, simT, getPoseAt, { impactMode = 'none' } 
     ctx.lineTo(ex - f * 2.5 * scale, ey + 2.2 * scale);
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
   }
-  ctx.restore();
 
-  // 7. 長劍（與前臂自然結合）
+  // 5. 長劍（與前臂自然結合）
   drawKatana(ctx, skel, palette, impactMode);
 
-  // 8. 前臂（壓在劍柄上方確保握持自然）
-  drawTaperedSegment(ctx, skel.leadShoulder, skel.leadElbow, 8.8 * scale, 7.6 * scale, bodyColor, rimStroke, 1.7);
-  drawTaperedSegment(ctx, skel.leadElbow, skel.leadHand, 7.8 * scale, 4.8 * scale, bodyColor, rimStroke, 1.5);
+  // 6. 主持劍前臂（同樣採用無縫背光＋實體疊層，壓在劍柄上方確保自然握持）
+  if (rimStroke) {
+    drawTaperedSegment(
+      ctx,
+      { x: skel.leadShoulder.x + f * 1.8 * scale, y: skel.leadShoulder.y - 1 * scale },
+      { x: skel.leadElbow.x + f * 1.8 * scale, y: skel.leadElbow.y - 1 * scale },
+      10.2 * scale,
+      9.0 * scale,
+      rimStroke
+    );
+    drawTaperedSegment(
+      ctx,
+      { x: skel.leadElbow.x + f * 1.8 * scale, y: skel.leadElbow.y - 1 * scale },
+      { x: skel.leadHand.x + f * 1.8 * scale, y: skel.leadHand.y - 1 * scale },
+      9.0 * scale,
+      5.8 * scale,
+      rimStroke
+    );
+  }
+  drawTaperedSegment(ctx, skel.leadShoulder, skel.leadElbow, 8.6 * scale, 7.4 * scale, bodyColor);
+  drawTaperedSegment(ctx, skel.leadElbow, skel.leadHand, 7.6 * scale, 4.8 * scale, bodyColor);
 
   ctx.restore();
   return skel;

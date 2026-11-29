@@ -274,21 +274,48 @@ export function drawChargeAura(ctx, kind, skel, t, intensity = 0) {
   ctx.globalCompositeOperation = 'lighter';
 
   if (kind === 'flame') {
-    // 沖天熾焰能量柱與螺旋火舌
-    const pillarW = (85 + power * 95) * (0.92 + 0.08 * Math.sin(t * 34));
-    const pillarH = 620 * power;
-    const grad = ctx.createLinearGradient(cx, cy + 120, cx, cy - pillarH);
-    grad.addColorStop(0, 'rgba(255, 62, 20, 0)');
-    grad.addColorStop(0.22, `rgba(255, 88, 32, ${0.42 * power})`);
-    grad.addColorStop(0.55, `rgba(255, 165, 58, ${0.32 * power})`);
-    grad.addColorStop(1, 'rgba(255, 110, 40, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(cx - pillarW * 0.5, cy - pillarH, pillarW, pillarH + 120);
+    // 沖天熾焰能量柱（柔和水平羽化光柱＋多層搖曳火焰舌，無生硬矩形邊緣）
+    const pillarW = (110 + power * 115) * (0.94 + 0.06 * Math.sin(t * 34));
+    const pillarH = 560 * power;
+    const hGrad = ctx.createRadialGradient(cx, cy - pillarH * 0.25, 16, cx, cy - pillarH * 0.25, pillarW * 1.35);
+    hGrad.addColorStop(0, `rgba(255, 168, 62, ${0.46 * power})`);
+    hGrad.addColorStop(0.45, `rgba(255, 76, 26, ${0.28 * power})`);
+    hGrad.addColorStop(1, 'rgba(200, 28, 12, 0)');
+    ctx.save();
+    ctx.translate(cx, cy - pillarH * 0.22);
+    ctx.scale(0.68, 2.35);
+    ctx.fillStyle = hGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, pillarW * 1.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
-    // 內核火球＋跳動火舌
+    // 7 道決定性翻騰尖銳火舌（淚滴圓底無平切邊，動漫感熾焰燃燒輪廓）
+    for (let f = 0; f < 7; f++) {
+      const fNorm = (f / 6) - 0.5; // -0.5 .. +0.5
+      const baseX = cx + fNorm * pillarW * 0.68;
+      const baseY = cy + 36 - Math.abs(fNorm) * 44;
+      const sway = Math.sin(t * (12 + f * 2.1) + f * 1.7) * (28 + f * 4);
+      const tongueH = pillarH * (0.46 + (1 - Math.abs(fNorm) * 1.35) * 0.54) * (0.86 + 0.14 * Math.sin(t * 19 + f * 3.1));
+      const halfBase = (20 + (1 - Math.abs(fNorm)) * 26) * power;
+      const fGrad = ctx.createLinearGradient(baseX, baseY + halfBase * 0.7, baseX + sway, baseY - tongueH);
+      fGrad.addColorStop(0, 'rgba(255, 110, 32, 0)');
+      fGrad.addColorStop(0.18, `rgba(255, 224, 152, ${0.48 * power})`);
+      fGrad.addColorStop(0.45, `rgba(255, 96, 32, ${0.42 * power})`);
+      fGrad.addColorStop(1, 'rgba(210, 26, 12, 0)');
+      ctx.fillStyle = fGrad;
+      ctx.beginPath();
+      ctx.moveTo(baseX, baseY + halfBase * 0.65);
+      ctx.quadraticCurveTo(baseX - halfBase * 1.15, baseY - halfBase * 0.25, baseX + sway, baseY - tongueH);
+      ctx.quadraticCurveTo(baseX + halfBase * 1.15, baseY - halfBase * 0.25, baseX, baseY + halfBase * 0.65);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 內核火球＋跳動高光
     const coreG = ctx.createRadialGradient(cx, cy, 8, cx, cy, 175 * power);
-    coreG.addColorStop(0, `rgba(255, 244, 205, ${0.65 * power})`);
-    coreG.addColorStop(0.35, `rgba(255, 96, 36, ${0.46 * power})`);
+    coreG.addColorStop(0, `rgba(255, 246, 210, ${0.72 * power})`);
+    coreG.addColorStop(0.35, `rgba(255, 96, 36, ${0.48 * power})`);
     coreG.addColorStop(1, 'rgba(255, 42, 16, 0)');
     ctx.fillStyle = coreG;
     ctx.beginPath();
@@ -383,7 +410,8 @@ export function drawAerialClashBeams(ctx, beams, realT) {
     const fadeDur = b.fade ?? 0.52;
     if (dt < 0 || dt > dur + fadeDur) continue;
 
-    const headU = ease.outQuart(clamp(dt / dur, 0, 1));
+    const headEase = b.easeFn || ease.outQuart;
+    const headU = headEase(clamp(dt / dur, 0, 1));
     const tailU = ease.inQuad(clamp((dt - dur * 0.25) / (dur * 0.75 + fadeDur), 0, 1));
     const alpha = dt <= dur ? 1 : clamp(1 - (dt - dur) / fadeDur, 0, 1);
 
@@ -877,12 +905,26 @@ export function drawImpactFrameOverlay(ctx, width, height, impactFrames, realT, 
         blend: 'source-over',
       });
 
-      // 黑色負空間衝擊環
+      // 黑色負空間衝擊環＋手繪感銳利鋸齒衝擊裂雷
       ctx.strokeStyle = '#040508';
       ctx.lineWidth = 18;
       ctx.beginPath();
       ctx.ellipse(cx, cy, 340 + u * 480, 175 + u * 210, ang, 0, Math.PI * 2);
       ctx.stroke();
+
+      for (let k = 0; k < 8; k++) {
+        const ba = ang + (k / 8) * Math.PI * 2 + 0.18;
+        const rIn = 110 + (k % 2) * 45;
+        const rOut = 540 + (k % 3) * 180;
+        ctx.strokeStyle = '#040508';
+        ctx.lineWidth = 6 + (k % 3) * 3;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ba) * rIn, cy + Math.sin(ba) * rIn);
+        ctx.lineTo(cx + Math.cos(ba + 0.08) * lerp(rIn, rOut, 0.45), cy + Math.sin(ba + 0.08) * lerp(rIn, rOut, 0.45));
+        ctx.lineTo(cx + Math.cos(ba - 0.06) * lerp(rIn, rOut, 0.72), cy + Math.sin(ba - 0.06) * lerp(rIn, rOut, 0.72));
+        ctx.lineTo(cx + Math.cos(ba) * rOut, cy + Math.sin(ba) * rOut);
+        ctx.stroke();
+      }
 
       // 重繪純黑剪影劍客（置於衝擊墨線之上）
       if (renderWorldSilhouettes) renderWorldSilhouettes('bw-white');
