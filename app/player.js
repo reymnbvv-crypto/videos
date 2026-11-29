@@ -5,6 +5,7 @@
  * Prompt 與原始碼檢視，以及瀏覽器端一鍵錄製匯出。
  */
 
+import { preloadVideoAssets } from '../engine/assets.js';
 import { AudioEngine } from '../engine/audio.js';
 import { clamp, formatTimecode, resolveVideoDimensions } from '../engine/core.js';
 import { exportVideoToFile, getSupportedExportFormat } from '../engine/exporter.js';
@@ -109,15 +110,24 @@ export class PlayerController {
     this.meta.width = dim.width;
     this.meta.height = dim.height;
     this.meta.aspectRatio = dim.aspectRatio;
+
+    const assets = await preloadVideoAssets(this.meta, mod, basePath);
+    if (assets.errors.length) {
+      console.error(`影片素材載入異常 (${videoId}):`, assets.errors);
+    }
+
     this.env = {
       width: dim.width,
       height: dim.height,
       fps: this.meta.fps || 60,
       duration: Number(this.meta.duration) || 10,
       meta: this.meta,
+      baseUrl: basePath,
+      assets,
+      subtitles: this.subtitles,
     };
     this.theme = getTheme(this.meta.theme);
-    this.renderState = typeof mod.setup === 'function' ? mod.setup(this.env) : {};
+    this.renderState = typeof mod.setup === 'function' ? await mod.setup(this.env) : {};
     this.currentTime = 0;
     this.isPlaying = false;
 
@@ -180,6 +190,9 @@ export class PlayerController {
         chaptersCount: this.chapters.length,
         subtitlesCount: this.subtitles.length,
         audioCuesCount: this.audioCues.length,
+        imageAssetsCount: this.env?.assets?.imageCount ?? 0,
+        dataAssetsCount: this.env?.assets?.dataCount ?? 0,
+        assetErrors: this.env?.assets?.errors ?? [],
       }),
     };
   }
@@ -1099,6 +1112,7 @@ export class PlayerController {
           videoModule: this.videoModule,
           subtitles: this.subtitles,
           videoBaseUrl: `./videos/${this.videoId}`,
+          preloadedAssets: this.env?.assets || null,
           scale,
           burnSubtitles,
           subtitleStyle: this.subtitleMode === 'off' ? 'auto' : this.subtitleMode,

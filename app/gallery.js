@@ -4,6 +4,7 @@
  * 真實 Canvas 縮圖封面渲染、滑鼠懸停動態預覽，以及 AI 創作提示詞範本視窗。
  */
 
+import { preloadVideoAssets } from '../engine/assets.js';
 import { ASPECT_PRESETS, formatDuration, resolveVideoDimensions } from '../engine/core.js';
 import { THEME_LIST } from '../engine/themes.js';
 
@@ -349,19 +350,38 @@ export class GalleryController {
 
   async _loadVideoModule(videoMeta) {
     if (this.moduleCache.has(videoMeta.id)) return this.moduleCache.get(videoMeta.id);
-    const mod = await import(`../videos/${videoMeta.id}/video.js`);
-    const dim = resolveVideoDimensions(videoMeta);
-    const env = {
-      width: dim.width,
-      height: dim.height,
-      fps: videoMeta.fps || 60,
-      duration: videoMeta.duration || 10,
-      meta: videoMeta,
-    };
-    const state = typeof mod.setup === 'function' ? mod.setup(env) : {};
-    const entry = { mod, env, state };
-    this.moduleCache.set(videoMeta.id, entry);
-    return entry;
+
+    const loadPromise = (async () => {
+      const basePath = `./videos/${videoMeta.id}`;
+      const [fullMeta, mod, subs] = await Promise.all([
+        fetch(`${basePath}/meta.json`).then((r) => (r.ok ? r.json() : videoMeta)).catch(() => videoMeta),
+        import(`../videos/${videoMeta.id}/video.js`),
+        fetch(`${basePath}/subtitles.json`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+      ]);
+      const mergedMeta = { ...videoMeta, ...fullMeta };
+      const dim = resolveVideoDimensions(mergedMeta);
+      const assets = await preloadVideoAssets(mergedMeta, mod, basePath);
+      const env = {
+        width: dim.width,
+        height: dim.height,
+        fps: mergedMeta.fps || 60,
+        duration: mergedMeta.duration || 10,
+        meta: mergedMeta,
+        baseUrl: basePath,
+        assets,
+        subtitles: Array.isArray(subs) ? subs : [],
+      };
+      const state = typeof mod.setup === 'function' ? await mod.setup(env) : {};
+      return { mod, env, state };
+    })();
+
+    this.moduleCache.set(videoMeta.id, loadPromise);
+    try {
+      return await loadPromise;
+    } catch (err) {
+      this.moduleCache.delete(videoMeta.id);
+      throw err;
+    }
   }
 
   async _renderThumbnail(card, videoId, atTime = null) {

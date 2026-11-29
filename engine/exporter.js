@@ -3,6 +3,7 @@
  * 透過離屏 Canvas + 獨立 AudioEngine 混音串流 + MediaRecorder，同步錄製畫面、字幕與三軌音訊。
  */
 
+import { preloadVideoAssets } from './assets.js';
 import { AudioEngine } from './audio.js';
 import { drawSubtitleOverlay, getActiveSubtitle } from './subtitles.js';
 import { getTheme } from './themes.js';
@@ -30,6 +31,7 @@ export function getSupportedExportFormat() {
  * @param {object} options.videoModule - 已匯入的 video.js 模組
  * @param {Array}  options.subtitles - 字幕陣列
  * @param {string} options.videoBaseUrl - 影片資料夾基底路徑
+ * @param {object} options.preloadedAssets - 選配：播放器已預載完成之資產物件
  * @param {number} options.scale - 解析度倍率（1 = 原生，0.667 = 快速 720p）
  * @param {boolean} options.burnSubtitles - 是否燒錄字幕進畫面
  * @param {string} options.subtitleStyle - 字幕樣式
@@ -43,6 +45,7 @@ export async function exportVideoToFile({
   videoModule,
   subtitles = [],
   videoBaseUrl = '',
+  preloadedAssets = null,
   scale = 1,
   burnSubtitles = true,
   subtitleStyle = 'auto',
@@ -68,8 +71,18 @@ export async function exportVideoToFile({
   canvas.height = outH;
   const ctx = canvas.getContext('2d');
 
-  const env = { width: logicalW, height: logicalH, fps, duration, meta };
-  const state = typeof videoModule.setup === 'function' ? videoModule.setup(env) : {};
+  const assets = preloadedAssets || await preloadVideoAssets(meta, videoModule, videoBaseUrl);
+  const env = {
+    width: logicalW,
+    height: logicalH,
+    fps,
+    duration,
+    meta,
+    baseUrl: videoBaseUrl,
+    assets,
+    subtitles,
+  };
+  const state = typeof videoModule.setup === 'function' ? await videoModule.setup(env) : {};
   const theme = getTheme(meta.theme);
   const cues = videoModule.audioCues || [];
 
