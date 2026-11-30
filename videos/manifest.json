@@ -7,7 +7,7 @@
       "id": "006-climate-hygiene",
       "title": "氣候、環境與人類的清潔習慣",
       "subtitle": "從三地淋浴數據、皮膚微環境到如廁照護的科學解析",
-      "description": "4 分半鐘暖白雜誌風科普長片（階段 1 配音定軌版）：從 2014 年 Euromonitor 同口徑跨國淋浴對比開場，依序解析溫濕度與皮膚感受、美英 YouGov 調查、巴西缺水危機與日本花王冬夏泡澡轉換、冷氣除濕與美國皮膚科醫學會照護建議，並延伸至極寒設施限制、蘇格蘭惠特霍恩出土苔蘚片與肛周局部刺激機制。",
+      "description": "4 分半鐘暖白雜誌風科普長片（階段 2 進度：第 1–3 幕完整畫面完成）：從 2014 年 Euromonitor 同口徑跨國淋浴對比開場，依序解析溫濕度與皮膚感受、美英 YouGov 調查、巴西缺水危機與日本花王冬夏泡澡轉換；第 4–7 幕將於階段 3 製作。",
       "status": "draft",
       "featured": true,
       "category": "科普解說",
@@ -17,7 +17,7 @@
       "height": 1080,
       "fps": 60,
       "duration": 274.0,
-      "posterTime": 10.5,
+      "posterTime": 19.6,
       "theme": "editorial-warm",
       "hasVoiceover": true,
       "audio": {
@@ -36,7 +36,7 @@
       "generation": {
         "model": "Antigravity Agent",
         "prompt": "製作關於氣候與環境對人類衛生習慣影響的 4 至 5 分鐘配音科普影片（editorial-warm 暖白雜誌風、原聲 yunxi 旁白、atelier-breeze 原創曲庫配樂），開場以同口徑三地淋浴數據對比切入，結合使用者實選圖片、可追溯實證圖表 CSV 與皮膚醫學照護指引。",
-        "notes": "階段 1（配音定軌與可試聽骨架）：已完成 6 張實選圖 WebP 歸檔與 upload/ 清空、建立完整欄位 climate-bathing.csv、產出原聲 yunxi (+5%) 273.84s（片長 274.0s）人聲與 37 句 100% 逐字一致字幕時間碼，待使用者試聽確認聲音後接續階段 2–3 畫面製作。"
+        "notes": "階段 2（前半部第 1–3 幕完成）：已建立 charts-gfx.js 與 scenes-part1.js，實作 2014 Euromonitor 同口徑主圖與三地實景卡、CDC/AAD 雙側皮膚微環境剖面、美英 YouGov 獨立比例圖卡、巴西缺水危機前後對照、日本花王冬夏泡澡雙欄與外部 climate-bathing.csv 數據表。"
       }
     },
     {
