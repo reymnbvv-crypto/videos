@@ -29,4 +29,4 @@
 - [ ] **持續創作**：透過一級 `upload/`、預製圖文數據版型、`library/bgm/` 原創曲庫與配音工作流創作更多影片與固定旋律 BGM。
 
 ## 4. 活躍文件導航
-- [`workspace/006-climate-hygiene/PLAN.md`](workspace/006-climate-hygiene/PLAN.md) — 新長片《氣候如何暗中改寫人類的衛生習慣？》（`討論中`：4–5 分鐘配音科普，圖文＋動態圖表規格與 Checkpoint 1 對齊中）
+- [`workspace/006-climate-hygiene/PLAN.md`](workspace/006-climate-hygiene/PLAN.md) — 新長片《氣候如何暗中改寫人類的衛生習慣？》（`配音對齊中`：`editorial-warm`＋原聲 `yunxi`＋`atelier-breeze`，已定案 Checkpoint 1 與真實數據來源，待審核 Checkpoint 2 腳本與 `upload/` 選圖）
