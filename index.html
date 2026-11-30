@@ -2,14 +2,14 @@
 <html lang="zh-Hant" data-theme="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>CodeReel Studio — 程式碼影片片庫與放映室</title>
   <meta name="description" content="專為大語言模型（LLM）程式碼生成影片打造的靜態片庫、劇院播放器與管理工具，支援進度條拖曳、逐格預覽、多比例自適應、三軌混音與瀏覽器匯出。">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23E05A3A'/%3E%3Cpolygon points='12,9 24,16 12,23' fill='%23FFFDF9'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=20261130-4">
 </head>
 <body>
   <div class="app-shell">
@@ -37,7 +37,7 @@
         <div class="header-actions">
           <span class="header-stat" id="header-video-count" aria-live="polite">載入中…</span>
 
-          <button type="button" class="btn btn-ghost" id="open-prompt-modal-btn" title="檢視與複製 AI 影片創作提示詞範本">
+          <button type="button" class="btn btn-ghost" id="open-prompt-modal-btn" aria-label="AI 創作提示詞" title="檢視與複製 AI 影片創作提示詞範本">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"></path>
             </svg>
@@ -100,6 +100,6 @@
   <!-- 輕量系統通知 Toast -->
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="./app/main.js?v=20261130-3"></script>
+  <script type="module" src="./app/main.js?v=20261130-4"></script>
 </body>
 </html>

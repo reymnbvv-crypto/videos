@@ -32,6 +32,7 @@ def evaluate(ws, expression):
 def run_checks(browser, tab, target):
     evaluate(tab, """(async () => {
         while (!window.__CODEREEL_PLAYER__) await new Promise(r => setTimeout(r, 50));
+        await document.fonts.ready;
         window.player = window.__CODEREEL_APP__.player;
         window.audioEngine = player.audio;
         window.delay = ms => new Promise(r => setTimeout(r, ms));
@@ -86,13 +87,17 @@ def run_checks(browser, tab, target):
         const until = performance.now() + 1150;
         while (performance.now() < until) {}
         await nextFrame();
+        const first = sample();
+        await nextFrame();
         player.audioCues = cues;
         audioEngine.playSfx = playSfx;
-        return { ...sample(), played };
+        return { first, next: sample(), played };
     })()""")
-    assert metrics['gap'] < 0.1 and metrics['subtitle'] == metrics['expected'] == 1, metrics
+    for frame in [metrics['first'], metrics['next']]:
+        assert frame['gap'] < 0.1 and frame['subtitle'] == frame['expected'] == 1, metrics
     assert not metrics['played'], metrics
-    print(f"2× 主執行緒停頓 1.15 秒，畫面與旁白相差 {metrics['gap'] * 1000:.1f} ms，字幕正確")
+    print(f"2× 主執行緒停頓 1.15 秒，首幀與下一幀各差 "
+          f"{metrics['first']['gap'] * 1000:.1f} / {metrics['next']['gap'] * 1000:.1f} ms，字幕正確")
 
     other = command(browser, 'Target.createTarget', url='about:blank', background=True)['targetId']
     for seconds, rate in [(5, 2), (30, 1)]:

@@ -261,7 +261,7 @@ export class PlayerController {
     this.container.innerHTML = `
       <div class="player-topbar">
         <div class="player-topbar-left">
-          <button type="button" class="btn" id="back-to-gallery-btn">
+          <button type="button" class="btn" id="back-to-gallery-btn" aria-label="返回片庫" title="返回片庫">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg>
             <span>返回片庫</span>
           </button>
@@ -292,7 +292,7 @@ export class PlayerController {
         <!-- 左側：放映舞台與精準控制列 -->
         <div class="stage-column">
           <div class="stage-viewport" id="stage-viewport">
-            <div class="theater-frame ${isPortrait ? 'is-portrait' : ''}" id="theater-frame">
+            <div class="theater-frame ${isPortrait ? 'is-portrait' : ''}" id="theater-frame" style="--video-ratio:${this.env.width / this.env.height}">
               <canvas class="player-canvas" id="player-canvas" aria-label="影片播放畫布"></canvas>
               <div class="stage-play-overlay is-visible" id="stage-play-overlay">
                 <div class="stage-play-circle">
@@ -349,25 +349,29 @@ export class PlayerController {
                     <option value="off">字幕：關閉</option>
                   </select>
 
-                  <button type="button" class="btn btn-sm ${this.loop ? 'btn-star is-active' : ''}" id="loop-toggle-btn" title="循環播放">循環</button>
+                  <button type="button" class="btn btn-sm ${this.loop ? 'btn-star is-active' : ''}" id="loop-toggle-btn" aria-pressed="${this.loop}" title="循環播放">循環</button>
 
                   <div class="mixer-anchor">
-                    <button type="button" class="btn btn-sm" id="mixer-toggle-btn" title="三軌音量、BGM 即時試配與靜音 (M)">音量 / BGM</button>
-                    <div class="mixer-popover hidden" id="mixer-popover">
+                    <button type="button" class="btn btn-sm" id="mixer-toggle-btn" aria-controls="mixer-popover" aria-expanded="false" title="三軌音量、BGM 即時試配與靜音 (M)">音量 / BGM</button>
+                    <div class="mixer-popover hidden" id="mixer-popover" role="region" aria-labelledby="mixer-title">
+                      <div class="mixer-panel-head">
+                        <strong id="mixer-title">混音器</strong>
+                        <button type="button" class="btn btn-sm" id="mixer-close-btn" aria-label="關閉混音器">關閉</button>
+                      </div>
                       <div class="mixer-row">
-                        <div class="mixer-row-head"><span>總音量</span><span id="vol-master-val">90%</span></div>
+                        <div class="mixer-row-head"><label for="vol-master">總音量</label><span id="vol-master-val">90%</span></div>
                         <input type="range" id="vol-master" min="0" max="1" step="0.05" value="0.9">
                       </div>
                       <div class="mixer-row">
-                        <div class="mixer-row-head"><span>程式音效 (SFX)</span><span id="vol-sfx-val">85%</span></div>
+                        <div class="mixer-row-head"><label for="vol-sfx">程式音效 (SFX)</label><span id="vol-sfx-val">85%</span></div>
                         <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="0.85">
                       </div>
                       <div class="mixer-row">
-                        <div class="mixer-row-head"><span>背景音樂 (BGM)</span><span id="vol-bgm-val">35%</span></div>
+                        <div class="mixer-row-head"><label for="vol-bgm">背景音樂 (BGM)</label><span id="vol-bgm-val">35%</span></div>
                         <input type="range" id="vol-bgm" min="0" max="1" step="0.05" value="0.35">
                       </div>
                       <div class="mixer-row">
-                        <div class="mixer-row-head"><span>人聲旁白 ${this.audio.hasVoiceover() ? '' : (this.meta.hasVoiceover ? '(載入失敗)' : '(無音軌)')}</span><span id="vol-voice-val">100%</span></div>
+                        <div class="mixer-row-head"><label for="vol-voice">人聲旁白 ${this.audio.hasVoiceover() ? '' : (this.meta.hasVoiceover ? '(載入失敗)' : '(無音軌)')}</label><span id="vol-voice-val">100%</span></div>
                         <input type="range" id="vol-voice" min="0" max="1" step="0.05" value="1" ${this.audio.hasVoiceover() ? '' : 'disabled'}>
                       </div>
 
@@ -435,7 +439,7 @@ export class PlayerController {
       </div>
     `;
 
-    this.renderInspectorTab();
+    this.switchTab(this.activeTab);
   }
 
   bindEvents() {
@@ -480,19 +484,16 @@ export class PlayerController {
 
     q('#loop-toggle-btn').addEventListener('click', (e) => {
       this.loop = !this.loop;
+      e.currentTarget.setAttribute('aria-pressed', String(this.loop));
       e.currentTarget.classList.toggle('btn-star', this.loop);
       e.currentTarget.classList.toggle('is-active', this.loop);
     });
 
     // 三軌音量與即時試配 BGM 浮層
-    const mixerBtn = q('#mixer-toggle-btn');
-    const mixerPop = q('#mixer-popover');
-    mixerBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      mixerPop.classList.toggle('hidden');
-      if (mixerPop.classList.contains('hidden')) this._scheduleHudAutoHide();
-      else this._clearHudHideTimer();
+    q('#mixer-toggle-btn').addEventListener('click', () => {
+      this._setMixerOpen(q('#mixer-popover').classList.contains('hidden'));
     });
+    q('#mixer-close-btn').addEventListener('click', () => this._setMixerOpen(false, true));
 
     const bindVol = (id, track, valId) => {
       const slider = q(id);
@@ -561,7 +562,7 @@ export class PlayerController {
       const ch = this._getChapterAt(time);
       const tc = formatTimecode(time, this.env.fps).text;
       tooltip.innerHTML = `<span class="tt-time">${tc}</span>${ch ? escapeHtml(ch.title) : ''}`;
-      tooltip.style.left = `${clamp(ratio * 100, 6, 94)}%`;
+      tooltip.style.setProperty('--seek-position', `${clamp(ratio * 100, 6, 94)}%`);
       tooltip.classList.remove('hidden');
     };
 
@@ -584,10 +585,11 @@ export class PlayerController {
       this.seek(time);
     });
 
-    const endDrag = () => {
+    const endDrag = (e) => {
       if (!this.isDragging) return;
       this.isDragging = false;
       scrubber.classList.remove('is-dragging');
+      if (e.pointerType !== 'mouse') tooltip.classList.add('hidden');
       if (this.wasPlayingBeforeDrag) this.play();
       this._scheduleHudAutoHide();
     };
@@ -612,17 +614,34 @@ export class PlayerController {
   _handleDocClick(e) {
     const mixerPop = this.container.querySelector('#mixer-popover');
     if (mixerPop && !mixerPop.classList.contains('hidden') && !e.target.closest('.mixer-anchor')) {
-      mixerPop.classList.add('hidden');
+      this._setMixerOpen(false);
+    }
+  }
+
+  _setMixerOpen(open, restoreFocus = false) {
+    const button = this.container.querySelector('#mixer-toggle-btn');
+    this.container.querySelector('#mixer-popover').classList.toggle('hidden', !open);
+    button.setAttribute('aria-expanded', String(open));
+    if (open) {
+      this._clearHudHideTimer();
+      this.container.querySelector('#mixer-close-btn').focus({ preventScroll: true });
+    } else {
+      if (restoreFocus) button.focus({ preventScroll: true });
       this._scheduleHudAutoHide();
     }
   }
 
   _handleKeyDown(e) {
+    if (e.key === 'Escape' && this.container.querySelector('#mixer-toggle-btn')?.getAttribute('aria-expanded') === 'true') {
+      e.preventDefault();
+      this._setMixerOpen(false, true);
+      return;
+    }
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
     if (!document.querySelector('#export-modal')?.classList.contains('hidden')) return;
     if (!document.querySelector('#prompt-modal')?.classList.contains('hidden')) return;
 
-    if (e.code === 'Space') {
+    if (e.code === 'Space' && document.activeElement?.tagName !== 'BUTTON') {
       e.preventDefault();
       this.togglePlay();
       if (this.isFullscreen) this._showFullscreenHud();
@@ -659,11 +678,11 @@ export class PlayerController {
     if (!frame || !canvas) return;
 
     const resize = () => {
-      const rect = frame.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const scale = Math.min(rect.width / this.env.width, rect.height / this.env.height);
-      const cssW = Math.max(160, Math.floor(this.env.width * scale));
-      const cssH = Math.max(120, Math.floor(this.env.height * scale));
+      const scale = Math.min(frame.clientWidth / this.env.width, frame.clientHeight / this.env.height);
+      if (scale <= 0) return;
+      const cssW = this.env.width * scale;
+      const cssH = this.env.height * scale;
       canvas.style.width = `${cssW}px`;
       canvas.style.height = `${cssH}px`;
 
@@ -752,7 +771,7 @@ export class PlayerController {
     this._scheduleTick();
   }
 
-  play() {
+  async play() {
     if (this.isPlaying) return;
     if (this.currentTime >= this.env.duration) this.currentTime = 0;
     this.isPlaying = true;
@@ -1004,11 +1023,16 @@ export class PlayerController {
       const nextIdx = activeSub ? activeSub.index : -1;
       if (nextIdx !== this.lastActiveSubIndex) {
         this.lastActiveSubIndex = nextIdx;
-        this.container.querySelectorAll('[data-sub-index]').forEach((el) => {
-          const isCur = Number(el.dataset.subIndex) === nextIdx;
-          el.classList.toggle('is-active', isCur);
-          if (isCur && this.isPlaying) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        });
+        const list = this.container.querySelector('#inspector-body');
+        list.querySelector('[data-sub-index].is-active')?.classList.remove('is-active');
+        const active = list.querySelector(`[data-sub-index="${nextIdx}"]`);
+        active?.classList.add('is-active');
+        if (active && this.isPlaying) {
+          const panel = list.getBoundingClientRect();
+          const row = active.getBoundingClientRect();
+          if (row.top < panel.top) list.scrollTop += row.top - panel.top;
+          else if (row.bottom > panel.bottom) list.scrollTop += row.bottom - panel.bottom;
+        }
       }
     } else if (this.activeTab === 'chapters') {
       const nextChIdx = ch ? ch.index : -1;
