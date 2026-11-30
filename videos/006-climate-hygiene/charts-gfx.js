@@ -227,11 +227,12 @@ export function drawUnifiedHorizontalBars(ctx, x, y, w, h, {
       ctx.fill();
     }
 
-    // 數值文字（依進度跳動至目標值，保留「約」字樣）
-    const shownNum = Math.round(item.value * p);
-    const numStr = `${item.prefix || ''}${shownNum} ${item.suffix || '次'}`;
+    // 數值文字（未揭曉前以柔和「—」佔位，展開後依進度跳動至目標值並保留「約」字樣）
+    const numStr = p > 0.01
+      ? `${item.prefix || ''}${Math.round(item.value * p)} ${item.suffix || '次'}`
+      : '—';
     ctx.font = `800 25px ${FONT_FAMILIES.mono}`;
-    ctx.fillStyle = item.color;
+    ctx.fillStyle = p > 0.01 ? item.color : withAlpha(PALETTE.muted, 0.55);
     ctx.textAlign = 'left';
     ctx.fillText(numStr, chartX + chartW + 20, cy);
 

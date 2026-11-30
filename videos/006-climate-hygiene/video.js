@@ -138,7 +138,7 @@ export function render(ctx, t, env, state) {
   const { theme, timeline, particles } = state;
   const safe = getSafeArea(width, height);
   state.safe = safe;
-  const scene = timeline.getState(t, 0.36, 0.36);
+  const scene = timeline.getState(t, t < 1.0 ? 0 : 0.36, 0.36);
 
   drawThemeBackground(ctx, width, height, theme, t);
   drawAmbientParticles(ctx, width, height, particles, t, { theme, alpha: 0.18 });

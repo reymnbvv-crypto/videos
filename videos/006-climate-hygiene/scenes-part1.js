@@ -145,7 +145,7 @@ export function renderScene01Hook(ctx, t, scene, env, state) {
       rightTag: '2014 Euromonitor · 同口徑調查',
       accent: PALETTE.warm,
       theme,
-      enter: clamp(scene.localTime / 0.5),
+      enter: clamp(0.88 + scene.localTime / 0.4),
     });
 
     // 上半部：三張等寬實景統計卡（每張寬 525px ≤ 原圖寬度，極致銳利）
@@ -160,7 +160,7 @@ export function renderScene01Hook(ctx, t, scene, env, state) {
         name: '巴西 Brazil',
         stat: '約 12 次／週',
         color: PALETTE.warm,
-        revealAt: 0.5,
+        revealAt: 0.45,
         statAt: 11.2,
         active: t >= 7.7 && t < 15.4,
       },
@@ -169,7 +169,7 @@ export function renderScene01Hook(ctx, t, scene, env, state) {
         name: '美國 United States',
         stat: '約 7 次／週',
         color: PALETTE.amber,
-        revealAt: 0.72,
+        revealAt: 0.68,
         statAt: 16.0,
         active: t >= 15.4 && t < 18.0,
       },
@@ -178,7 +178,7 @@ export function renderScene01Hook(ctx, t, scene, env, state) {
         name: '英國 United Kingdom',
         stat: '約 5 次／週',
         color: PALETTE.cool,
-        revealAt: 0.94,
+        revealAt: 0.90,
         statAt: 18.2,
         active: t >= 18.0 && t < 21.0,
       },
@@ -186,8 +186,9 @@ export function renderScene01Hook(ctx, t, scene, env, state) {
 
     countries.forEach((c, idx) => {
       const cx = safe.x + idx * (cardW + cardGap);
-      const ent = ease.outCubic(clamp((t - c.revealAt) / 0.55));
-      const cy = topY + lerp(22, 0, ent);
+      const rev = ease.outCubic(clamp((t - c.revealAt) / 0.55));
+      const ent = lerp(0.86, 1.0, rev);
+      const cy = topY + lerp(10, 0, rev);
       const isAnyFocused = t >= 7.7 && t < 19.3;
       const cardDim = isAnyFocused && !c.active ? 0.84 : 1.0;
 
@@ -690,7 +691,7 @@ function drawBeat3A_US(ctx, t, x, y, w, h, { imgs, theme }) {
   });
 
   ctx.save();
-  ctx.globalAlpha *= clamp((t - 85.8) / 0.6);
+  ctx.globalAlpha *= clamp((t - 86.55) / 0.45);
   drawProgressRing(ctx, r2X, ringY, 96, 0.71 * p71, {
     theme,
     color: PALETTE.warm,
@@ -700,16 +701,19 @@ function drawBeat3A_US(ctx, t, x, y, w, h, { imgs, theme }) {
   });
   ctx.restore();
 
-  // 下方對比說明框
+  // 下方對比說明框（依旁白節拍分句揭曉，不提前劇透 71%）
   const boxY = y + 462;
   const boxH = h - 492;
   roundRectPath(ctx, rightX + pad, boxY, rightW - pad * 2, boxH, 16);
   ctx.fillStyle = PALETTE.paperDeep;
   ctx.fill();
 
+  const summaryText = t >= 86.65
+    ? '在 2014 年 YouGov 調查的 **1,169 名**美國成人中，**66%** 表示每天至少淋浴或泡澡一次；其中南部調查地區受訪者為 **71%**。'
+    : '在 2014 年 YouGov 調查的 **1,169 名**美國成人中，**66%** 表示每天至少淋浴或泡澡一次。';
   drawWrappedText(
     ctx,
-    '在 2014 年 YouGov 調查的 **1,169 名**美國成人中，**66%** 表示每天至少淋浴或泡澡一次；其中南部調查地區受訪者為 **71%**。',
+    summaryText,
     rightX + pad + 22,
     boxY + 22,
     rightW - pad * 2 - 44,

@@ -2,7 +2,7 @@
   "id": "006-climate-hygiene",
   "title": "氣候、環境與人類的清潔習慣",
   "subtitle": "從三地淋浴數據、皮膚微環境到如廁照護的科學解析",
-  "description": "4 分半鐘暖白雜誌風科普長片（全 7 幕畫面完成）：從 2014 年 Euromonitor 同口徑跨國淋浴對比開場，依序解析溫濕度與皮膚感受、美英 YouGov、巴西缺水與日本花王調查、冷氣除濕與 AAD 照護指引，並延伸至極寒設施限制、蘇格蘭惠特霍恩出土苔蘚片與肛周局部刺激機制。",
+  "description": "4 分半鐘暖白雜誌風科普長片：從 2014 年 Euromonitor 同口徑跨國淋浴對比開場，依序解析溫濕度與皮膚感受、美英 YouGov、巴西缺水與日本花王調查、冷氣除濕與 AAD 照護指引，並延伸至極寒設施限制、蘇格蘭惠特霍恩出土苔蘚片與肛周局部刺激機制。",
   "status": "draft",
   "featured": true,
   "category": "科普解說",
@@ -83,6 +83,6 @@
   "generation": {
     "model": "Antigravity Agent",
     "prompt": "製作關於氣候與環境對人類衛生習慣影響的 4 至 5 分鐘配音科普影片（editorial-warm 暖白雜誌風、原聲 yunxi 旁白、atelier-breeze 原創曲庫配樂），開場以同口徑三地淋浴數據對比切入，結合使用者實選圖片、可追溯實證圖表 CSV 與皮膚醫學照護指引。",
-    "notes": "階段 3（全 7 幕完整畫面完成）：串接 charts-gfx.js、scenes-part1.js 與 scenes-part2.js，補齊第 4 幕冷氣進出與台灣冬季／Harvard Health／AAD 三步驟照護、第 5 幕極寒營地設施限制與惠特霍恩苔蘚片考古檔案、第 6 幕肛周雙重刺激臨床圖解、第 7 幕日常三原則收束與全片 51 組精細對拍音效點。"
+    "notes": "全 7 幕（274.0s）階段 4 整合精修完成（待驗收）：整合 6 張 WebP 實景素材、13 筆完整來源 climate-bathing.csv、原聲 yunxi (+5%) 37 句 100% 逐字一致旁白與字幕、atelier-breeze 原創曲庫配樂、charts-gfx.js／scenes-part1.js／scenes-part2.js、51 組精細對拍音效與第 0 幀開場定格優化。"
   }
 }
