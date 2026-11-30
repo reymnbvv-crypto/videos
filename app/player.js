@@ -5,7 +5,7 @@
  * Prompt 與原始碼檢視，以及瀏覽器端一鍵錄製匯出。
  */
 
-import { preloadVideoAssets } from '../engine/assets.js';
+import { fetchWithRetry, importVideoModule, preloadVideoAssets } from '../engine/assets.js?v=20261130-1';
 import { AudioEngine, BGM_PRESETS, loadBgmCatalog, resolveBgmLabel } from '../engine/audio.js';
 import { clamp, formatTimecode, resolveVideoDimensions } from '../engine/core.js';
 import { exportVideoToFile, getSupportedExportFormat } from '../engine/exporter.js';
@@ -63,6 +63,7 @@ export class PlayerController {
     this.lastActiveSubIndex = -2;
     this.lastActiveChapterIndex = -2;
     this.exportAbortController = null;
+    this._mountToken = 0;
 
     this.isFullscreen = false;
     this.hudHideTimer = null;
@@ -74,8 +75,9 @@ export class PlayerController {
     this._onFullscreenChange = this._handleFullscreenChange.bind(this);
   }
 
-  async mount(videoId) {
+  async mount(videoId, { forceFresh = false } = {}) {
     this.destroy();
+    const token = ++this._mountToken;
     this.videoId = videoId;
     const baseMeta = this.app.videos.find((v) => v.id === videoId);
     if (!baseMeta) {
@@ -90,65 +92,105 @@ export class PlayerController {
       return;
     }
 
-    const basePath = `./videos/${videoId}`;
-    // 並行載入完整 meta、video.js、字幕、原始碼文字與全站 BGM 曲庫清單
-    const [fullMeta, mod, subs, rawVideoJs, rawMetaJson, bgmCatalog] = await Promise.all([
-      fetch(`${basePath}/meta.json`).then((r) => (r.ok ? r.json() : baseMeta)).catch(() => baseMeta),
-      import(`../videos/${videoId}/video.js`),
-      fetch(`${basePath}/subtitles.json`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
-      fetch(`${basePath}/video.js`).then((r) => (r.ok ? r.text() : '')).catch(() => ''),
-      fetch(`${basePath}/meta.json`).then((r) => (r.ok ? r.text() : JSON.stringify(baseMeta, null, 2))).catch(() => ''),
-      loadBgmCatalog(),
-    ]);
+    // 載入模組與音軌期間立即顯示友善進度畫面，避免長時間或異常時出現空白頁
+    this.container.innerHTML = `
+      <div class="empty-state">
+        <h2>正在載入影片：${escapeHtml(baseMeta.title)}</h2>
+        <p>正在預載畫布分鏡、素材與音軌，請稍候…</p>
+      </div>
+    `;
 
-    this.meta = { ...baseMeta, ...fullMeta };
-    this.videoModule = mod;
-    this.subtitles = Array.isArray(subs) ? subs : [];
-    this.chapters = Array.isArray(mod.chapters) ? mod.chapters : [];
-    this.audioCues = Array.isArray(mod.audioCues) ? mod.audioCues : [];
-    this.sourceFiles = { videoJs: rawVideoJs, metaJson: rawMetaJson };
-    this.bgmCatalog = bgmCatalog || { tracks: [] };
+    try {
+      const basePath = `./videos/${videoId}`;
+      const baseCacheKey = this.app.getVideoCacheKey ? this.app.getVideoCacheKey(baseMeta) : '';
+      const cacheKey = forceFresh ? `${baseCacheKey}-${Date.now()}` : baseCacheKey;
 
-    const dim = resolveVideoDimensions(this.meta);
-    this.meta.width = dim.width;
-    this.meta.height = dim.height;
-    this.meta.aspectRatio = dim.aspectRatio;
+      // 並行載入完整 meta、video.js（含版本快取鍵與瞬斷重試）、字幕、原始碼文字與全站 BGM 曲庫清單
+      const [fullMeta, mod, subs, rawVideoJs, rawMetaJson, bgmCatalog] = await Promise.all([
+        fetchWithRetry(`${basePath}/meta.json`).then((r) => (r.ok ? r.json() : baseMeta)).catch(() => baseMeta),
+        importVideoModule(videoId, { cacheKey }),
+        fetchWithRetry(`${basePath}/subtitles.json`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+        fetchWithRetry(`${basePath}/video.js`).then((r) => (r.ok ? r.text() : '')).catch(() => ''),
+        fetchWithRetry(`${basePath}/meta.json`).then((r) => (r.ok ? r.text() : JSON.stringify(baseMeta, null, 2))).catch(() => ''),
+        loadBgmCatalog(),
+      ]);
+      if (token !== this._mountToken) return;
 
-    const assets = await preloadVideoAssets(this.meta, mod, basePath);
-    if (assets.errors.length) {
-      console.error(`影片素材載入異常 (${videoId}):`, assets.errors);
+      this.meta = { ...baseMeta, ...fullMeta };
+      this.videoModule = mod;
+      this.subtitles = Array.isArray(subs) ? subs : [];
+      this.chapters = Array.isArray(mod.chapters) ? mod.chapters : [];
+      this.audioCues = Array.isArray(mod.audioCues) ? mod.audioCues : [];
+      this.sourceFiles = { videoJs: rawVideoJs, metaJson: rawMetaJson };
+      this.bgmCatalog = bgmCatalog || { tracks: [] };
+
+      const dim = resolveVideoDimensions(this.meta);
+      this.meta.width = dim.width;
+      this.meta.height = dim.height;
+      this.meta.aspectRatio = dim.aspectRatio;
+
+      const assets = await preloadVideoAssets(this.meta, mod, basePath);
+      if (token !== this._mountToken) return;
+      if (assets.errors.length) {
+        console.error(`影片素材載入異常 (${videoId}):`, assets.errors);
+      }
+
+      this.env = {
+        width: dim.width,
+        height: dim.height,
+        fps: this.meta.fps || 60,
+        duration: Number(this.meta.duration) || 10,
+        meta: this.meta,
+        baseUrl: basePath,
+        assets,
+        subtitles: this.subtitles,
+      };
+      this.theme = getTheme(this.meta.theme);
+      this.renderState = typeof mod.setup === 'function' ? await mod.setup(this.env) : {};
+      if (token !== this._mountToken) return;
+      this.currentTime = 0;
+      this.isPlaying = false;
+
+      this.audio = new AudioEngine({ outputToSpeakers: true });
+      this.audio.setVoiceSegments(this.subtitles);
+      await this.audio.configure(this.meta.audio || {}, basePath);
+      if (token !== this._mountToken) {
+        this.audio?.destroy();
+        return;
+      }
+
+      this.renderLayout();
+      this.bindEvents();
+      this._setupCanvasSizing();
+      this.renderFrame(0);
+      this._syncReadout();
+      this._syncFullscreenUI();
+      this._syncBgmOverrideUI();
+      this._exposeQaHook();
+    } catch (err) {
+      if (token !== this._mountToken) return;
+      console.error(`影片載入失敗 (${videoId}):`, err);
+      const detail = err?.message ? String(err.message) : String(err || '未知錯誤');
+      this.container.innerHTML = `
+        <div class="empty-state">
+          <h2>影片載入失敗（${escapeHtml(baseMeta.title)}）</h2>
+          <p>可能是網站剛更新部署、瀏覽器仍保留舊快取或網路短暫中斷。請點下方「強制重新載入」重試。</p>
+          <p style="font-family: var(--font-mono); font-size: 12px; opacity: 0.75; word-break: break-all;">${escapeHtml(detail)}</p>
+          <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px;">
+            <button type="button" class="btn btn-primary" id="player-retry-btn">強制重新載入</button>
+            <button type="button" class="btn" id="player-error-back-btn">返回片庫</button>
+          </div>
+        </div>
+      `;
+      this.container.querySelector('#player-retry-btn')?.addEventListener('click', () => {
+        this.mount(videoId, { forceFresh: true });
+      });
+      this.container.querySelector('#player-error-back-btn')?.addEventListener('click', () => this.app.navigateHome());
     }
-
-    this.env = {
-      width: dim.width,
-      height: dim.height,
-      fps: this.meta.fps || 60,
-      duration: Number(this.meta.duration) || 10,
-      meta: this.meta,
-      baseUrl: basePath,
-      assets,
-      subtitles: this.subtitles,
-    };
-    this.theme = getTheme(this.meta.theme);
-    this.renderState = typeof mod.setup === 'function' ? await mod.setup(this.env) : {};
-    this.currentTime = 0;
-    this.isPlaying = false;
-
-    this.audio = new AudioEngine({ outputToSpeakers: true });
-    this.audio.setVoiceSegments(this.subtitles);
-    await this.audio.configure(this.meta.audio || {}, basePath);
-
-    this.renderLayout();
-    this.bindEvents();
-    this._setupCanvasSizing();
-    this.renderFrame(0);
-    this._syncReadout();
-    this._syncFullscreenUI();
-    this._syncBgmOverrideUI();
-    this._exposeQaHook();
   }
 
   destroy() {
+    this._mountToken++;
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;

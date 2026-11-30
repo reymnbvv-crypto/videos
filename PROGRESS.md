@@ -24,6 +24,7 @@
   - **純淨曲庫試聽與即時試配 UI**：新增 `#/bgm` 獨立純淨曲庫試聽分頁（`app/bgm-library.js`）、頂部 `片庫 / BGM 曲庫` 切換、播放器混音器即時試配選單與「↩ 還原原片」按鈕，並升級 `scripts/verify.py` 與全套規範文件（`AGENTS.md`/`docs/DIRECTOR.md`/`docs/BGM.md`/`workspace/README.md`/`README.md`）。
   - **新系統功能示範校準片 `005-media-bgm-showcase` 正式結案（完成）**：實戰走完 `upload/` 轉檔清空流程，以原聲 `yunxi`（56.5s）＋《海洋紀年》原創 BGM 完整展示 3 張寫實船艦圖、外部 `vessels.csv` 逐列高亮表、標註引線與全部 6 套版型，獲使用者確認後已刪除臨時工作區並補齊 `videos/005-media-bgm-showcase/README.md`。
 - **`006-climate-hygiene` 階段 1–2 完成（進行中）**：已完成 6 張 WebP 歸檔與清空 `upload/`、13 筆完整來源 `climate-bathing.csv`、`yunxi (+5%)` 274.0s 定軌與 37 句逐字字幕，並實作 `charts-gfx.js` 與 `scenes-part1.js`（第 1–3 幕同口徑主圖、CDC/AAD 雙側皮膚剖面、美英 YouGov、巴西缺水與花王雙欄＋CSV 總表）。
+- **GitHub Pages 模組防快取與載入容錯強化（完成）**：新增 `.nojekyll` 停用 Jekyll 慢速建置；於 `engine/assets.js` 加入 `computeVideoCacheKey`、`fetchWithRetry` 與 `importVideoModule`（防 `max-age=600` 舊快取與部署期瞬斷 404/503 造成 ES Module 永久失敗）；升級 `app/gallery.js`、`app/player.js` 與 `app/main.js` 補上載入提示、競態防護與錯誤強制重載介面。
 
 ## 3. 進行中與待辦事項（Next Steps）
 - [ ] **`006-climate-hygiene` 階段 3–4**：待使用者檢視第 1–3 幕確認後，實作第 4–7 幕（`scenes-part2.js`）與全片 QA 總驗收。

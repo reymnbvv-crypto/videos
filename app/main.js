@@ -3,10 +3,11 @@
  * 負責狀態持久化（主題 / 收藏 / 狀態覆寫）、載入片庫 manifest、Hash 路由與全域彈窗控制。
  */
 
+import { computeVideoCacheKey, fetchWithRetry } from '../engine/assets.js?v=20261130-1';
 import { loadBgmCatalog } from '../engine/audio.js';
 import { BgmLibraryController } from './bgm-library.js';
-import { GalleryController, renderPromptModalContent } from './gallery.js';
-import { PlayerController } from './player.js';
+import { GalleryController, renderPromptModalContent } from './gallery.js?v=20261130-1';
+import { PlayerController } from './player.js?v=20261130-1';
 
 const STORAGE_KEYS = {
   theme: 'codereel:theme',
@@ -17,6 +18,7 @@ const STORAGE_KEYS = {
 class CodeReelApp {
   constructor() {
     this.videos = [];
+    this.manifestUpdatedAt = '';
     this.bgmTracks = [];
     this.favorites = new Set(this._readJsonStorage(STORAGE_KEYS.favorites, []));
     this.statusOverrides = this._readJsonStorage(STORAGE_KEYS.statusOverrides, {});
@@ -90,9 +92,10 @@ class CodeReelApp {
   async loadManifest() {
     const statEl = document.querySelector('#header-video-count');
     try {
-      const res = await fetch('./videos/manifest.json', { cache: 'no-store' });
+      const res = await fetchWithRetry('./videos/manifest.json', { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      this.manifestUpdatedAt = data.updatedAt || '';
       this.videos = Array.isArray(data.videos) ? data.videos : [];
       statEl.textContent = `${this.videos.length} 部作品`;
     } catch (err) {
@@ -101,6 +104,10 @@ class CodeReelApp {
       statEl.textContent = '片庫載入失敗';
       this.showToast('無法載入 videos/manifest.json，請確認透過 HTTP 伺服器開啟。');
     }
+  }
+
+  getVideoCacheKey(videoMeta) {
+    return computeVideoCacheKey(videoMeta, this.manifestUpdatedAt);
   }
 
   isFavorite(id) {
@@ -152,33 +159,38 @@ class CodeReelApp {
     const videoMatch = hash.match(/^#\/video\/([^/?#]+)/);
     const isBgm = /^#\/bgm(?:\/|\?|#|$)/.test(hash);
 
-    if (videoMatch) {
-      const videoId = decodeURIComponent(videoMatch[1]);
-      this.gallery.destroy();
-      this.bgmLibrary.destroy();
-      this.galleryEl.classList.add('hidden');
-      this.bgmEl.classList.add('hidden');
-      this.playerEl.classList.remove('hidden');
-      this._syncHeaderNav('video');
-      await this.player.mount(videoId);
-      window.scrollTo({ top: 0, behavior: 'instant' });
-    } else if (isBgm) {
-      this.player.destroy();
-      this.gallery.destroy();
-      this.playerEl.classList.add('hidden');
-      this.galleryEl.classList.add('hidden');
-      this.bgmEl.classList.remove('hidden');
-      this._syncHeaderNav('bgm');
-      await this.bgmLibrary.mount();
-      window.scrollTo({ top: 0, behavior: 'instant' });
-    } else {
-      this.player.destroy();
-      this.bgmLibrary.destroy();
-      this.playerEl.classList.add('hidden');
-      this.bgmEl.classList.add('hidden');
-      this.galleryEl.classList.remove('hidden');
-      this._syncHeaderNav('gallery');
-      this.gallery.mount();
+    try {
+      if (videoMatch) {
+        const videoId = decodeURIComponent(videoMatch[1]);
+        this.gallery.destroy();
+        this.bgmLibrary.destroy();
+        this.galleryEl.classList.add('hidden');
+        this.bgmEl.classList.add('hidden');
+        this.playerEl.classList.remove('hidden');
+        this._syncHeaderNav('video');
+        await this.player.mount(videoId);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      } else if (isBgm) {
+        this.player.destroy();
+        this.gallery.destroy();
+        this.playerEl.classList.add('hidden');
+        this.galleryEl.classList.add('hidden');
+        this.bgmEl.classList.remove('hidden');
+        this._syncHeaderNav('bgm');
+        await this.bgmLibrary.mount();
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      } else {
+        this.player.destroy();
+        this.bgmLibrary.destroy();
+        this.playerEl.classList.add('hidden');
+        this.bgmEl.classList.add('hidden');
+        this.galleryEl.classList.remove('hidden');
+        this._syncHeaderNav('gallery');
+        this.gallery.mount();
+      }
+    } catch (err) {
+      console.error('路由切換失敗:', err);
+      this.showToast('頁面載入發生異常，請重新整理再試。');
     }
   }
 

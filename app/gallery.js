@@ -4,7 +4,7 @@
  * 真實 Canvas 縮圖封面渲染、滑鼠懸停動態預覽，以及 AI 創作提示詞範本視窗。
  */
 
-import { preloadVideoAssets } from '../engine/assets.js';
+import { fetchWithRetry, importVideoModule, preloadVideoAssets } from '../engine/assets.js?v=20261130-1';
 import { ASPECT_PRESETS, formatDuration, resolveVideoDimensions } from '../engine/core.js';
 import { THEME_LIST } from '../engine/themes.js';
 
@@ -353,10 +353,11 @@ export class GalleryController {
 
     const loadPromise = (async () => {
       const basePath = `./videos/${videoMeta.id}`;
+      const cacheKey = this.app.getVideoCacheKey ? this.app.getVideoCacheKey(videoMeta) : '';
       const [fullMeta, mod, subs] = await Promise.all([
-        fetch(`${basePath}/meta.json`).then((r) => (r.ok ? r.json() : videoMeta)).catch(() => videoMeta),
-        import(`../videos/${videoMeta.id}/video.js`),
-        fetch(`${basePath}/subtitles.json`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+        fetchWithRetry(`${basePath}/meta.json`).then((r) => (r.ok ? r.json() : videoMeta)).catch(() => videoMeta),
+        importVideoModule(videoMeta.id, { cacheKey }),
+        fetchWithRetry(`${basePath}/subtitles.json`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
       ]);
       const mergedMeta = { ...videoMeta, ...fullMeta };
       const dim = resolveVideoDimensions(mergedMeta);
@@ -409,6 +410,18 @@ export class GalleryController {
       ctx.restore();
     } catch (err) {
       console.error(`縮圖渲染失敗 (${videoId}):`, err);
+      const cw = 560;
+      const ch = 315;
+      canvas.width = cw;
+      canvas.height = ch;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#1b1917';
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.fillStyle = '#d6cfc4';
+      ctx.font = '600 18px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('預覽載入失敗，點擊開啟可重新嘗試', cw / 2, ch / 2);
     }
   }
 

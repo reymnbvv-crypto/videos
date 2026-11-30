@@ -68,8 +68,78 @@ export function parseCSV(text) {
   return { headers, rows, records };
 }
 
-/** 載入並解碼單張圖片（同源優先，失敗不拋出致命例外但記錄錯誤以供回退與驗證） */
-export async function loadImageAsset(spec, baseUrl = '') {
+/** 計算單支影片的決定性版本短雜湊（供動態 import 防 10 分鐘 GitHub Pages 舊快取） */
+export function computeVideoCacheKey(meta = {}, manifestUpdatedAt = '') {
+  const seed = [
+    manifestUpdatedAt || '',
+    meta?.id || '',
+    meta?.status || '',
+    meta?.duration ?? '',
+    meta?.posterTime ?? '',
+    meta?.description || '',
+    meta?.generation?.notes || '',
+    meta?.audio?.bgm?.track || meta?.audio?.bgm?.preset || '',
+  ].join('|');
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+}
+
+/** 具備瞬斷自動重試（502/503/504/429 或網路錯誤）的 fetch 封裝，預設繞過過期瀏覽器快取 */
+export async function fetchWithRetry(url, options = {}, { retries = 2, retryDelayMs = 450 } = {}) {
+  const opts = { cache: 'no-store', ...options };
+  let lastError = null;
+  let lastResponse = null;
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const targetUrl = attempt === 0
+        ? url
+        : `${url}${url.includes('?') ? '&' : '?'}retry=${Date.now()}-${attempt}`;
+      const res = await fetch(targetUrl, opts);
+      if (res.ok || ![429, 502, 503, 504].includes(res.status) || attempt === retries) {
+        return res;
+      }
+      lastResponse = res;
+    } catch (err) {
+      lastError = err;
+      if (attempt === retries) throw err;
+    }
+    await new Promise((r) => setTimeout(r, retryDelayMs * (attempt + 1)));
+  }
+
+  if (lastResponse) return lastResponse;
+  throw lastError || new Error(`Fetch 失敗：${url}`);
+}
+
+/**
+ * 動態載入影片模組（支援版本快取鍵與失敗自動重試）
+ * 透過在重試時附加唯一查詢參數，避免 GitHub Pages 部署期間或 Fastly 瞬斷 503 導致 ES Module Map 永久卡在失敗狀態。
+ */
+export async function importVideoModule(videoId, { cacheKey = '', retries = 2, retryDelayMs = 550 } = {}) {
+  const baseUrl = new URL(`../videos/${encodeURIComponent(videoId)}/video.js`, import.meta.url);
+  let lastError = null;
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const url = new URL(baseUrl.href);
+    if (cacheKey) url.searchParams.set('v', String(cacheKey));
+    if (attempt > 0) url.searchParams.set('retry', `${Date.now()}-${attempt}`);
+    try {
+      return await import(url.href);
+    } catch (err) {
+      lastError = err;
+      if (attempt === retries) break;
+      await new Promise((r) => setTimeout(r, retryDelayMs * (attempt + 1)));
+    }
+  }
+  throw lastError || new Error(`無法載入影片模組：${videoId}`);
+}
+
+/** 載入並解碼單張圖片（同源優先，瞬斷自動重試，失敗不拋出致命例外但記錄錯誤以供回退與驗證） */
+export async function loadImageAsset(spec, baseUrl = '', { retries = 2, retryDelayMs = 400 } = {}) {
   const entry = typeof spec === 'string' ? { src: spec } : (spec || {});
   const url = resolveAssetUrl(entry.src, baseUrl);
   const meta = {
@@ -84,10 +154,16 @@ export async function loadImageAsset(spec, baseUrl = '') {
     return { ...meta, img: null, width: 0, height: 0, ok: false, error: '未設定圖片路徑' };
   }
 
-  return new Promise((resolve) => {
+  const canRetry = !/^(data:|blob:)/i.test(url);
+  const maxAttempts = canRetry ? retries : 0;
+
+  const tryLoad = (attempt) => new Promise((resolve) => {
     const img = new Image();
     img.decoding = 'async';
-    if (/^https?:/i.test(url)) {
+    const targetUrl = attempt === 0
+      ? url
+      : `${url}${url.includes('?') ? '&' : '?'}retry=${Date.now()}-${attempt}`;
+    if (/^https?:/i.test(targetUrl)) {
       img.crossOrigin = 'anonymous';
     }
     const finishOk = async () => {
@@ -116,18 +192,25 @@ export async function loadImageAsset(spec, baseUrl = '') {
         error: `圖片載入失敗：${url}`,
       });
     };
-    img.src = url;
+    img.src = targetUrl;
   });
+
+  let result = await tryLoad(0);
+  for (let attempt = 1; !result.ok && attempt <= maxAttempts; attempt++) {
+    await new Promise((r) => setTimeout(r, retryDelayMs * attempt));
+    result = await tryLoad(attempt);
+  }
+  return result;
 }
 
-/** 載入外部結構化數據檔（自動辨識 .csv / .json） */
+/** 載入外部結構化數據檔（自動辨識 .csv / .json，支援瞬斷重試與防舊快取） */
 export async function loadDataAsset(spec, baseUrl = '') {
   const entry = typeof spec === 'string' ? { src: spec } : (spec || {});
   const url = resolveAssetUrl(entry.src, baseUrl);
   if (!url) return { src: '', url: '', ok: false, data: null, error: '未設定數據檔路徑' };
 
   try {
-    const res = await fetch(url);
+    const res = await fetchWithRetry(url, { cache: 'no-store' });
     if (!res.ok) {
       return { src: entry.src, url, ok: false, data: null, error: `HTTP ${res.status}: ${url}` };
     }
