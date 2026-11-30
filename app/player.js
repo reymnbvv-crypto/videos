@@ -8,7 +8,7 @@
 import { fetchWithRetry, importVideoModule, preloadVideoAssets } from '../engine/assets.js?v=20261130-1';
 import { AudioEngine, BGM_PRESETS, loadBgmCatalog, resolveBgmLabel } from '../engine/audio.js';
 import { clamp, formatTimecode, resolveVideoDimensions } from '../engine/core.js';
-import { exportVideoToFile, getSupportedExportFormat } from '../engine/exporter.js';
+import { exportVideoToFile, getSupportedExportFormat } from '../engine/exporter.js?v=20261130-2';
 import { drawSubtitleOverlay, exportToSRT, getActiveSubtitle } from '../engine/subtitles.js';
 import { getTheme } from '../engine/themes.js';
 
@@ -1207,8 +1207,9 @@ export class PlayerController {
     const origBgmLabel = resolveBgmLabel(this.audio?.getOriginalBgmConfig(), this.bgmCatalog);
 
     hint.textContent = fmt
-      ? `輸出格式為 ${fmt.label}（.${fmt.ext}）。切換分頁會暫停匯出，回來後自動繼續。`
-      : '此瀏覽器目前不支援 MediaRecorder 錄製。';
+      ? (fmt.frameBased ? '優先逐格輸出 MP4，裝置需要時會改用即時錄製。' : `輸出格式為 ${fmt.label}（.${fmt.ext}）。`)
+        + '切換分頁會暫停匯出，回來後自動繼續。'
+      : '此瀏覽器目前無法匯出影片。';
 
     body.innerHTML = `
       <div class="form-field">
@@ -1249,7 +1250,7 @@ export class PlayerController {
 
       <div class="modal-actions">
         <button type="button" class="btn" id="export-cancel-btn">關閉</button>
-        <button type="button" class="btn btn-primary" id="export-start-btn" ${fmt ? '' : 'disabled'}>開始錄製並下載</button>
+        <button type="button" class="btn btn-primary" id="export-start-btn" ${fmt ? '' : 'disabled'}>開始匯出並下載</button>
       </div>
     `;
 
@@ -1280,7 +1281,7 @@ export class PlayerController {
       const statusText = body.querySelector('#export-status-text');
 
       startBtn.disabled = true;
-      cancelBtn.textContent = '取消錄製';
+      cancelBtn.textContent = '取消匯出';
       progArea.classList.remove('hidden');
       pctText.textContent = '0%';
       progBar.style.width = '0%';
@@ -1302,11 +1303,11 @@ export class PlayerController {
           volumes: { ...this.audio.volumes },
           signal: controller.signal,
           onStatus: (message) => { statusText.textContent = message; },
-          onProgress: (p, cur, dur) => {
+          onProgress: (p, cur, dur, stage = '逐格編碼中') => {
             const pct = Math.round(p * 100);
             progBar.style.width = `${pct}%`;
             pctText.textContent = `${pct}%`;
-            statusText.textContent = `錄製中 · ${cur.toFixed(1)}s / ${dur.toFixed(1)}s`;
+            statusText.textContent = `${stage} · ${cur.toFixed(1)}s / ${dur.toFixed(1)}s`;
           },
         });
         if (this.exportAbortController !== controller) return;

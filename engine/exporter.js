@@ -4,12 +4,19 @@
  */
 
 import { preloadVideoAssets } from './assets.js';
-import { AudioEngine } from './audio.js';
+import { AudioEngine } from './audio.js?v=20261130-2';
 import { drawSubtitleOverlay, getActiveSubtitle } from './subtitles.js';
 import { getTheme } from './themes.js';
 
 /** 偵測瀏覽器最佳支援的錄製封裝格式（優先 MP4，備援 WebM） */
 export function getSupportedExportFormat() {
+  if (typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined') {
+    return { mimeType: 'video/mp4', ext: 'mp4', label: 'MP4', frameBased: true };
+  }
+  return getRecordingFormat();
+}
+
+function getRecordingFormat() {
   if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) return null;
   const candidates = [
     { mimeType: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4', label: 'MP4 (H.264)' },
@@ -22,6 +29,46 @@ export function getSupportedExportFormat() {
     if (MediaRecorder.isTypeSupported(c.mimeType)) return c;
   }
   return { mimeType: '', ext: 'webm', label: 'WebM' };
+}
+
+function checkCancellation(signal) {
+  if (signal?.aborted) throw new DOMException('已取消匯出', 'AbortError');
+}
+
+/** 部分錄製器會把分頁暫停的時間寫進容器。下載前用成品本身核對片長。 */
+async function verifyRecording(blob, duration, fps, signal) {
+  checkCancellation(signal);
+  const video = document.createElement('video');
+  const url = URL.createObjectURL(blob);
+  let onAbort, timeout;
+  try {
+    await new Promise((resolve, reject) => {
+      const checkEnd = () => {
+        const end = Number.isFinite(video.duration) ? video.duration : video.currentTime;
+        if (!video.videoWidth || !Number.isFinite(end) || Math.abs(end - duration) > Math.max(0.35, 3 / fps)) {
+          reject(new Error('錄製檔的片長與原片不符，請留在此分頁重新匯出。'));
+        } else resolve();
+      };
+      video.onloadedmetadata = () => {
+        if (Number.isFinite(video.duration)) checkEnd();
+        else video.currentTime = 1e10; // WebM 串流可能需要先定位至結尾才能讀到片長。
+      };
+      video.onseeked = checkEnd;
+      video.onerror = () => reject(new Error('瀏覽器無法讀取錄製完成的影片。'));
+      onAbort = () => reject(new DOMException('已取消匯出', 'AbortError'));
+      signal?.addEventListener('abort', onAbort);
+      timeout = setTimeout(() => reject(new Error('無法確認錄製檔的片長，請重新匯出。')), 15000);
+      video.preload = 'metadata';
+      video.src = url;
+    });
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', onAbort);
+    video.onloadedmetadata = video.onseeked = video.onerror = null;
+    video.removeAttribute('src');
+    video.load();
+    URL.revokeObjectURL(url);
+  }
 }
 
 /**
@@ -56,25 +103,37 @@ export async function exportVideoToFile({
   onStatus = () => {},
   signal = null,
 }) {
-  const format = getSupportedExportFormat();
+  let format = getSupportedExportFormat();
   if (!format) {
-    throw new Error('此瀏覽器不支援 MediaRecorder 影片錄製匯出。');
+    throw new Error('此瀏覽器無法匯出影片。');
   }
 
-  const fps = meta.fps || 60;
+  const fps = Number(meta.fps) || 60;
   const duration = Number(meta.duration) || 10;
   const logicalW = meta.width || 1920;
   const logicalH = meta.height || 1080;
   const outW = Math.round((logicalW * scale) / 2) * 2;
   const outH = Math.round((logicalH * scale) / 2) * 2;
+  if (![outW, outH, fps, duration].every((v) => Number.isFinite(v) && v > 0)) {
+    throw new Error('影片的尺寸、影格率或片長無效。');
+  }
 
   const canvas = document.createElement('canvas');
   canvas.width = outW;
   canvas.height = outH;
   const ctx = canvas.getContext('2d');
 
-  signal?.throwIfAborted();
+  checkCancellation(signal);
   onStatus('正在準備影片素材…');
+  const bitrate = scale >= 1 ? 8_000_000 : 4_500_000;
+  let config, encodeMp4;
+  if (format.frameBased) {
+    const encoder = await import('./export-mp4.js');
+    config = await encoder.selectMp4Config({ width: outW, height: outH, fps, bitrate, includeAudio });
+    encodeMp4 = encoder.encodeMp4;
+    if (!config) format = getRecordingFormat();
+  }
+  if (!format) throw new Error('此瀏覽器無法編碼所選的影片與音軌。');
   const assets = preloadedAssets || await preloadVideoAssets(meta, videoModule, videoBaseUrl);
   const env = {
     width: logicalW,
@@ -104,7 +163,7 @@ export async function exportVideoToFile({
     ctx.restore();
   };
 
-  signal?.throwIfAborted();
+  checkCancellation(signal);
   let audioBuffer = null;
   if (includeAudio) {
     onStatus('正在混合旁白、配樂與音效…');
@@ -114,12 +173,29 @@ export async function exportVideoToFile({
       duration, audioConfig, baseUrl: videoBaseUrl, subtitles, cues, volumes, signal,
     });
   }
-  signal?.throwIfAborted();
-  const bitrate = scale >= 1 ? 8_000_000 : 4_500_000;
-  const blob = await recordCanvas({
+  checkCancellation(signal);
+  const options = {
     canvas, renderAt, duration, fps, bitrate, audioBuffer, format, signal, onProgress, onStatus,
-  });
-  signal?.throwIfAborted();
+  };
+  let blob;
+  if (config) {
+    try {
+      blob = await encodeMp4({ ...options, config });
+    } catch (error) {
+      checkCancellation(signal);
+      // 裝置可能在通過能力偵測後收回硬體編碼器，重新以即時錄製完成整支影片。
+      if (!['EncodingError', 'NotSupportedError', 'QuotaExceededError', 'OperationError'].includes(error.name)) throw error;
+      format = getRecordingFormat();
+      if (!format) throw error;
+      onStatus('裝置的逐格編碼器無法使用，正重新開始即時錄製…');
+    }
+  }
+  if (!blob) {
+    blob = await recordCanvas({ ...options, format, onProgress: (p, t, d) => onProgress(p, t, d, '錄製中') });
+    onStatus('正在核對錄製檔的片長…');
+    await verifyRecording(blob, duration, fps, signal);
+  }
+  checkCancellation(signal);
   const isMp4 = blob.type.includes('mp4');
   const ext = isMp4 ? 'mp4' : 'webm';
   const filename = `${meta.id || 'codereel-video'}.${ext}`;
@@ -140,6 +216,7 @@ async function recordCanvas({ canvas, renderAt, duration, fps, bitrate, audioBuf
   const [videoTrack] = stream.getVideoTracks();
   let audioContext, destination, source, recorder;
   let raf, endTimer, onVisibility, onAbort, onPageHide;
+  let disposed = false;
   const stopSegment = () => {
     cancelAnimationFrame(raf);
     clearTimeout(endTimer);
@@ -193,7 +270,7 @@ async function recordCanvas({ canvas, renderAt, duration, fps, bitrate, audioBuf
 
       async function startSegment(version) {
         if (audioContext && audioContext.state !== 'running') await audioContext.resume();
-        if (version !== revision || signal?.aborted || document.hidden || complete) return;
+        if (disposed || version !== revision || signal?.aborted || document.hidden || complete) return;
         if (audioContext && audioContext.state !== 'running') throw new Error('瀏覽器未能啟動匯出音軌。');
         renderAt(elapsed);
         if (recorder.state === 'paused') recorder.resume();
@@ -246,6 +323,7 @@ async function recordCanvas({ canvas, renderAt, duration, fps, bitrate, audioBuf
       else onVisibility();
     });
   } finally {
+    disposed = true;
     signal?.removeEventListener('abort', onAbort);
     document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('pagehide', onPageHide);

@@ -340,7 +340,7 @@ export class AudioEngine {
     for (const seg of sorted) {
       const start = Math.max(0, seg.start - 0.14);
       const end = seg.end + 0.18;
-      const previous = this.voiceSegments.at(-1);
+      const previous = this.voiceSegments[this.voiceSegments.length - 1];
       if (previous && start <= previous.end) previous.end = Math.max(previous.end, end);
       else this.voiceSegments.push({ start, end });
     }
@@ -597,11 +597,15 @@ export class AudioEngine {
     for (const [track, volume] of Object.entries(volumes)) mixer.setVolume(track, volume);
     mixer.setVoiceSegments(subtitles);
     await mixer.configure(audioConfig, baseUrl, signal);
-    signal?.throwIfAborted();
+    if (signal?.aborted) throw new DOMException('已取消匯出', 'AbortError');
     if (audioConfig.voiceover && !mixer.voiceBuffer) throw new Error('無法讀取旁白音檔，請重新匯出。');
     if ((audioConfig.bgm?.src || audioConfig.bgm?.track) && !mixer.externalBgmBuffer) {
       throw new Error('無法讀取配樂音檔，請重新匯出。');
     }
+    mixer.masterGain.gain.setValueAtTime(mixer.volumes.master, 0);
+    mixer.voiceGain.gain.setValueAtTime(mixer.volumes.voice, 0);
+    mixer.sfxGain.gain.setValueAtTime(mixer.volumes.sfx, 0);
+    mixer.bgmGain.gain.setValueAtTime(mixer.volumes.bgm * mixer.bgmBaseVolume, 0);
     for (const [buffer, gain, loop] of [
       [mixer.voiceBuffer, mixer.voiceGain, false],
       [mixer.externalBgmBuffer, mixer.bgmGain, true],

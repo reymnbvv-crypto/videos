@@ -16,7 +16,7 @@
   - **多比例自動適配**：原生支援 `16:9`（預設）、`9:16`、`1:1`、`4:3`、`21:9`。
   - **三軌變速不變調混音引擎與 BGM 曲庫**：內建 16 種現代程式合成音效（SFX）、5 種氛圍背景音預設，並支援**離線多聲部原創固定旋律 BGM 共用曲庫（`library/bgm/`）**（1x 無縫循環＋倍速保調、中頻避讓人聲母帶）、`edge-tts` 人聲旁白與動態降音（Dynamic Ducking），以及**純淨曲庫試聽分頁（`#/bgm`）**與**播放器即時試配 BGM＋一鍵還原原片設定**。
   - **圖片、數據表格與 6 套預製版型**：原生支援照片、AI 生成圖與外部 CSV/JSON 數據表同源預載解碼（零漏圖、無 CORS 匯出問題），內建 `drawImageFrame`、`drawCalloutPin`（照片標註引線）、`drawDataTable` 與 6 套響應式預製圖文版型。
-  - **互動字幕與匯出**：支援電影底條與短影音字卡雙樣式、點擊字幕跳轉、一鍵下載 `.srt`，以及瀏覽器端一鍵錄製匯出影片（自動混合畫面、字幕與三軌動態降音音訊）。
+  - **互動字幕與匯出**：支援電影底條與短影音字卡、點擊字幕跳轉及下載 `.srt`。匯出時依影片時間逐格編碼 MP4，並混合旁白、配樂與音效。切換分頁會暫停，回來後從原處繼續匯出。裝置缺少所需編碼器時會改用即時錄製。
 - **片庫與曲庫管理體驗**：頂部 `片庫 / BGM 曲庫` 獨立分頁切換、搜尋、分類、標籤、畫面比例、狀態標記（已完成／草稿／封存）、精選（✦）、旁白標記（🎙 旁白）與本機收藏（★）、亮／暗雙主題切換、真實 Canvas 縮圖與懸停微預覽，以及每支影片的原始碼、配音聲線與生成 Prompt 紀錄檢視。
 - **短提示詞也能高質感**：內建 6 套美學主題、圖文數據視覺元件庫、一級外部素材收件匣 `upload/`、[`docs/DIRECTOR.md`](docs/DIRECTOR.md) AI 導演製作規範、[`docs/VOICEOVER.md`](docs/VOICEOVER.md) 配音規範、[`docs/BGM.md`](docs/BGM.md) 作曲入庫規範，以及 `scripts/verify.py` 自動化驗證腳本。
 
@@ -122,7 +122,8 @@ videos/
 │   ├── components.js           # 中英混排、圖片畫框、標註引線、數據表格與 6 套預製版型
 │   ├── audio.js                # 三軌混音、曲庫無縫循環＋倍速保調、即時試配還原與母帶保護鏈
 │   ├── subtitles.js            # 雙樣式字幕疊加與 .srt 匯出
-│   └── exporter.js             # 瀏覽器端 Canvas + Web Audio 混音錄製匯出
+│   ├── exporter.js             # 混音、即時錄製備援與下載
+│   └── export-mp4.js           # WebCodecs 逐格編碼與 MP4 封裝
 ├── library/bgm/                # 共用固定旋律 BGM 曲庫（manifest.json / scores / tracks）
 ├── upload/                     # 一級外部素材統一投遞區（僅保留 README.md，取用後清空）
 ├── docs/
@@ -137,6 +138,7 @@ videos/
 │   ├── compose_bgm.py          # 離線雙引擎固定旋律 BGM 作曲與外部音樂入庫腳本
 │   ├── prepare_assets.py       # upload/ 圖片自動縮放轉 WebP 與數據歸檔（自動清空原檔）
 │   ├── verify.py               # Playwright 無錯誤驗證、BGM/素材檢查與關鍵影格視覺自檢
+│   ├── verify_export.py        # 解碼匯出成品，核對影格、音效時間與分頁暫停續錄
 │   └── tts.py                  # edge-tts 人聲旁白生成、環境探測、零漂移混音與對拍腳本
 ├── videos/                     # 正式影片目錄與 manifest.json 索引
 ├── AGENTS.md                   # 協作與開發總規範
@@ -167,6 +169,9 @@ python3 -m py_compile scripts/*.py
 
 # 驗證片庫、#/bgm 曲庫、圖片素材、試配還原流程與所有影片，輸出 Contact Sheet
 python3 scripts/verify.py --all --screenshot-dir /tmp/codereel-qa
+
+# 以 Chromium 和 FFmpeg 驗證逐格與即時匯出，含取消重試及無音軌輸出
+python3 scripts/verify_export.py
 
 # 僅快速驗證單支新製作或剛修改的影片
 python3 scripts/verify.py --video 005-media-bgm-showcase
