@@ -299,12 +299,15 @@ export class AudioEngine {
   _applyGains({ bgmTimeConstant = null } = {}) {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    const duckFactor = this.isDucked ? 0.36 : 1.0;
-    const bgmTau = bgmTimeConstant ?? (this.isDucked ? 0.09 : 0.24);
     this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volumes.master, now, 0.02);
     this.sfxGain.gain.setTargetAtTime(this.volumes.sfx, now, 0.02);
-    this.bgmGain.gain.setTargetAtTime(this.volumes.bgm * this.bgmBaseVolume * duckFactor, now, bgmTau);
+    this._scheduleBgmGain(this.isDucked, now, bgmTimeConstant);
     this.voiceGain.gain.setTargetAtTime(this.volumes.voice, now, 0.02);
+  }
+
+  _scheduleBgmGain(ducked, time, timeConstant = null) {
+    const gain = this.volumes.bgm * this.bgmBaseVolume * (ducked ? 0.36 : 1);
+    this.bgmGain.gain.setTargetAtTime(gain, time, timeConstant ?? (ducked ? 0.09 : 0.24));
   }
 
   setVolume(track, value) {
@@ -328,9 +331,19 @@ export class AudioEngine {
       this.voiceSegments = [];
       return;
     }
-    this.voiceSegments = segments
+    const sorted = segments
       .map((seg) => ({ start: Number(seg.start), end: Number(seg.end) }))
-      .filter((seg) => Number.isFinite(seg.start) && Number.isFinite(seg.end) && seg.end > seg.start);
+      .filter((seg) => Number.isFinite(seg.start) && Number.isFinite(seg.end) && seg.end > seg.start)
+      .sort((a, b) => a.start - b.start);
+    // 合併含提前降音與延後回升的區間，避免相鄰兩句之間瞬間放大配樂。
+    this.voiceSegments = [];
+    for (const seg of sorted) {
+      const start = Math.max(0, seg.start - 0.14);
+      const end = seg.end + 0.18;
+      const previous = this.voiceSegments.at(-1);
+      if (previous && start <= previous.end) previous.end = Math.max(previous.end, end);
+      else this.voiceSegments.push({ start, end });
+    }
   }
 
   /** 依目前播放時間動態調整 BGM 降音（人聲開口前 0.14s 柔和壓低、句尾 0.18s 後平順回升） */
@@ -344,10 +357,8 @@ export class AudioEngine {
       this.setDucking(currentTime < voiceDur);
       return;
     }
-    const lead = 0.14;
-    const hold = 0.18;
     const speaking = this.voiceSegments.some(
-      (seg) => currentTime >= seg.start - lead && currentTime <= seg.end + hold
+      (seg) => currentTime >= seg.start && currentTime <= seg.end
     );
     this.setDucking(speaking);
   }
@@ -404,10 +415,10 @@ export class AudioEngine {
     return null;
   }
 
-  async _loadAudioFromUrl(url, { loop = false, keepRawBuffer = false } = {}) {
+  async _loadAudioFromUrl(url, { loop = false, keepRawBuffer = false, signal } = {}) {
     if (!url) return { buffer: null, rawArrayBuffer: null, media: null };
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { signal });
       if (!res.ok) return { buffer: null, rawArrayBuffer: null, media: null };
 
       // 即時播放器同時準備 <audio>（倍速不變調）與可選 rawArrayBuffer（供 1x 正常播放延遲解碼做真無縫循環）
@@ -486,7 +497,7 @@ export class AudioEngine {
     this._stopProceduralBgm();
   }
 
-  async _applyBgmConfig(bgmCfg) {
+  async _applyBgmConfig(bgmCfg, signal) {
     this._stopBgmOnly();
     this._releaseMedia(this.bgmMedia);
     this.bgmMedia = null;
@@ -500,7 +511,7 @@ export class AudioEngine {
 
     const bgmUrl = await this._resolveBgmAudioUrl(norm);
     if (bgmUrl) {
-      const loaded = await this._loadAudioFromUrl(bgmUrl, { loop: true, keepRawBuffer: true });
+      const loaded = await this._loadAudioFromUrl(bgmUrl, { loop: true, keepRawBuffer: true, signal });
       this.externalBgmBuffer = loaded.buffer;
       this.bgmRawArrayBuffer = loaded.rawArrayBuffer;
       this.bgmMedia = loaded.media;
@@ -550,7 +561,7 @@ export class AudioEngine {
   }
 
   /** 載入影片音訊設定（曲庫 BGM / 預設氛圍 / 外部音檔、旁白音檔），同時備份原片 BGM 設定供日後一鍵還原 */
-  async configure(audioConfig = {}, baseUrl = '') {
+  async configure(audioConfig = {}, baseUrl = '', signal) {
     this.stop();
     this._releaseMedia(this.voiceMedia);
     this._releaseMedia(this.bgmMedia);
@@ -566,12 +577,62 @@ export class AudioEngine {
 
     if (audioConfig?.voiceover) {
       const voUrl = this._resolveRelativeUrl(audioConfig.voiceover, this.baseUrl);
-      const loaded = await this._loadAudioFromUrl(voUrl, { loop: false, keepRawBuffer: false });
+      const loaded = await this._loadAudioFromUrl(voUrl, { signal });
       this.voiceBuffer = loaded.buffer;
       this.voiceMedia = loaded.media;
     }
 
-    await this._applyBgmConfig(this.originalBgmConfig);
+    await this._applyBgmConfig(this.originalBgmConfig, signal);
+  }
+
+  /** 以影片秒數排程完整混音，分頁暫停或裝置算得較慢時，各軌仍共用同一條時間軸。 */
+  static async renderExportMix({ duration, audioConfig, baseUrl, subtitles, cues, volumes, signal }) {
+    const sampleRate = 48000;
+    const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OfflineContext) throw new Error('此瀏覽器無法混合匯出音軌，可取消勾選音訊後再匯出。');
+    const ctx = new OfflineContext(2, Math.ceil(duration * sampleRate), sampleRate);
+    const mixer = new AudioEngine({ outputToSpeakers: false });
+    mixer._setupBusGraph(ctx);
+    mixer.masterOut.connect(ctx.destination);
+    for (const [track, volume] of Object.entries(volumes)) mixer.setVolume(track, volume);
+    mixer.setVoiceSegments(subtitles);
+    await mixer.configure(audioConfig, baseUrl, signal);
+    signal?.throwIfAborted();
+    if (audioConfig.voiceover && !mixer.voiceBuffer) throw new Error('無法讀取旁白音檔，請重新匯出。');
+    if ((audioConfig.bgm?.src || audioConfig.bgm?.track) && !mixer.externalBgmBuffer) {
+      throw new Error('無法讀取配樂音檔，請重新匯出。');
+    }
+    for (const [buffer, gain, loop] of [
+      [mixer.voiceBuffer, mixer.voiceGain, false],
+      [mixer.externalBgmBuffer, mixer.bgmGain, true],
+    ]) {
+      if (!buffer) continue;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = loop;
+      source.connect(gain);
+      source.start(0);
+    }
+    const preset = BGM_PRESETS[mixer.bgmPreset];
+    if (!mixer.externalBgmBuffer && preset?.chords.length) {
+      for (let i = 0; i * preset.stepSeconds < duration; i++) {
+        mixer._scheduleProceduralChord(i, preset.stepSeconds, false, i * preset.stepSeconds);
+      }
+    }
+    if (mixer.voiceBuffer) {
+      const segments = mixer.voiceSegments.length ? mixer.voiceSegments : [{ start: 0, end: mixer.voiceBuffer.duration }];
+      for (const { start, end } of segments) {
+        mixer._scheduleBgmGain(true, start);
+        mixer._scheduleBgmGain(false, end);
+      }
+    }
+    for (const cue of cues) {
+      const atTime = Number(cue.at);
+      if (atTime >= 0 && atTime < duration) {
+        mixer.playSfx(cue.sfx, { gain: cue.gain ?? 0.45, pitch: cue.pitch ?? 1, atTime });
+      }
+    }
+    return ctx.startRendering();
   }
 
   /** 播放器即時試配 BGM（不更動原影片原始設定，隨時可透過 restoreOriginalBgm 完整還原） */
@@ -784,16 +845,16 @@ export class AudioEngine {
     this._scheduleProceduralChord(chordIndex, firstRemainMedia, false);
   }
 
-  _scheduleProceduralChord(chordIndex, remainMediaSec, fastAttack = false) {
+  _scheduleProceduralChord(chordIndex, remainMediaSec, fastAttack = false, atTime = null) {
     const preset = BGM_PRESETS[this.bgmPreset];
-    if (!this.isPlaying || !this.ctx || !preset || !preset.chords.length) return;
+    if ((!this.isPlaying && atTime === null) || !this.ctx || !preset?.chords.length) return;
 
     const rate = clamp(this.playbackRate || 1, 0.25, 4);
     const chordCount = preset.chords.length;
     const normalizedIdx = ((chordIndex % chordCount) + chordCount) % chordCount;
     const chord = preset.chords[normalizedIdx];
 
-    const now = this.ctx.currentTime;
+    const now = atTime ?? this.ctx.currentTime;
     const realStep = Math.max(0.05, remainMediaSec / rate);
     const overlap = Math.min(0.6 / rate, realStep * 0.45);
     const dur = realStep + overlap;
@@ -867,6 +928,7 @@ export class AudioEngine {
       this.bgmPadNodes.splice(0, this.bgmPadNodes.length - 28);
     }
 
+    if (atTime !== null) return;
     this.bgmChordIndex = normalizedIdx;
     this.bgmStepMediaRemaining = remainMediaSec;
     this.bgmLastSchedulePerf = performance.now();

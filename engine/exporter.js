@@ -1,6 +1,6 @@
 /**
  * CodeReel Studio 瀏覽器端一鍵錄製匯出引擎
- * 透過離屏 Canvas + 獨立 AudioEngine 混音串流 + MediaRecorder，同步錄製畫面、字幕與三軌音訊。
+ * 使用影片時間繪製畫面與字幕，並與離線混合的三軌音訊一起匯出。
  */
 
 import { preloadVideoAssets } from './assets.js';
@@ -10,7 +10,7 @@ import { getTheme } from './themes.js';
 
 /** 偵測瀏覽器最佳支援的錄製封裝格式（優先 MP4，備援 WebM） */
 export function getSupportedExportFormat() {
-  if (typeof MediaRecorder === 'undefined') return null;
+  if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) return null;
   const candidates = [
     { mimeType: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4', label: 'MP4 (H.264)' },
     { mimeType: 'video/mp4', ext: 'mp4', label: 'MP4' },
@@ -53,6 +53,7 @@ export async function exportVideoToFile({
   includeAudio = true,
   volumes = { master: 0.9, sfx: 0.85, bgm: 0.35, voice: 1.0 },
   onProgress = () => {},
+  onStatus = () => {},
   signal = null,
 }) {
   const format = getSupportedExportFormat();
@@ -72,6 +73,8 @@ export async function exportVideoToFile({
   canvas.height = outH;
   const ctx = canvas.getContext('2d');
 
+  signal?.throwIfAborted();
+  onStatus('正在準備影片素材…');
   const assets = preloadedAssets || await preloadVideoAssets(meta, videoModule, videoBaseUrl);
   const env = {
     width: logicalW,
@@ -87,36 +90,6 @@ export async function exportVideoToFile({
   const theme = getTheme(meta.theme);
   const cues = videoModule.audioCues || [];
 
-  // 獨立離線音訊混音器（不干擾主播放器且不外放噪音）
-  let exportAudio = null;
-  const tracks = [];
-  const videoStream = canvas.captureStream(fps);
-  videoStream.getVideoTracks().forEach((tr) => tracks.push(tr));
-
-  if (includeAudio) {
-    exportAudio = new AudioEngine({ outputToSpeakers: false });
-    Object.entries(volumes).forEach(([k, v]) => exportAudio.setVolume(k, v));
-    exportAudio.setVoiceSegments(subtitles);
-    const effectiveAudioCfg = bgmOverrideConfig
-      ? { ...(meta.audio || {}), bgm: bgmOverrideConfig }
-      : (meta.audio || {});
-    await exportAudio.configure(effectiveAudioCfg, videoBaseUrl);
-    const audioStream = exportAudio.getExportStream();
-    if (audioStream) {
-      audioStream.getAudioTracks().forEach((tr) => tracks.push(tr));
-    }
-  }
-
-  const combinedStream = new MediaStream(tracks);
-  const recorderOpts = { videoBitsPerSecond: scale >= 1 ? 8_000_000 : 4_500_000 };
-  if (format.mimeType) recorderOpts.mimeType = format.mimeType;
-
-  const recorder = new MediaRecorder(combinedStream, recorderOpts);
-  const chunks = [];
-  recorder.ondataavailable = (ev) => {
-    if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-  };
-
   const renderAt = (t) => {
     ctx.save();
     ctx.setTransform(outW / logicalW, 0, 0, outH / logicalH, 0, 0);
@@ -131,76 +104,157 @@ export async function exportVideoToFile({
     ctx.restore();
   };
 
-  return new Promise(async (resolve, reject) => {
-    let rafId = null;
-    let aborted = false;
-
-    const cleanup = () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      if (exportAudio) exportAudio.destroy();
-      tracks.forEach((tr) => tr.stop());
-    };
-
-    if (signal) {
-      signal.addEventListener('abort', () => {
-        aborted = true;
-        if (recorder.state !== 'inactive') recorder.stop();
-        cleanup();
-        reject(new DOMException('使用者取消匯出', 'AbortError'));
-      }, { once: true });
-    }
-
-    recorder.onerror = (err) => {
-      cleanup();
-      reject(err.error || new Error('影片錄製過程發生錯誤'));
-    };
-
-    recorder.onstop = () => {
-      if (aborted) return;
-      cleanup();
-      const blob = new Blob(chunks, { type: format.mimeType || 'video/webm' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${meta.id || 'codereel-video'}.${format.ext}`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-      resolve({ filename: a.download, size: blob.size, format });
-    };
-
-    // 先畫第 0 幀再啟動錄製與音訊
-    renderAt(0);
-    recorder.start(250);
-    if (exportAudio) {
-      await exportAudio.start(0, 1);
-      exportAudio.updateDucking(0);
-    }
-
-    const startPerf = performance.now();
-    let prevT = -0.001;
-
-    const tick = (nowPerf) => {
-      if (aborted) return;
-      const elapsed = Math.min(duration, (nowPerf - startPerf) / 1000);
-      renderAt(elapsed);
-      if (exportAudio) {
-        exportAudio.updateDucking(elapsed);
-        exportAudio.triggerCuesInRange(cues, prevT, elapsed);
-      }
-      prevT = elapsed;
-      onProgress(elapsed / duration, elapsed, duration);
-
-      if (elapsed >= duration) {
-        setTimeout(() => {
-          if (recorder.state !== 'inactive') recorder.stop();
-        }, 120);
-        return;
-      }
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
+  signal?.throwIfAborted();
+  let audioBuffer = null;
+  if (includeAudio) {
+    onStatus('正在混合旁白、配樂與音效…');
+    const audioConfig = { ...meta.audio };
+    if (bgmOverrideConfig) audioConfig.bgm = bgmOverrideConfig;
+    audioBuffer = await AudioEngine.renderExportMix({
+      duration, audioConfig, baseUrl: videoBaseUrl, subtitles, cues, volumes, signal,
+    });
+  }
+  signal?.throwIfAborted();
+  const bitrate = scale >= 1 ? 8_000_000 : 4_500_000;
+  const blob = await recordCanvas({
+    canvas, renderAt, duration, fps, bitrate, audioBuffer, format, signal, onProgress, onStatus,
   });
+  signal?.throwIfAborted();
+  const isMp4 = blob.type.includes('mp4');
+  const ext = isMp4 ? 'mp4' : 'webm';
+  const filename = `${meta.id || 'codereel-video'}.${ext}`;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return { filename, size: blob.size, format: { ...format, ext, mimeType: blob.type } };
+}
+
+/** 即時錄製只累計可見分頁的時間，每段音訊都從同一個影片位置起播。 */
+async function recordCanvas({ canvas, renderAt, duration, fps, bitrate, audioBuffer, format, signal, onProgress, onStatus }) {
+  const stream = canvas.captureStream(fps);
+  const [videoTrack] = stream.getVideoTracks();
+  let audioContext, destination, source, recorder;
+  let raf, endTimer, onVisibility, onAbort, onPageHide;
+  const stopSegment = () => {
+    cancelAnimationFrame(raf);
+    clearTimeout(endTimer);
+    if (source) {
+      source.stop();
+      source.disconnect();
+      source = null;
+    }
+  };
+
+  try {
+    if (!videoTrack) throw new Error('無法擷取影片畫面。');
+    if (audioBuffer) {
+      const LiveContext = window.AudioContext || window.webkitAudioContext;
+      audioContext = new LiveContext();
+      destination = audioContext.createMediaStreamDestination();
+      stream.addTrack(destination.stream.getAudioTracks()[0]);
+    }
+    recorder = new MediaRecorder(stream, {
+      videoBitsPerSecond: bitrate, ...(format.mimeType && { mimeType: format.mimeType }),
+    });
+    return await new Promise((resolve, reject) => {
+      const chunks = [];
+      let elapsed = 0;
+      let segmentStart = null;
+      let lastDraw = 0;
+      let revision = 0;
+      let complete = false;
+      const position = () => Math.min(duration, elapsed + (performance.now() - segmentStart) / 1000);
+
+      function draw() {
+        if (segmentStart === null || complete) return;
+        try {
+          if (document.hidden) return onVisibility();
+          const now = performance.now();
+          if (now - lastDraw > 2000) throw new Error('畫面擷取中斷，請選擇較低解析度後重新匯出。');
+          lastDraw = now;
+          const t = position();
+          renderAt(t);
+          videoTrack.requestFrame?.();
+          onProgress(t / duration, t, duration);
+          if (t >= duration) {
+            complete = true;
+            stopSegment();
+            recorder.stop();
+          } else {
+            raf = requestAnimationFrame(draw);
+          }
+        } catch (error) { reject(error); }
+      }
+
+      async function startSegment(version) {
+        if (audioContext && audioContext.state !== 'running') await audioContext.resume();
+        if (version !== revision || signal?.aborted || document.hidden || complete) return;
+        if (audioContext && audioContext.state !== 'running') throw new Error('瀏覽器未能啟動匯出音軌。');
+        renderAt(elapsed);
+        if (recorder.state === 'paused') recorder.resume();
+        else recorder.start();
+        segmentStart = lastDraw = performance.now();
+        if (audioBuffer && elapsed < duration) {
+          source = audioContext.createBufferSource();
+          source.buffer = audioBuffer;
+          source.connect(destination);
+          source.start(0, elapsed);
+        }
+        videoTrack.requestFrame?.();
+        raf = requestAnimationFrame(draw);
+        // 分頁仍可見但沒有下一次重繪時，也會結束或回報擷取中斷。
+        endTimer = setTimeout(() => {
+          cancelAnimationFrame(raf);
+          draw();
+        }, Math.ceil((duration - elapsed) * 1000));
+      }
+
+      onVisibility = () => {
+        if (complete) return;
+        const version = ++revision;
+        try {
+          if (document.hidden) {
+            if (segmentStart !== null) {
+              elapsed = position();
+              segmentStart = null;
+              recorder.pause();
+              stopSegment();
+            }
+            onStatus('匯出已暫停，回到此分頁後會接續錄製。');
+          } else if (segmentStart === null) {
+            startSegment(version).catch(reject);
+          }
+        } catch { reject(new Error('此瀏覽器無法暫停錄製，請留在此分頁重新匯出。')); }
+      };
+      onAbort = () => reject(new DOMException('已取消匯出', 'AbortError'));
+      onPageHide = () => reject(new Error('頁面已關閉，錄製中斷。'));
+      recorder.ondataavailable = ({ data }) => { if (data.size) chunks.push(data); };
+      recorder.onerror = (event) => reject(event.error || new Error('影片錄製失敗。'));
+      recorder.onstop = () => {
+        if (!complete || !chunks.length) return reject(new Error('影片未錄製完整，請重新匯出。'));
+        resolve(new Blob(chunks, { type: recorder.mimeType || chunks[0].type }));
+      };
+      signal?.addEventListener('abort', onAbort);
+      document.addEventListener('visibilitychange', onVisibility);
+      window.addEventListener('pagehide', onPageHide);
+      if (signal?.aborted) onAbort();
+      else onVisibility();
+    });
+  } finally {
+    signal?.removeEventListener('abort', onAbort);
+    document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('pagehide', onPageHide);
+    stopSegment();
+    if (recorder) {
+      recorder.ondataavailable = recorder.onerror = recorder.onstop = null;
+      if (recorder.state !== 'inactive') recorder.stop();
+    }
+    stream.getTracks().forEach((track) => track.stop());
+    if (audioContext && audioContext.state !== 'closed') await audioContext.close();
+  }
 }

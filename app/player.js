@@ -203,6 +203,7 @@ export class PlayerController {
       this.exportAbortController.abort();
       this.exportAbortController = null;
     }
+    document.querySelector('#export-modal')?.classList.add('hidden');
     this._clearHudHideTimer();
     this.isFullscreen = false;
     this.isPointerOverControls = false;
@@ -1206,7 +1207,7 @@ export class PlayerController {
     const origBgmLabel = resolveBgmLabel(this.audio?.getOriginalBgmConfig(), this.bgmCatalog);
 
     hint.textContent = fmt
-      ? `偵測到瀏覽器支援格式：${fmt.label}（.${fmt.ext}），將以即時決定性時間軸混合畫面、字幕與三軌音訊錄製。`
+      ? `輸出格式為 ${fmt.label}（.${fmt.ext}）。切換分頁會暫停匯出，回來後自動繼續。`
       : '此瀏覽器目前不支援 MediaRecorder 錄製。';
 
     body.innerHTML = `
@@ -1258,6 +1259,7 @@ export class PlayerController {
       if (this.exportAbortController) {
         this.exportAbortController.abort();
         this.exportAbortController = null;
+        this.app.showToast('已取消影片匯出');
       }
       modal.classList.add('hidden');
     };
@@ -1280,7 +1282,10 @@ export class PlayerController {
       startBtn.disabled = true;
       cancelBtn.textContent = '取消錄製';
       progArea.classList.remove('hidden');
-      this.exportAbortController = new AbortController();
+      pctText.textContent = '0%';
+      progBar.style.width = '0%';
+      const controller = new AbortController();
+      this.exportAbortController = controller;
 
       try {
         const res = await exportVideoToFile({
@@ -1295,7 +1300,8 @@ export class PlayerController {
           subtitleStyle: this.subtitleMode === 'off' ? 'auto' : this.subtitleMode,
           includeAudio,
           volumes: { ...this.audio.volumes },
-          signal: this.exportAbortController.signal,
+          signal: controller.signal,
+          onStatus: (message) => { statusText.textContent = message; },
           onProgress: (p, cur, dur) => {
             const pct = Math.round(p * 100);
             progBar.style.width = `${pct}%`;
@@ -1303,19 +1309,17 @@ export class PlayerController {
             statusText.textContent = `錄製中 · ${cur.toFixed(1)}s / ${dur.toFixed(1)}s`;
           },
         });
-        this.exportAbortController = null;
+        if (this.exportAbortController !== controller) return;
         modal.classList.add('hidden');
         this.app.showToast(`匯出完成：${res.filename}`);
       } catch (err) {
-        this.exportAbortController = null;
-        if (err?.name === 'AbortError') {
-          this.app.showToast('已取消影片匯出');
-        } else {
-          console.error('匯出失敗:', err);
-          this.app.showToast(`匯出失敗：${err.message || err}`);
-          startBtn.disabled = false;
-          cancelBtn.textContent = '關閉';
-        }
+        if (this.exportAbortController !== controller) return;
+        statusText.textContent = `匯出失敗：${err.message || err}`;
+        this.app.showToast(statusText.textContent);
+        startBtn.disabled = false;
+        cancelBtn.textContent = '關閉';
+      } finally {
+        if (this.exportAbortController === controller) this.exportAbortController = null;
       }
     };
   }
