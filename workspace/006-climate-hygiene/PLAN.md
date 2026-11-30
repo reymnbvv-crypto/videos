@@ -55,15 +55,23 @@
 - `workspace/006-climate-hygiene/assets/discussion-notes.md`
 - `workspace/006-climate-hygiene/assets/revision-notes.md`
 
-### 使用者找圖計畫（完成後直接放入根目錄 `upload/`，建議橫圖、寬 ≥ `1200px`）
-| 建議檔名 | 優先級 | 出現幕數 | 建議畫面內容與色調（已依審稿修正地區與氣候定義） | 建議比例 | 搜尋關鍵字參考（Unsplash / Pexels / Wikimedia） |
-| :--- | :-: | :--- | :--- | :-: | :--- |
-| `brazil-sunny.jpg` | **核心** | 第 1、3 幕 | 巴西城市陽光街景或里約海濱日常（代表巴西調查地區，暖亮色調） | `16:9` / `3:2` | `Rio de Janeiro sunny street`, `Sao Paulo city summer` |
-| `summer-outdoor.jpg` | **核心** | 第 1、4 幕 | 盛夏陽光下的現代都會街景（用於第 1 幕美國／都會意象與第 4 幕盛夏戶外對比） | `16:9` / `3:2` | `summer city street sunlight`, `hot summer crosswalk city` |
-| `cool-rainy-uk.jpg` | **核心** | 第 1、3 幕 | **冷涼多雨的英國／倫敦街景**（呈現溫帶海洋性氣候，**勿選乾冷雪景冒充英國**） | `16:9` / `3:2` | `London rainy cool street`, `UK autumn rain street umbrella` |
-| `cool-indoor.jpg` | **核心** | 第 4 幕 | 清爽現代的冷氣室內空間／辦公室（與 `summer-outdoor.jpg` 做同一生活進出對比） | `3:2` / `4:3` | `modern office workspace indoor`, `minimalist living room AC` |
-| `warm-shower.jpg` | 加分 | 第 4、7 幕 | 極簡乾淨的溫水淋浴水珠、水龍頭或柔和現代衛浴特寫（雜誌質感） | `3:2` / `16:9` | `minimalist warm shower water droplets`, `clean bathroom faucet steam` |
-| `cold-outdoor-archive.jpg` | 加分 | 第 5 幕 | 寒冷高緯戶外風景或蘇格蘭早期中世紀／苔蘚檔案意象（若無合適圖，AI 可用精緻博物館向量插畫取代） | `4:3` / `3:2` | `cold mountain winter camp`, Wikimedia: `Whithorn Scotland archaeology` |
+### 已查收之 `upload/` 圖片清點（待階段 1 正式轉 `.webp` 歸檔並清空 `upload/`）
+| `upload/` 原檔名 | 歸檔目標檔名 | 實測解析度／比例 | 檢核結果與排版對策 | 對應幕數 |
+| :--- | :--- | :-: | :--- | :--- |
+| `里約熱內盧.jpg` | `brazil-sunny.webp` | `600×400` (`1.50` 橫圖) | ✅ 可用無浮水印，里約海灘俯瞰極具代表性；配置於中／小型卡片防過度放大 | 第 1、3 幕 |
+| `都會街景.jpg` | `summer-outdoor.webp` | `678×452` (`1.50` 橫圖) | ✅ 非常合拍，紐約夏日大道人潮；配置於三欄／雙圖對比畫框 | 第 1、4 幕 |
+| `倫敦街景.jpg` | `cool-rainy-uk.webp` | `612×408` (`1.50` 橫圖) | ✅ 非常合拍，雨夜大笨鐘＋紅電話亭與清晰雨絲，完美對應冷涼多雨英國 | 第 1、3 幕 |
+| `辦公室.jpeg` | `cool-indoor.webp` | `650×429` (`1.52` 橫圖) | ✅ 絕配，原木暖白現代辦公室與 `editorial-warm` 色調渾然天成 | 第 4 幕 |
+| `浴室圖片.jpg` | `warm-shower.webp` | `679×452` (`1.50` 橫圖) | ✅ 可用無浮水印，極簡玻璃水珠特寫，雜誌感強 | 第 2、4、7 幕 |
+| `寒冷營地.jpg` | `cold-camp.webp` | `815×376` (`2.17` 寬橫圖) | ✅ 絕配，雪地亮橘帳篷呼應赤陶橘×冷藍主題；鎖定 `focalX: 0.60` 保主體居中 | 第 5 幕 |
+
+> **畫質排版對策**：6 張圖解析度介於 `600–815px` 寬，全片均以**雜誌卡片／三欄縮圖（460–540px 寬）或雙圖／分欄畫框（680–780px 寬）**呈現，不拉滿 `1920px` 全幅背景，確保在 `1080p` 畫布依然清晰銳利。
+
+### 分階段實作計畫草案（Voice-First → 分批畫面 → 總驗收）
+1. **階段 1（素材歸檔 ＋ CSV ＋ 全片配音定軌）**：`prepare_assets.py` 歸檔 6 圖並清空 `upload/`、建立完整欄位 `assets/climate-bathing.csv`、試測專有名詞與數字發音、執行 `tts.py` 鎖定 `4:25–4:35` 真實音檔與 7 幕時間碼，先建立可試聽骨架推送確認聲音節奏。
+2. **階段 2（畫面 Part A：第 1–3 幕）**：建立 `charts-gfx.js` 與 `scenes-part1.js`，實作開場同口徑柱狀圖、皮膚蒸發／乾燥剖面、跨國獨立圖卡組＋巴西缺水與花王雙欄圖，驗證截圖後推送。
+3. **階段 3（畫面 Part B：第 4–7 幕）**：建立 `scenes-part2.js`，實作冷氣進出對比與 AAD 照護、極寒營地與惠特霍恩苔蘚檔案卡、肛周雙重刺激平衡示意、三原則收束與全片 `audioCues`，驗證截圖後推送。
+4. **階段 4（全片整合 QA 與待驗收交付）**：全片轉場／安全邊距／混音降音／`posterTime` 總檢，通過 `scripts/verify.py` 零錯誤後交付待驗收。
 
 ### 程式繪製動態圖表與情境示意（AI 實作，嚴格遵守資料口徑）
 1. **第 1 幕｜同口徑三地淋浴柱狀主圖**：`2014 Euromonitor` 每週平均淋浴次數（巴西約 12、美國約 7、英國約 5），清楚標註「約」、單位、年份與《The Atlantic》轉載出處。
