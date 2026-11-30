@@ -1,0 +1,14 @@
+region,metric,value,unit,year,population,sample_size,source,source_url
+巴西,每週平均淋浴次數,約 12,次／週,2014,跨國市場調查,未公布,Euromonitor（圖表經《The Atlantic》轉載；《El País》作巴西補充）,https://www.theatlantic.com/health/archive/2015/02/how-often-people-in-various-countries-shower/385470/
+美國,每週平均淋浴次數,約 7,次／週,2014,跨國市場調查,未公布,Euromonitor（圖表經《The Atlantic》與《Popular Science》轉載）,https://www.popsci.com/diy/how-often-should-i-shower/
+英國,每週平均淋浴次數,約 5,次／週,2014,跨國市場調查,未公布,Euromonitor（圖表經《The Atlantic》與《Popular Science》轉載）,https://www.popsci.com/diy/how-often-should-i-shower/
+美國（全國）,每天至少淋浴或泡澡一次,66,%,2014,美國成人,1169,YouGov America 原始發布,https://yougov.com/en-us/articles/9825-united-states-bad-hygiene
+美國（南部調查地區）,每天至少淋浴或泡澡一次,71,%,2014,美國南部受訪成人,未公布,YouGov America 原始發布,https://yougov.com/en-us/articles/9825-united-states-bad-hygiene
+英國,每天至少淋浴或泡澡一次,55,%,2025/04,英國成人（18歲以上；一天一次46%＋超過一次9%）,2185,YouGov UK 原始發布,https://yougov.com/en-gb/articles/52009-how-clean-are-brits-new-yougov-survey-reveals-hygiene-habits
+英國,每週淋浴或泡澡 2–6 次,38,%,2025/04,英國成人（18歲以上；4–6次18%＋2–3次20%）,2185,YouGov UK 原始發布,https://yougov.com/en-gb/articles/52009-how-clean-are-brits-new-yougov-survey-reveals-hygiene-habits
+大不列顛,每兩天淋浴或泡澡一次,24,%,2024/04,大不列顛成人,3762,YouGov Daily Question 原始發布,https://yougov.com/en-gb/daily-results/20240403-96e41-1
+巴西（全國・缺水危機前）,每週平均洗澡次數,15.7,次／週,2014初,巴西家戶調查,未公布,2016 年《VEJA São Paulo》／UGT 報導轉引 Kantar Worldpanel,https://vejasp.abril.com.br/cidades/banho-paulistanos-pesquisa/
+巴西（全國・缺水危機期間）,每週平均洗澡次數,13.8,次／週,2014–2015,巴西家戶調查,未公布,2016 年《VEJA São Paulo》／UGT 報導轉引 Kantar Worldpanel,https://vejasp.abril.com.br/cidades/banho-paulistanos-pesquisa/
+巴西（大聖保羅・缺水危機期間）,每週平均洗澡次數,12.5,次／週,2014–2015,大聖保羅都會區（2014初原為13.8次）,未公布,2016 年《VEJA São Paulo》／UGT 報導轉引 Kantar Worldpanel,https://vejasp.abril.com.br/cidades/banho-paulistanos-pesquisa/
+日本（冬季）,每天泡浴缸比例,64,%,2020/01,12–69 歲日本女性,641,花王（Kao）2020 年新聞稿與統計圖,https://kyodonewsprwire.jp/release/202007272380
+日本（夏季）,每天泡浴缸比例,36,%,2019/07,12–69 歲日本女性,642,花王（Kao）2020 年新聞稿與統計圖,https://kyodonewsprwire.jp/release/202007272380

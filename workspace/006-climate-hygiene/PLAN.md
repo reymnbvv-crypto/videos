@@ -2,29 +2,37 @@
 
 # 影片製作計畫：006-climate-hygiene — 氣候、環境與人類的清潔習慣
 
-## 1. 基本規格（v2 修訂版・Checkpoint 1 已定案）
+## 1. 基本規格（階段 1 配音定軌完成）
 - **影片 ID**：`006-climate-hygiene`
-- **目前狀態**：`配音對齊中`（已吸收外部審稿之實證修正，結構優化為 7 幕實證版，待使用者確認 v2 Checkpoint 2 口播字幕表並投遞選圖至 `upload/`）
-- **畫面比例與時長**：`16:9`（`1920×1080`，`60fps`）· 目標 **`4 分 25 秒 ～ 4 分 35 秒`（265～275s，Voice-First，以實際 TTS 音檔量測確認）**
+- **目前狀態**：`製作中`（階段 1 完成待使用者試聽配音；確認後接續階段 2 第 1–3 幕畫面）
+- **畫面比例與時長**：`16:9`（`1920×1080`，`60fps`）· 實測鎖定 **`274.0s`（4 分 34.0 秒，真實人聲 `273.84s`，精準落入 `4:25–4:35`）**
 - **美學主題**：`editorial-warm`（暖白雜誌編輯風；主色赤陶橘 `#C94628` 搭配冷青藍 `#2B6CB0` / `#0F766E`，以溫潤科普專刊風格呈現冷暖與乾濕對比）
-- **人聲配音**：`edge-tts` · 中文男聲原聲 `yunxi`（`zh-CN-YunxiNeural`，音高 `+0Hz`，基準語速 `+2%`，`leadIn: 0.35s`，`tailOut: 1.0s`）
+- **人聲配音**：`edge-tts` · 中文男聲原聲 `yunxi`（`zh-CN-YunxiNeural`，音高 `+0Hz`，語速 `+5%`，`leadIn: 0.35s`，`tailOut: 1.0s`，已生成 `audio/voiceover.mp3` 與 37 句精準 `subtitles.json`）
 - **背景音樂（BGM）**：共用曲庫原創固定旋律 `atelier-breeze`（編輯室微風，104 BPM，G 大調馬林巴與木吉他，音量 `0.26`，含人聲動態降音）
 - **內容與實證標準（v2 重點修正）**：
   - 理性知識科普＋生活對比，聚焦「日常沐浴習慣」與「如廁後清潔照護」兩大主軸，**不另加延伸**。
   - **同口徑開場**：第 1 幕以同一份 **2014 年 Euromonitor 調查**（巴西約 12 次、美國約 7 次、英國約 5 次，每週平均淋浴次數）破題，刪除混用不同指標與「差快三倍」說法。
   - **口徑統一與嚴謹歸因**：所有調查皆標明地區、指標、單位、年份、調查對象、樣本數與原始／轉載來源；不做「乾淨程度排名」，不把國別差異簡化為單一氣候因素，不納入缺乏同口徑資料之國家排名。
   - **如廁段實證化重寫**：移除原筆記中缺乏直接實證之「天冷少擦」「菌落變慢」「燒檔發酵」「喝水少糞便硬」「受寒本能」「厚衣遮味」「冬季高發期」等行為與生理推論；改以「環境水源設施限制」「蘇格蘭惠特霍恩出土苔蘚片考古檔案（保留『可能』）」「排泄物殘留消化酶與反覆用力擦拭之局部皮膚刺激機制」與「溫水輕柔清潔、拍乾、肥皂流水洗手」為核心，並將全片由 8 幕精煉為節奏更緊湊紮實的 **7 幕**。
-- **素材策略（方案 B）**：使用者自行挑選實景／檔案配圖放入根目錄 `upload/`，經 `scripts/prepare_assets.py` 轉輕量 `.webp` 歸檔；搭配純程式碼繪製之 6 組實證圖表／情境示意圖與結構化 `assets/climate-bathing.csv`。
+- **素材策略（方案 B）**：6 張實選圖已由 `upload/` 轉輕量 `.webp` 歸檔至 `videos/006-climate-hygiene/assets/` 並清空 `upload/`；結構化 `assets/climate-bathing.csv`（13 筆）已就緒。
 
 ## 2. 進度追蹤
 - [x] Checkpoint 1：語氣定位、主題（`editorial-warm`）、聲線（`yunxi`）、配樂（`atelier-breeze`）與方案 B 備圖定案
-- [x] 依外部審稿逐項複核一手來源（Euromonitor、Kantar、YouGov US/UK、花王、CDC、AAD、Harvard Health、ASHRAE、中央氣象署、Future Museum、PCDS、Cleveland Clinic、ASCRS）
-- [ ] Checkpoint 2（v2）：使用者審核確認全片 7 幕 37 句逐字一致口播稿 × 畫面字幕
-- [ ] 使用者依修訂後《找圖計畫清單》將選圖放入根目錄 `upload/` 並完成歸檔清空
-- [ ] 生成人聲旁白（`audio/voiceover.mp3`）與句級時間碼（`subtitles.json`），實測確認總長落在 `4:25–4:35`
-- [ ] 實作 `videos/006-climate-hygiene/`（含完整欄位 `assets/climate-bathing.csv`、`video.js`、分鏡／圖表模組、`meta.json`）並註冊 `videos/manifest.json`
-- [ ] 通過 `scripts/verify.py --video 006-climate-hygiene` 零錯誤與 Contact Sheet 視覺自檢
+- [x] 依外部審稿逐項複核一手來源並通過 Checkpoint 2（v2 全片 7 幕 37 句逐字一致口播稿 × 畫面字幕）
+- [x] **階段 1**：歸檔 6 張圖片並清空 `upload/`、建立完整欄位 `assets/climate-bathing.csv`、生成 `yunxi (+5%)` 人聲（`273.84s` → 片長 `274.0s`）與 `subtitles.json`、搭好可試聽骨架並驗證推送
+- [ ] **階段 2**：建立 `charts-gfx.js` 與 `scenes-part1.js`，完成第 1–3 幕完整畫面與截圖驗證
+- [ ] **階段 3**：建立 `scenes-part2.js`，完成第 4–7 幕完整畫面、全片對拍 `audioCues` 與截圖驗證
+- [ ] **階段 4**：全片整合精修與 `scripts/verify.py` 總驗收 → 標記 `待驗收`
 - [ ] 使用者最終驗收確認 → 刪除 `workspace/006-climate-hygiene/`、建立 `videos/006-climate-hygiene/README.md` 並清理 `PROGRESS.md` 導航
+
+### 已鎖定 7 幕真實時間碼（階段 2–3 對拍基準）
+- `01-hook`：`0.00s – 39.16s`（`39.16s`）
+- `02-skin-physics`：`39.16s – 71.26s`（`32.10s`）
+- `03-global-data`：`71.26s – 145.89s`（`74.63s`）
+- `04-indoor-care`：`145.89s – 194.51s`（`48.62s`）
+- `05-toilet-context`：`194.51s – 223.88s`（`29.37s`）
+- `06-perianal-care`：`223.88s – 248.17s`（`24.29s`）
+- `07-takeaway`：`248.17s – 274.00s`（`25.83s`）
 
 ## 3. 已複核之來源與 `assets/climate-bathing.csv` 欄位設計
 `assets/climate-bathing.csv` 每筆資料統一包含：`region, metric, value, unit, year, population, sample_size, source, source_url`（未公布欄位留空或標「未公布」），嚴格區分不同指標，絕不混用共用長條軸：

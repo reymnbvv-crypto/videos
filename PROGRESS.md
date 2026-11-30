@@ -10,7 +10,7 @@
 - `upload/`：一級外部素材統一收件匣（僅永久保留 `upload/README.md`，素材經取用最佳化移轉後即清空不留存）。
 - `workspace/`：`README.md` 規範與範本；存放製作中影片之專屬臨時工作區 `workspace/<NNN-slug>/`（含 `PLAN.md` 與選配暫存素材），待使用者明確確認完成後刪除並於正式資料夾補上 `README.md`。
 - `scripts/`：`setup_voiceover.sh`、`setup_bgm.sh`、`compose_bgm.py`（FluidSynth＋NumPy 雙引擎離線作曲與外部音樂標準化入庫）、`prepare_assets.py`（`upload/` 圖片縮放轉 WebP／數據檔歸檔並自動清除原檔）、`verify.py`、`tts.py`。
-- `videos/`：`manifest.json` 索引、`005-media-bgm-showcase`（16:9 科普藍・56.5s `yunxi` 原聲＋圖片/CSV/6版型/原創 BGM 新系統校準示範片・`draft` 含正式 `README.md`）、`004-sword-duel`（16:9 暗夜剪影流光・34s 劍決動作片 v2・`published` 含正式 `README.md`）、`003-etops-history`（16:9 航空航圖藍・273.5s `published` 含正式 `README.md`）、`001-quantum-superposition`、`002-deep-work-rule`、`000-studio-welcome`。
+- `videos/`：`manifest.json` 索引、`006-climate-hygiene`（16:9 暖白雜誌風・274.0s `yunxi` 原聲＋`atelier-breeze`・階段 1 配音定軌與可試聽 `draft`）、`005-media-bgm-showcase`（16:9 科普藍・56.5s `yunxi` 原聲＋圖片/CSV/6版型/原創 BGM 新系統校準示範片・`draft` 含正式 `README.md`）、`004-sword-duel`（16:9 暗夜剪影流光・34s 劍決動作片 v2・`published` 含正式 `README.md`）、`003-etops-history`（16:9 航空航圖藍・273.5s `published` 含正式 `README.md`）、`001-quantum-superposition`、`002-deep-work-rule`、`000-studio-welcome`。
 - `.gitignore` / `PROGRESS.md`：忽略 Python 快取雜檔與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
@@ -23,10 +23,11 @@
   - **離線固定旋律 BGM 作曲與曲庫（`library/bgm/`）**：建立 `scripts/setup_bgm.sh`、`scripts/compose_bgm.py`（FluidSynth＋NumPy 雙引擎、雙遍尾音折回無縫循環、`-2.32~-3.26 dBFS` 防削波母帶與外部音樂入庫）與首批 3 首原創曲（`maritime-chronicle`、`prism-discovery`、`atelier-breeze`）；升級 `engine/audio.js` 支援曲庫引用、1x 無縫循環＋倍速保調、即時試配與 100% 還原原片設定。
   - **純淨曲庫試聽與即時試配 UI**：新增 `#/bgm` 獨立純淨曲庫試聽分頁（`app/bgm-library.js`）、頂部 `片庫 / BGM 曲庫` 切換、播放器混音器即時試配選單與「↩ 還原原片」按鈕，並升級 `scripts/verify.py` 與全套規範文件（`AGENTS.md`/`docs/DIRECTOR.md`/`docs/BGM.md`/`workspace/README.md`/`README.md`）。
   - **新系統功能示範校準片 `005-media-bgm-showcase` 正式結案（完成）**：實戰走完 `upload/` 轉檔清空流程，以原聲 `yunxi`（56.5s）＋《海洋紀年》原創 BGM 完整展示 3 張寫實船艦圖、外部 `vessels.csv` 逐列高亮表、標註引線與全部 6 套版型，獲使用者確認後已刪除臨時工作區並補齊 `videos/005-media-bgm-showcase/README.md`。
+- **`006-climate-hygiene` 階段 1 完成（進行中）**：已歸檔 6 張使用者實選圖為 WebP 並清空 `upload/`、建置 13 筆完整來源欄位 `assets/climate-bathing.csv`、以原聲 `yunxi (+5%)` 鎖定 `274.0s`（4 分 34 秒）人聲與 37 句 100% 逐字一致字幕，並完成可試聽骨架驗證。
 
 ## 3. 進行中與待辦事項（Next Steps）
+- [ ] **`006-climate-hygiene` 階段 2–4**：待使用者試聽階段 1 配音確認後，依序實作第 1–3 幕（`charts-gfx.js` + `scenes-part1.js`）、第 4–7 幕（`scenes-part2.js`）與全片 QA 驗收。
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
-- [ ] **持續創作**：透過一級 `upload/`、預製圖文數據版型、`library/bgm/` 原創曲庫與配音工作流創作更多影片與固定旋律 BGM。
 
 ## 4. 活躍文件導航
-- [`workspace/006-climate-hygiene/PLAN.md`](workspace/006-climate-hygiene/PLAN.md) — 新長片《氣候、環境與人類的清潔習慣》（`配音對齊中`：v2 實證修訂 7 幕 37 句版，`editorial-warm`＋原聲 `yunxi`＋`atelier-breeze`，待審核 Checkpoint 2 v2 與 `upload/` 選圖）
+- [`workspace/006-climate-hygiene/PLAN.md`](workspace/006-climate-hygiene/PLAN.md) — 新長片《氣候、環境與人類的清潔習慣》（`製作中`：階段 1 配音定軌 `274.0s` 完成待試聽，下一步進入階段 2 第 1–3 幕畫面製作）

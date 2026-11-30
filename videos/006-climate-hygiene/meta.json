@@ -1,0 +1,88 @@
+{
+  "id": "006-climate-hygiene",
+  "title": "氣候、環境與人類的清潔習慣",
+  "subtitle": "從三地淋浴數據、皮膚微環境到如廁照護的科學解析",
+  "description": "4 分半鐘暖白雜誌風科普長片（階段 1 配音定軌版）：從 2014 年 Euromonitor 同口徑跨國淋浴對比開場，依序解析溫濕度與皮膚感受、美英 YouGov 調查、巴西缺水危機與日本花王冬夏泡澡轉換、冷氣除濕與美國皮膚科醫學會照護建議，並延伸至極寒設施限制、蘇格蘭惠特霍恩出土苔蘚片與肛周局部刺激機制。",
+  "status": "draft",
+  "featured": true,
+  "category": "科普解說",
+  "tags": ["氣候", "衛生習慣", "皮膚科學", "數據視覺化", "人聲旁白"],
+  "aspectRatio": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "duration": 274.0,
+  "posterTime": 10.5,
+  "theme": "editorial-warm",
+  "hasVoiceover": true,
+  "assets": {
+    "images": {
+      "brazil-sunny": {
+        "src": "assets/brazil-sunny.webp",
+        "caption": "巴西里約熱內盧濱海晴日景觀",
+        "credit": "使用者選圖歸檔素材",
+        "focalX": 0.5,
+        "focalY": 0.48
+      },
+      "summer-outdoor": {
+        "src": "assets/summer-outdoor.webp",
+        "caption": "盛夏陽光下的都會街道與人群",
+        "credit": "使用者選圖歸檔素材",
+        "focalX": 0.52,
+        "focalY": 0.55
+      },
+      "cool-rainy-uk": {
+        "src": "assets/cool-rainy-uk.webp",
+        "caption": "冷涼多雨的英國倫敦街景（溫帶海洋性氣候）",
+        "credit": "使用者選圖歸檔素材",
+        "focalX": 0.48,
+        "focalY": 0.5
+      },
+      "cool-indoor": {
+        "src": "assets/cool-indoor.webp",
+        "caption": "現代空調室內辦公空間",
+        "credit": "使用者選圖歸檔素材",
+        "focalX": 0.5,
+        "focalY": 0.52
+      },
+      "warm-shower": {
+        "src": "assets/warm-shower.webp",
+        "caption": "溫水淋浴微霧水珠特寫",
+        "credit": "使用者選圖歸檔素材",
+        "focalX": 0.5,
+        "focalY": 0.5
+      },
+      "cold-camp": {
+        "src": "assets/cold-camp.webp",
+        "caption": "雪地高山戶外營地（液態水源與設備受限情境）",
+        "credit": "使用者選圖歸檔素材",
+        "focalX": 0.6,
+        "focalY": 0.52
+      }
+    },
+    "data": {
+      "climateBathing": "assets/climate-bathing.csv"
+    }
+  },
+  "audio": {
+    "bgm": {
+      "track": "atelier-breeze",
+      "volume": 0.26
+    },
+    "voiceover": "audio/voiceover.mp3",
+    "voiceoverMeta": {
+      "engine": "edge-tts",
+      "voice": "zh-CN-YunxiNeural",
+      "voiceKey": "yunxi",
+      "voiceLabel": "中文男聲・雲希（自然清朗・流暢解說）",
+      "rate": "+5%",
+      "script": "voiceover-script.json"
+    }
+  },
+  "createdAt": "2026-11-29",
+  "generation": {
+    "model": "Antigravity Agent",
+    "prompt": "製作關於氣候與環境對人類衛生習慣影響的 4 至 5 分鐘配音科普影片（editorial-warm 暖白雜誌風、原聲 yunxi 旁白、atelier-breeze 原創曲庫配樂），開場以同口徑三地淋浴數據對比切入，結合使用者實選圖片、可追溯實證圖表 CSV 與皮膚醫學照護指引。",
+    "notes": "階段 1（配音定軌與可試聽骨架）：已完成 6 張實選圖 WebP 歸檔與 upload/ 清空、建立完整欄位 climate-bathing.csv、產出原聲 yunxi (+5%) 273.84s（片長 274.0s）人聲與 37 句 100% 逐字一致字幕時間碼，待使用者試聽確認聲音後接續階段 2–3 畫面製作。"
+  }
+}

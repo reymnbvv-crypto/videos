@@ -4,6 +4,42 @@
   "updatedAt": "2026-11-29",
   "videos": [
     {
+      "id": "006-climate-hygiene",
+      "title": "氣候、環境與人類的清潔習慣",
+      "subtitle": "從三地淋浴數據、皮膚微環境到如廁照護的科學解析",
+      "description": "4 分半鐘暖白雜誌風科普長片（階段 1 配音定軌版）：從 2014 年 Euromonitor 同口徑跨國淋浴對比開場，依序解析溫濕度與皮膚感受、美英 YouGov 調查、巴西缺水危機與日本花王冬夏泡澡轉換、冷氣除濕與美國皮膚科醫學會照護建議，並延伸至極寒設施限制、蘇格蘭惠特霍恩出土苔蘚片與肛周局部刺激機制。",
+      "status": "draft",
+      "featured": true,
+      "category": "科普解說",
+      "tags": ["氣候", "衛生習慣", "皮膚科學", "數據視覺化", "人聲旁白"],
+      "aspectRatio": "16:9",
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "duration": 274.0,
+      "posterTime": 10.5,
+      "theme": "editorial-warm",
+      "hasVoiceover": true,
+      "audio": {
+        "bgm": { "track": "atelier-breeze", "volume": 0.26 },
+        "voiceover": "audio/voiceover.mp3",
+        "voiceoverMeta": {
+          "engine": "edge-tts",
+          "voice": "zh-CN-YunxiNeural",
+          "voiceKey": "yunxi",
+          "voiceLabel": "中文男聲・雲希（自然清朗・流暢解說）",
+          "rate": "+5%",
+          "script": "voiceover-script.json"
+        }
+      },
+      "createdAt": "2026-11-29",
+      "generation": {
+        "model": "Antigravity Agent",
+        "prompt": "製作關於氣候與環境對人類衛生習慣影響的 4 至 5 分鐘配音科普影片（editorial-warm 暖白雜誌風、原聲 yunxi 旁白、atelier-breeze 原創曲庫配樂），開場以同口徑三地淋浴數據對比切入，結合使用者實選圖片、可追溯實證圖表 CSV 與皮膚醫學照護指引。",
+        "notes": "階段 1（配音定軌與可試聽骨架）：已完成 6 張實選圖 WebP 歸檔與 upload/ 清空、建立完整欄位 climate-bathing.csv、產出原聲 yunxi (+5%) 273.84s（片長 274.0s）人聲與 37 句 100% 逐字一致字幕時間碼，待使用者試聽確認聲音後接續階段 2–3 畫面製作。"
+      }
+    },
+    {
       "id": "005-media-bgm-showcase",
       "title": "圖文素材與原創配樂校準片",
       "subtitle": "照片畫框、標註引線、外部 CSV 數據表、6 套版型與原創曲庫 BGM 實戰展示",
