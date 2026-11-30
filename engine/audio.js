@@ -181,14 +181,15 @@ export class AudioEngine {
 
     this.activeVoiceSource = null;
     this.activeBgmSource = null;
-    this.bgmBufferStartedAtCtx = 0;
-    this.bgmBufferStartOffset = 0;
+    this._bgmPlayToken = 0;
+    this._bgmDecode = null;
     this.activeSfxNodes = new Set();
     this.bgmPadTimer = null;
     this.bgmPadNodes = [];
-    this.bgmChordIndex = 0;
-    this.bgmStepMediaRemaining = 0;
-    this.bgmLastSchedulePerf = 0;
+    this._startToken = 0;
+    this.clockPosition = 0;
+    this.clockAnchor = null;
+    this.voiceClock = false;
     this.isPlaying = false;
     this.playbackRate = 1;
     this.isDucked = false;
@@ -473,19 +474,19 @@ export class AudioEngine {
     }
   }
 
-  async _ensureBgmBufferDecoded() {
+  _ensureBgmBufferDecoded() {
     if (this.externalBgmBuffer) return this.externalBgmBuffer;
-    if (!this.bgmRawArrayBuffer || !this.ctx) return null;
-    try {
-      const copy = this.bgmRawArrayBuffer.slice(0);
-      this.externalBgmBuffer = await this.ctx.decodeAudioData(copy);
-      return this.externalBgmBuffer;
-    } catch {
-      return null;
-    }
+    const raw = this.bgmRawArrayBuffer;
+    if (!raw || !this.ctx) return null;
+    this._bgmDecode ??= this.ctx.decodeAudioData(raw.slice(0)).then((buffer) => {
+      if (this.bgmRawArrayBuffer === raw) this.externalBgmBuffer = buffer;
+      return buffer;
+    }).catch(() => null);
+    return this._bgmDecode;
   }
 
   _stopBgmOnly() {
+    this._bgmPlayToken++;
     if (this.bgmMedia) {
       try { this.bgmMedia.el.pause(); } catch {}
     }
@@ -503,6 +504,7 @@ export class AudioEngine {
     this.bgmMedia = null;
     this.externalBgmBuffer = null;
     this.bgmRawArrayBuffer = null;
+    this._bgmDecode = null;
 
     const norm = normalizeBgmConfig(bgmCfg);
     this.activeBgmConfig = norm;
@@ -510,42 +512,49 @@ export class AudioEngine {
     this.bgmBaseVolume = norm.volume ?? 0.28;
 
     const bgmUrl = await this._resolveBgmAudioUrl(norm);
+    if (this.activeBgmConfig !== norm) return false;
     if (bgmUrl) {
       const loaded = await this._loadAudioFromUrl(bgmUrl, { loop: true, keepRawBuffer: true, signal });
+      if (this.activeBgmConfig !== norm) {
+        this._releaseMedia(loaded.media);
+        return false;
+      }
       this.externalBgmBuffer = loaded.buffer;
       this.bgmRawArrayBuffer = loaded.rawArrayBuffer;
       this.bgmMedia = loaded.media;
     }
     this._applyGains();
+    return true;
   }
 
-  async _startBgmOnly(fromSeconds = 0, rate = this.playbackRate) {
-    if (!this.isPlaying || !this.ctx) return;
-    const isNormalSpeed = Math.abs(rate - 1) < 0.01;
+  async _startBgmOnly() {
+    if (this.clockAnchor === null || !this.ctx) return;
+    this._stopBgmOnly();
+    const token = this._bgmPlayToken;
+    const isNormalSpeed = this.playbackRate === 1;
     const hasFileBgm = Boolean(this.bgmMedia || this.externalBgmBuffer || this.bgmRawArrayBuffer);
 
     if (hasFileBgm) {
       // 1x 正常播放優先走 AudioBufferSourceNode 實現零接縫循環；非 1x 走 <audio preservesPitch> 保調不變聲
       const decodedBuf = isNormalSpeed ? await this._ensureBgmBufferDecoded() : this.externalBgmBuffer;
-      if (!this.isPlaying) return;
+      if (token !== this._bgmPlayToken) return;
+      const fromSeconds = this.getPlaybackTime();
 
       if (decodedBuf && (isNormalSpeed || !this.bgmMedia)) {
         const src = this.ctx.createBufferSource();
         src.buffer = decodedBuf;
         src.loop = true;
-        src.playbackRate.value = rate;
+        src.playbackRate.value = this.playbackRate;
         src.connect(this.bgmGain);
         const dur = Math.max(0.01, decodedBuf.duration);
         const offset = ((fromSeconds % dur) + dur) % dur;
         src.start(0, offset);
         this.activeBgmSource = src;
-        this.bgmBufferStartedAtCtx = this.ctx.currentTime;
-        this.bgmBufferStartOffset = offset;
       } else if (this.bgmMedia && this.bgmMedia.duration > 0) {
         this._ensureMediaConnected(this.bgmMedia, this.bgmGain);
         const { el, duration } = this.bgmMedia;
         this._configurePitchPreservation(el);
-        el.playbackRate = rate;
+        el.playbackRate = this.playbackRate;
         const offset = ((fromSeconds % duration) + duration) % duration;
         try {
           el.currentTime = Math.max(0, offset);
@@ -556,7 +565,7 @@ export class AudioEngine {
     }
 
     if (this.bgmPreset && this.bgmPreset !== 'none' && BGM_PRESETS[this.bgmPreset]) {
-      this._startProceduralBgm(fromSeconds);
+      this._startProceduralBgm(this.getPlaybackTime());
     }
   }
 
@@ -640,33 +649,23 @@ export class AudioEngine {
   }
 
   /** 播放器即時試配 BGM（不更動原影片原始設定，隨時可透過 restoreOriginalBgm 完整還原） */
-  async setBgmOverride(overrideCfg, { currentTime = 0, preservePlaying = true } = {}) {
-    const wasPlaying = this.isPlaying;
-    const token = (this._bgmSwapToken = (this._bgmSwapToken || 0) + 1);
+  async setBgmOverride(overrideCfg, { preservePlaying = true } = {}) {
     const nextCfg = normalizeBgmConfig({
       volume: this.originalBgmConfig.volume ?? 0.28,
       ...(overrideCfg || {}),
     });
     this.bgmOverride = nextCfg;
-    await this._applyBgmConfig(nextCfg);
-    if (token !== this._bgmSwapToken) return;
-    if (wasPlaying && preservePlaying && this.isPlaying) {
-      await this.resume();
-      await this._startBgmOnly(currentTime, this.playbackRate);
-    }
+    const applied = await this._applyBgmConfig(nextCfg);
+    if (applied && preservePlaying) await this._startBgmOnly();
+    return applied && this.bgmOverride === nextCfg;
   }
 
   /** 一鍵完整還原原影片生成時的 BGM 設定（曲目、類型與原始基準音量 100% 復原） */
-  async restoreOriginalBgm({ currentTime = 0, preservePlaying = true } = {}) {
-    const wasPlaying = this.isPlaying;
-    const token = (this._bgmSwapToken = (this._bgmSwapToken || 0) + 1);
+  async restoreOriginalBgm({ preservePlaying = true } = {}) {
     this.bgmOverride = null;
-    await this._applyBgmConfig(this.originalBgmConfig);
-    if (token !== this._bgmSwapToken) return;
-    if (wasPlaying && preservePlaying && this.isPlaying) {
-      await this.resume();
-      await this._startBgmOnly(currentTime, this.playbackRate);
-    }
+    const applied = await this._applyBgmConfig(this.originalBgmConfig);
+    if (applied && preservePlaying) await this._startBgmOnly();
+    return applied && !this.bgmOverride;
   }
 
   isBgmOverridden() {
@@ -694,136 +693,116 @@ export class AudioEngine {
     return true;
   }
 
+  _clockNow() {
+    return this.ctx?.currentTime ?? performance.now() / 1000;
+  }
+
+  /** 旁白播放時讀取實際媒體位置。無旁白與片尾靜音段沿用音訊時鐘。 */
+  getPlaybackTime() {
+    if (this.clockAnchor === null) return this.clockPosition;
+    const now = this._clockNow();
+    if (this.voiceClock) {
+      const el = this.voiceMedia.el;
+      if (!el.ended) {
+        this.clockPosition = el.currentTime;
+        this.clockAnchor = now;
+        return this.clockPosition;
+      }
+      // 主執行緒忙碌時 ended 也可能延遲送達，保留旁白結束後已經走過的時間。
+      this.clockPosition = Math.max(el.currentTime, this.clockPosition + (now - this.clockAnchor) * this.playbackRate);
+      this.clockAnchor = now;
+      this.voiceClock = false;
+    }
+    return this.clockPosition + (now - this.clockAnchor) * this.playbackRate;
+  }
+
   /** 開始同步播放（BGM + 旁白） */
   async start(fromSeconds = 0, playbackRate = 1) {
-    const rate = clamp(Number(playbackRate) || 1, 0.25, 4);
     this.stop();
-    const token = (this._startToken = (this._startToken || 0) + 1);
+    const token = this._startToken;
     this.isPlaying = true;
-    this.playbackRate = rate;
+    this.clockPosition = Math.max(0, Number(fromSeconds) || 0);
+    this.playbackRate = clamp(Number(playbackRate) || 1, 0.25, 4);
 
     await this.resume();
-    if (!this.isPlaying || token !== this._startToken || !this.ctx) return;
+    if (token !== this._startToken) return;
 
-    // 1. 旁白音軌（播放器優先走 preservesPitch 媒體元素，匯出走 AudioBuffer）
-    if (this.voiceMedia && fromSeconds < this.voiceMedia.duration) {
+    if (this.ctx && this.voiceMedia && this.clockPosition < this.voiceMedia.duration) {
       this._ensureMediaConnected(this.voiceMedia, this.voiceGain);
       const { el } = this.voiceMedia;
       this._configurePitchPreservation(el);
-      el.playbackRate = rate;
-      try {
-        el.currentTime = Math.max(0, fromSeconds);
-      } catch {}
-      if (this.voiceMedia.onEnded) {
-        el.removeEventListener('ended', this.voiceMedia.onEnded);
-      }
+      el.playbackRate = this.playbackRate;
       this.voiceMedia.onEnded = () => {
+        if (token !== this._startToken || !el.ended) return;
+        this.getPlaybackTime();
         this.setDucking(false);
       };
-      el.addEventListener('ended', this.voiceMedia.onEnded, { once: true });
-      this.updateDucking(fromSeconds);
-      el.play().catch(() => {});
-    } else if (this.voiceBuffer && fromSeconds < this.voiceBuffer.duration) {
+      el.addEventListener('ended', this.voiceMedia.onEnded);
+      try {
+        el.currentTime = this.clockPosition;
+        await el.play();
+        if (token !== this._startToken) return;
+        this.voiceClock = true;
+        this.clockPosition = el.currentTime;
+      } catch {
+        if (token !== this._startToken) return;
+      }
+    } else if (this.ctx && this.voiceBuffer && this.clockPosition < this.voiceBuffer.duration) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.voiceBuffer;
-      src.playbackRate.value = rate;
+      src.playbackRate.value = this.playbackRate;
       src.connect(this.voiceGain);
-      src.start(0, Math.max(0, fromSeconds));
+      src.start(0, this.clockPosition);
       this.activeVoiceSource = src;
-      this.updateDucking(fromSeconds);
       src.onended = () => {
         if (this.activeVoiceSource === src) {
           this.activeVoiceSource = null;
           this.setDucking(false);
         }
       };
-    } else {
-      this.setDucking(false);
     }
 
-    // 2. 背景音樂軌（曲庫音檔 / 外部音檔優先，否則程式合成氛圍和弦）
-    await this._startBgmOnly(fromSeconds, rate);
+    this.clockAnchor = this._clockNow();
+    this.updateDucking(this.clockPosition);
+    await this._startBgmOnly();
   }
 
   setPlaybackRate(rate) {
     const nextRate = clamp(Number(rate) || 1, 0.25, 4);
-    const prevRate = this.playbackRate || 1;
+    const prevRate = this.playbackRate;
     if (nextRate === prevRate) return;
 
-    const hasFileBgm = Boolean(this.bgmMedia || this.externalBgmBuffer || this.bgmRawArrayBuffer);
-    const hasProceduralBgm = (
-      this.isPlaying &&
-      !hasFileBgm &&
-      this.bgmPreset &&
-      this.bgmPreset !== 'none' &&
-      Boolean(BGM_PRESETS[this.bgmPreset])
-    );
-
-    let remainingMedia = 0;
-    if (hasProceduralBgm) {
-      const elapsedReal = Math.max(0, (performance.now() - this.bgmLastSchedulePerf) / 1000);
-      remainingMedia = this.bgmStepMediaRemaining - elapsedReal * prevRate;
-    }
-
-    // 計算檔案型 BGM 目前播放偏移位置，以便在 1x (AudioBuffer 無縫) 與非 1x (<audio> 保調) 間無縫切換
-    let bgmOffsetNow = null;
-    if (this.isPlaying && hasFileBgm) {
-      if (this.activeBgmSource && this.ctx && this.externalBgmBuffer) {
-        const elapsed = Math.max(0, this.ctx.currentTime - this.bgmBufferStartedAtCtx) * prevRate;
-        bgmOffsetNow = (this.bgmBufferStartOffset + elapsed) % Math.max(0.01, this.externalBgmBuffer.duration);
-      } else if (this.bgmMedia) {
-        bgmOffsetNow = this.bgmMedia.el.currentTime || 0;
-      }
-    }
-
+    this.clockPosition = this.getPlaybackTime();
+    if (this.clockAnchor !== null) this.clockAnchor = this._clockNow();
     this.playbackRate = nextRate;
-
-    if (this.voiceMedia) {
-      this._configurePitchPreservation(this.voiceMedia.el);
-      this.voiceMedia.el.playbackRate = nextRate;
-    }
+    if (this.voiceMedia) this.voiceMedia.el.playbackRate = nextRate;
     if (this.activeVoiceSource) this.activeVoiceSource.playbackRate.value = nextRate;
+    if (this.clockAnchor === null) return;
 
-    if (this.isPlaying && hasFileBgm && this.bgmMedia) {
-      const wantBuffer = Math.abs(nextRate - 1) < 0.01 && Boolean(this.externalBgmBuffer || this.bgmRawArrayBuffer);
-      const usingBuffer = Boolean(this.activeBgmSource);
-      if (wantBuffer !== usingBuffer) {
-        this._stopBgmOnly();
-        this._startBgmOnly(bgmOffsetNow ?? 0, nextRate);
-      } else if (usingBuffer && this.activeBgmSource) {
-        this.activeBgmSource.playbackRate.value = nextRate;
-      } else if (this.bgmMedia) {
-        this._configurePitchPreservation(this.bgmMedia.el);
-        this.bgmMedia.el.playbackRate = nextRate;
-      }
-    } else {
-      if (this.bgmMedia) {
-        this._configurePitchPreservation(this.bgmMedia.el);
-        this.bgmMedia.el.playbackRate = nextRate;
-      }
-      if (this.activeBgmSource) this.activeBgmSource.playbackRate.value = nextRate;
-    }
-
-    if (hasProceduralBgm) {
-      const preset = BGM_PRESETS[this.bgmPreset];
-      if (this.bgmPadTimer) {
-        clearTimeout(this.bgmPadTimer);
-        this.bgmPadTimer = null;
-      }
-      this._fadeOutProceduralBgmNodes(0.045);
-      if (remainingMedia <= 0.08) {
-        this._scheduleProceduralChord((this.bgmChordIndex + 1) % preset.chords.length, preset.stepSeconds, false);
-      } else {
-        this._scheduleProceduralChord(this.bgmChordIndex, remainingMedia, true);
-      }
+    if (this.bgmMedia && (prevRate === 1 || nextRate === 1)) {
+      // 切換無縫循環與保調音軌，同時讓先前仍在解碼的起播請求失效。
+      this._startBgmOnly();
+    } else if (this.bgmMedia) {
+      this.bgmMedia.el.playbackRate = nextRate;
+    } else if (this.activeBgmSource) {
+      this.activeBgmSource.playbackRate.value = nextRate;
+    } else if (this.bgmPadTimer !== null) {
+      this._stopBgmOnly();
+      this._startProceduralBgm(this.clockPosition, true);
     }
   }
 
   stop() {
+    this.clockPosition = this.getPlaybackTime();
+    this.clockAnchor = null;
+    this.voiceClock = false;
     this.isPlaying = false;
-    this._startToken = (this._startToken || 0) + 1;
+    this._startToken++;
     if (this.voiceMedia) {
-      try { this.voiceMedia.el.pause(); } catch {}
+      const { el, onEnded } = this.voiceMedia;
+      if (onEnded) el.removeEventListener('ended', onEnded);
+      this.voiceMedia.onEnded = null;
+      try { el.pause(); } catch {}
     }
     if (this.activeVoiceSource) {
       try { this.activeVoiceSource.stop(); } catch {}
@@ -835,7 +814,7 @@ export class AudioEngine {
     this.setDucking(false);
   }
 
-  _startProceduralBgm(fromSeconds = 0) {
+  _startProceduralBgm(fromSeconds = 0, fastAttack = false) {
     const preset = BGM_PRESETS[this.bgmPreset];
     if (!preset || !preset.chords.length || !this.ctx) return;
 
@@ -846,7 +825,7 @@ export class AudioEngine {
     const chordIndex = stepIdx % preset.chords.length;
     const firstRemainMedia = Math.max(0.08, stepMedia - phase);
 
-    this._scheduleProceduralChord(chordIndex, firstRemainMedia, false);
+    this._scheduleProceduralChord(chordIndex, firstRemainMedia, fastAttack);
   }
 
   _scheduleProceduralChord(chordIndex, remainMediaSec, fastAttack = false, atTime = null) {
@@ -933,15 +912,15 @@ export class AudioEngine {
     }
 
     if (atTime !== null) return;
-    this.bgmChordIndex = normalizedIdx;
-    this.bgmStepMediaRemaining = remainMediaSec;
-    this.bgmLastSchedulePerf = performance.now();
+    const nextChordTime = this.getPlaybackTime() + remainMediaSec;
 
     if (this.bgmPadTimer) clearTimeout(this.bgmPadTimer);
     this.bgmPadTimer = window.setTimeout(() => {
       this.bgmPadTimer = null;
       if (!this.isPlaying) return;
-      this._scheduleProceduralChord((normalizedIdx + 1) % chordCount, preset.stepSeconds, false);
+      const position = this.getPlaybackTime();
+      if (Math.abs(position - nextChordTime) > 0.08) this._startProceduralBgm(position);
+      else this._scheduleProceduralChord((normalizedIdx + 1) % chordCount, preset.stepSeconds, false);
     }, Math.max(20, Math.round(realStep * 1000)));
   }
 
@@ -1173,6 +1152,7 @@ export class AudioEngine {
 
   destroy() {
     this.stop();
+    this.activeBgmConfig = null;
     this._releaseMedia(this.voiceMedia);
     this._releaseMedia(this.bgmMedia);
     this.voiceMedia = null;

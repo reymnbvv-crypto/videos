@@ -6,7 +6,7 @@
  */
 
 import { fetchWithRetry, importVideoModule, preloadVideoAssets } from '../engine/assets.js?v=20261130-1';
-import { AudioEngine, BGM_PRESETS, loadBgmCatalog, resolveBgmLabel } from '../engine/audio.js';
+import { AudioEngine, BGM_PRESETS, loadBgmCatalog, resolveBgmLabel } from '../engine/audio.js?v=20261130-3';
 import { clamp, formatTimecode, resolveVideoDimensions } from '../engine/core.js';
 import { exportVideoToFile, getSupportedExportFormat } from '../engine/exporter.js?v=20261130-2';
 import { drawSubtitleOverlay, exportToSRT, getActiveSubtitle } from '../engine/subtitles.js';
@@ -56,7 +56,7 @@ export class PlayerController {
     this.subtitleMode = 'auto'; // 'off' | 'auto' | 'cinema' | 'bold-card'
 
     this.rafId = null;
-    this.lastPerf = 0;
+    this.backgroundTimer = null;
     this.resizeObserver = null;
     this.isDragging = false;
     this.wasPlayingBeforeDrag = false;
@@ -70,6 +70,11 @@ export class PlayerController {
     this.isPointerOverControls = false;
     this.lastPointerPos = { x: -1, y: -1 };
 
+    this._onPlaybackTick = this._tick.bind(this);
+    this._onVisibilityChange = () => {
+      this._cancelTick();
+      if (this.isPlaying) this._tick();
+    };
     this._onKeyDown = this._handleKeyDown.bind(this);
     this._onDocClick = this._handleDocClick.bind(this);
     this._onFullscreenChange = this._handleFullscreenChange.bind(this);
@@ -151,11 +156,12 @@ export class PlayerController {
       this.currentTime = 0;
       this.isPlaying = false;
 
-      this.audio = new AudioEngine({ outputToSpeakers: true });
-      this.audio.setVoiceSegments(this.subtitles);
-      await this.audio.configure(this.meta.audio || {}, basePath);
+      const audio = new AudioEngine({ outputToSpeakers: true });
+      this.audio = audio;
+      audio.setVoiceSegments(this.subtitles);
+      await audio.configure(this.meta.audio || {}, basePath);
       if (token !== this._mountToken) {
-        this.audio?.destroy();
+        audio.destroy();
         return;
       }
 
@@ -191,10 +197,8 @@ export class PlayerController {
 
   destroy() {
     this._mountToken++;
-    if (this.rafId) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
-    }
+    this._cancelTick();
+    document.removeEventListener('visibilitychange', this._onVisibilityChange);
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
@@ -598,6 +602,7 @@ export class PlayerController {
       tabBtn.addEventListener('click', () => this.switchTab(tabBtn.dataset.tab));
     });
 
+    document.addEventListener('visibilitychange', this._onVisibilityChange);
     window.addEventListener('keydown', this._onKeyDown);
     document.addEventListener('click', this._onDocClick);
     document.addEventListener('fullscreenchange', this._onFullscreenChange);
@@ -697,69 +702,75 @@ export class PlayerController {
     ctx.restore();
   }
 
-  async play() {
-    if (this.isPlaying) return;
-    if (this.currentTime >= this.env.duration - 0.01) {
-      this.currentTime = 0;
-    }
-    this.isPlaying = true;
-    this.lastPerf = performance.now();
-    this._syncPlayStateUI();
-    if (this.isFullscreen) this._scheduleHudAutoHide();
+  _cancelTick() {
+    if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+    if (this.backgroundTimer !== null) clearTimeout(this.backgroundTimer);
+    this.rafId = null;
+    this.backgroundTimer = null;
+  }
 
-    await this.audio.start(this.currentTime, this.playbackRate);
+  _scheduleTick() {
+    if (document.hidden) {
+      // 背景只更新音效、降音與片尾狀態。返回前景時立即依實際音軌位置重繪。
+      this.backgroundTimer = window.setTimeout(this._onPlaybackTick, 100);
+    } else {
+      this.rafId = requestAnimationFrame(this._onPlaybackTick);
+    }
+  }
+
+  _tick() {
+    this.rafId = null;
+    this.backgroundTimer = null;
     if (!this.isPlaying) return;
-    this.audio.updateDucking(this.currentTime);
-    // 若剛好從 0 秒起播，觸發時間 0 的開場音效
-    if (this.currentTime === 0) {
-      this.audio.triggerCuesInRange(this.audioCues, -0.001, 0.001);
+    const time = this.audio.getPlaybackTime();
+    const duration = this.env.duration;
+    const prev = this.currentTime;
+    // 長時間掉幀或回到前景時，略過已過時的音效，避免多個分鏡音效同時響起。
+    const cueWindow = 0.15 * this.playbackRate;
+    if (time > prev) {
+      const from = Math.max(prev === 0 ? -0.001 : prev, time - cueWindow);
+      this.audio.triggerCuesInRange(this.audioCues, from, Math.min(time, duration));
     }
-
-    const tick = (now) => {
-      if (!this.isPlaying) return;
-      const dt = Math.min(0.1, (now - this.lastPerf) / 1000) * this.playbackRate;
-      this.lastPerf = now;
-
-      const prevT = this.currentTime;
-      let nextT = prevT + dt;
-
-      if (nextT >= this.env.duration) {
-        this.audio.triggerCuesInRange(this.audioCues, prevT, this.env.duration);
-        if (this.loop) {
-          this.currentTime = 0;
-          this.renderFrame(0);
-          this._syncReadout();
-          this.audio.start(0, this.playbackRate);
-          this.audio.updateDucking(0);
-          this.audio.triggerCuesInRange(this.audioCues, -0.001, 0.001);
-          this.rafId = requestAnimationFrame(tick);
-          return;
-        }
-        this.currentTime = this.env.duration;
-        this.renderFrame(this.currentTime);
-        this._syncReadout();
+    if (time >= duration) {
+      if (!this.loop) {
         this.pause();
         return;
       }
-
-      this.currentTime = nextT;
-      this.audio.updateDucking(nextT);
-      this.audio.triggerCuesInRange(this.audioCues, prevT, nextT);
-      this.renderFrame(nextT);
+      this.currentTime = time % duration;
+      this.audio.start(this.currentTime, this.playbackRate);
+      if (this.currentTime > 0) {
+        this.audio.triggerCuesInRange(this.audioCues, Math.max(-0.001, this.currentTime - cueWindow), this.currentTime);
+      }
+    } else {
+      this.currentTime = time;
+    }
+    this.audio.updateDucking(this.currentTime);
+    if (!document.hidden) {
+      this.renderFrame(this.currentTime);
       this._syncReadout();
-      this.rafId = requestAnimationFrame(tick);
-    };
+    }
+    this._scheduleTick();
+  }
 
-    this.rafId = requestAnimationFrame(tick);
+  play() {
+    if (this.isPlaying) return;
+    if (this.currentTime >= this.env.duration) this.currentTime = 0;
+    this.isPlaying = true;
+    const started = this.audio.start(this.currentTime, this.playbackRate);
+    this._syncPlayStateUI();
+    if (this.isFullscreen) this._scheduleHudAutoHide();
+    this._scheduleTick();
+    return started;
   }
 
   pause() {
+    if (!this.isPlaying) return;
+    this.currentTime = clamp(this.audio.getPlaybackTime(), 0, this.env.duration);
     this.isPlaying = false;
-    if (this.rafId) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
-    }
+    this._cancelTick();
     this.audio.stop();
+    this.renderFrame(this.currentTime);
+    this._syncReadout();
     this._syncPlayStateUI();
     if (this.isFullscreen) this._showFullscreenHud();
   }
@@ -791,10 +802,10 @@ export class PlayerController {
   }
 
   setSpeed(rate) {
-    this.playbackRate = rate;
     this.audio.setPlaybackRate(rate);
+    this.playbackRate = this.audio.playbackRate;
     const sel = this.container.querySelector('#speed-select');
-    if (sel) sel.value = String(rate);
+    if (sel) sel.value = String(this.playbackRate);
   }
 
   toggleMute() {
@@ -829,20 +840,16 @@ export class PlayerController {
       };
     }
 
-    await this.audio.setBgmOverride(nextCfg, {
-      currentTime: this.currentTime,
-      preservePlaying: true,
-    });
+    const audio = this.audio;
+    if (!await audio.setBgmOverride(nextCfg) || this.audio !== audio) return;
     this._syncBgmOverrideUI();
     if (this.activeTab === 'info') this.renderInspectorTab();
     this.app.showToast(`已即時試配：${resolveBgmLabel(nextCfg, this.bgmCatalog)}`);
   }
 
   async _restoreOriginalBgm() {
-    await this.audio.restoreOriginalBgm({
-      currentTime: this.currentTime,
-      preservePlaying: true,
-    });
+    const audio = this.audio;
+    if (!await audio.restoreOriginalBgm() || this.audio !== audio) return;
     const sel = this.container.querySelector('#player-bgm-select');
     if (sel) sel.value = '__original__';
     this._syncBgmOverrideUI();
