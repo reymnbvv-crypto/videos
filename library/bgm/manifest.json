@@ -1,7 +1,7 @@
 {
   "studio": "CodeReel Studio",
   "version": 1,
-  "updatedAt": "2026-11-29",
+  "updatedAt": "2026-12-01",
   "tracks": [
     {
       "id": "maritime-chronicle",
@@ -113,6 +113,47 @@
         "sizeKB": 578.0
       },
       "createdAt": "2026-11-29"
+    },
+    {
+      "id": "apex-overdrive",
+      "title": "巔峰超載",
+      "subtitle": "史詩競速交響・急弦引擎脈動、法國號英雄主題與電影戰鼓",
+      "description": "以 D 小調 132 BPM 打造的 32 小節現代競速史詩配樂：由類比脈動低音與大提琴切分引擎律動起跑，法國號與弦樂群層層推疊出高記憶度英雄主旋律；中段切入 Neapolitan 暗黑懸念與加速定音鼓鋪陳，最終由交響銅管、八度弦樂與電影戰鼓全線爆發，支援無縫循環，專為 F1 賽季爭冠、熱血運動與史詩對決影片設計。",
+      "mood": "史詩競速",
+      "tags": [
+        "史詩",
+        "競速",
+        "交響銅管",
+        "F1賽車",
+        "熱血高潮",
+        "無縫循環"
+      ],
+      "recommendedFor": "F1／運動競技逆轉史詩、高速對決剪輯、科技發表高光與史詩級數據演變片",
+      "bpm": 132,
+      "key": "D minor",
+      "bars": 32,
+      "duration": 58.18,
+      "loopSeamless": true,
+      "defaultVolume": 0.34,
+      "source": "composed",
+      "instruments": [
+        "String Ensemble",
+        "French Horn",
+        "Brass Section",
+        "Cello",
+        "Acoustic Piano",
+        "Timpani & Taiko",
+        "Analog Pulse Bass",
+        "Cinema Percussion"
+      ],
+      "src": "tracks/apex-overdrive.mp3",
+      "score": "scores/apex-overdrive.json",
+      "audioStats": {
+        "peakDbfs": -2.33,
+        "rmsDbfs": -17.65,
+        "sizeKB": 910.2
+      },
+      "createdAt": "2026-12-01"
     }
   ]
 }

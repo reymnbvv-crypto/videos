@@ -421,6 +421,142 @@ def render_synth_tracks(score: dict, total_beats: float, loop_seconds: float):
                         buf[s0:s0 + n_s, 0] += mono * pan_l
                         buf[s0:s0 + n_s, 1] += mono * pan_r
 
+                elif voice == "pulse-bass":
+                    # 電影競速推進型類比貝斯脈動（動態低通諧波衰減，呈現引擎轉速推進感）
+                    rel_s = 0.09
+                    n_s = int(round((dur_s + rel_s) * SAMPLE_RATE))
+                    if s0 + n_s > total_buf_samples:
+                        n_s = total_buf_samples - s0
+                    if n_s <= 0:
+                        continue
+                    t = np.arange(n_s, dtype=np.float64) / SAMPLE_RATE
+                    f0 = midi_to_freq(note_num)
+                    # 基頻渾厚正弦＋前 6 階隨時間快衰之鋸齒諧波（模擬類比濾波包絡）
+                    sig_l = 0.56 * np.sin(2.0 * np.pi * f0 * t)
+                    sig_r = 0.56 * np.sin(2.0 * np.pi * (f0 * 1.0015) * t + 0.15)
+                    for k, amp in ((2, 0.24), (3, 0.15), (4, 0.09), (5, 0.055), (6, 0.032)):
+                        if f0 * k < 3200.0:
+                            filt_env = np.exp(-t * (4.5 + k * 4.2))
+                            sig_l += amp * filt_env * np.sin(2.0 * np.pi * (f0 * k) * t)
+                            sig_r += amp * filt_env * np.sin(2.0 * np.pi * (f0 * k * 0.9988) * t + 0.2 * k)
+                    atk_n = max(1, int(0.006 * SAMPLE_RATE))
+                    rel_n = max(1, int(rel_s * SAMPLE_RATE))
+                    env = np.ones(n_s, dtype=np.float64)
+                    env[:atk_n] = np.linspace(0.0, 1.0, atk_n)
+                    if rel_n < n_s:
+                        env[-rel_n:] = np.linspace(1.0, 0.0, rel_n) ** 1.7
+                    # 輕微飽和讓低頻在手機喇叭依然有穿透力
+                    out_l = np.tanh(sig_l * 1.25) * env * vel_scale
+                    out_r = np.tanh(sig_r * 1.25) * env * vel_scale
+                    buf[s0:s0 + n_s, 0] += out_l * pan_l
+                    buf[s0:s0 + n_s, 1] += out_r * pan_r
+
+                elif voice == "brass-pad":
+                    # 暗黑史詩寬銀幕類比銅管長音（銜接真實法國號與弦樂群的空間厚度）
+                    rel_s = 0.75
+                    n_s = int(round((dur_s + rel_s) * SAMPLE_RATE))
+                    if s0 + n_s > total_buf_samples:
+                        n_s = total_buf_samples - s0
+                    if n_s <= 0:
+                        continue
+                    t = np.arange(n_s, dtype=np.float64) / SAMPLE_RATE
+                    f0 = midi_to_freq(note_num)
+                    swell = 0.45 + 0.55 * (1.0 - np.exp(-t * 2.2))
+                    w_l = (
+                        0.48 * np.sin(2.0 * np.pi * f0 * t)
+                        + 0.24 * swell * np.sin(2.0 * np.pi * (f0 * 2.0 * 1.003) * t + 0.3)
+                        + 0.14 * swell * np.sin(2.0 * np.pi * (f0 * 3.0) * t + 0.7)
+                        + 0.07 * swell * np.sin(2.0 * np.pi * (f0 * 4.0 * 0.998) * t)
+                    )
+                    w_r = (
+                        0.48 * np.sin(2.0 * np.pi * (f0 * 0.9965) * t + 0.6)
+                        + 0.24 * swell * np.sin(2.0 * np.pi * (f0 * 2.0) * t + 0.1)
+                        + 0.14 * swell * np.sin(2.0 * np.pi * (f0 * 3.0 * 1.002) * t + 0.4)
+                        + 0.07 * swell * np.sin(2.0 * np.pi * (f0 * 4.0) * t + 0.9)
+                    )
+                    atk = min(0.55, dur_s * 0.38)
+                    atk_n = max(1, int(atk * SAMPLE_RATE))
+                    rel_n = max(1, int(rel_s * SAMPLE_RATE))
+                    env = np.ones(n_s, dtype=np.float64)
+                    env[:atk_n] = np.linspace(0.0, 1.0, atk_n) ** 1.4
+                    if rel_n < n_s:
+                        env[-rel_n:] = np.linspace(1.0, 0.0, rel_n) ** 1.8
+                    buf[s0:s0 + n_s, 0] += w_l * env * vel_scale * pan_l
+                    buf[s0:s0 + n_s, 1] += w_r * env * vel_scale * pan_r
+
+                elif voice == "epic-perc":
+                    # 史詩電影級打擊：36=戰鼓大鼓, 38=交響重擊桶鼓/鐵砧, 42=競速計時高頻脈動, 49=劇院級低頻重震 Boom
+                    if note_num == 36:
+                        n_s = int(round(0.52 * SAMPLE_RATE))
+                        if s0 + n_s > total_buf_samples:
+                            continue
+                        t = np.arange(n_s, dtype=np.float64) / SAMPLE_RATE
+                        f_inst = 42.0 + 96.0 * np.exp(-t * 21.0)
+                        phase = 2.0 * np.pi * np.cumsum(f_inst) / SAMPLE_RATE
+                        sub_body = np.sin(phase) * (1.0 - np.exp(-t * 320.0)) * np.exp(-t * 6.8)
+                        punch = np.sin(2.0 * np.pi * 155.0 * t) * np.exp(-t * 34.0)
+                        skin_n = int(round(0.09 * SAMPLE_RATE))
+                        skin = np.zeros(n_s, dtype=np.float64)
+                        skin[:skin_n] = _one_pole_lowpass(rng.standard_normal(skin_n), 1200.0) * np.exp(-t[:skin_n] * 38.0)
+                        mono = np.tanh((0.88 * sub_body + 0.28 * punch + 0.32 * skin) * 1.3) * vel_scale * 1.15
+                        buf[s0:s0 + n_s, 0] += mono * 0.74
+                        buf[s0:s0 + n_s, 1] += mono * 0.74
+                    elif note_num == 38:
+                        n_s = int(round(0.36 * SAMPLE_RATE))
+                        if s0 + n_s > total_buf_samples:
+                            continue
+                        t = np.arange(n_s, dtype=np.float64) / SAMPLE_RATE
+                        f_tom = 92.0 + 72.0 * np.exp(-t * 24.0)
+                        ph_tom = 2.0 * np.pi * np.cumsum(f_tom) / SAMPLE_RATE
+                        body = np.sin(ph_tom) * np.exp(-t * 11.5)
+                        n_crack = int(round(0.18 * SAMPLE_RATE))
+                        raw_n = rng.standard_normal(n_crack)
+                        crack_f = _one_pole_lowpass(raw_n, 3600.0) - _one_pole_lowpass(raw_n, 480.0)
+                        crack = np.zeros(n_s, dtype=np.float64)
+                        crack[:n_crack] = crack_f * np.exp(-t[:n_crack] * 22.0)
+                        hit = (0.62 * body + 0.55 * crack) * (1.0 - np.exp(-t * 380.0))
+                        # 錄音棚空間雙耳短反射，增添史詩大廳寬度
+                        d1 = int(round(0.055 * SAMPLE_RATE))
+                        d2 = int(round(0.095 * SAMPLE_RATE))
+                        hit_l = hit.copy()
+                        hit_r = hit.copy()
+                        if d1 < n_s:
+                            hit_l[d1:] += hit[:-d1] * 0.24
+                        if d2 < n_s:
+                            hit_r[d2:] += hit[:-d2] * 0.22
+                        buf[s0:s0 + n_s, 0] += hit_l * vel_scale * pan_l * 0.92
+                        buf[s0:s0 + n_s, 1] += hit_r * vel_scale * pan_r * 0.92
+                    elif note_num == 49:
+                        n_s = int(round(1.35 * SAMPLE_RATE))
+                        if s0 + n_s > total_buf_samples:
+                            continue
+                        t = np.arange(n_s, dtype=np.float64) / SAMPLE_RATE
+                        f_sub = 36.0 + 58.0 * np.exp(-t * 8.5)
+                        ph_sub = 2.0 * np.pi * np.cumsum(f_sub) / SAMPLE_RATE
+                        boom = (
+                            0.78 * np.sin(ph_sub)
+                            + 0.22 * np.sin(ph_sub * 2.0 + 0.4) * np.exp(-t * 3.2)
+                            + 0.12 * np.sin(ph_sub * 3.0) * np.exp(-t * 5.0)
+                        ) * (1.0 - np.exp(-t * 140.0)) * np.exp(-t * 2.4)
+                        n_whoosh = int(round(0.28 * SAMPLE_RATE))
+                        whoosh = np.zeros(n_s, dtype=np.float64)
+                        whoosh[:n_whoosh] = _one_pole_lowpass(rng.standard_normal(n_whoosh), 900.0) * np.exp(-t[:n_whoosh] * 9.0)
+                        mono = np.tanh((boom + 0.25 * whoosh) * 1.25) * vel_scale * 1.2
+                        buf[s0:s0 + n_s, 0] += mono * 0.72
+                        buf[s0:s0 + n_s, 1] += mono * 0.72
+                    else:
+                        n_s = int(round(0.065 * SAMPLE_RATE))
+                        if s0 + n_s > total_buf_samples:
+                            continue
+                        t = np.arange(n_s, dtype=np.float64) / SAMPLE_RATE
+                        raw_n = rng.standard_normal(n_s)
+                        hp = raw_n - _one_pole_lowpass(raw_n, 5600.0)
+                        ping = np.sin(2.0 * np.pi * 5200.0 * t) * np.exp(-t * 68.0)
+                        env = (1.0 - np.exp(-t * 420.0)) * np.exp(-t * 52.0)
+                        mono = (0.78 * hp + 0.22 * ping) * env * vel_scale * 0.40
+                        buf[s0:s0 + n_s, 0] += mono * pan_l
+                        buf[s0:s0 + n_s, 1] += mono * pan_r
+
     return buf[loop_samples:loop_samples * 2].copy()
 
 
