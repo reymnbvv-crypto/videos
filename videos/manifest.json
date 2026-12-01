@@ -1,8 +1,36 @@
 {
   "studio": "CodeReel Studio",
   "version": 1,
-  "updatedAt": "2026-11-30",
+  "updatedAt": "2026-12-01",
   "videos": [
+    {
+      "id": "007-f1-2025-title-race",
+      "title": "F1 2025 史詩爭冠戰：從 -104 分到 2 分決戰",
+      "subtitle": "以榜首為上界的 24 站積分演變、關鍵轉折與阿布達比三強終戰",
+      "description": "9:16 無旁白史詩直式短片：以「積分榜第一為 0 上界」的動態相對分差走勢圖，串起 2025 F1 賽季 Norris、Verstappen 與 Piastri 三強 24 站血戰——歷經加拿大木瓜內戰、荷蘭 -104 分絕壁、巴庫與奧斯汀反撲、巴西維修區殺上頒獎台、拉斯維加斯雙麥 DSQ 與卡達策略失算，最終在阿布達比三強生死戰僅以 2 分定江山，搭配全新原創競速交響配樂《巔峰超載》。",
+      "status": "draft",
+      "featured": true,
+      "category": "運動競技",
+      "tags": ["F1", "2025賽季", "數據視覺化", "史詩逆轉", "直式短影音"],
+      "aspectRatio": "9:16",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60,
+      "duration": 116.4,
+      "posterTime": 77.2,
+      "theme": "cinema-dark",
+      "hasVoiceover": false,
+      "audio": {
+        "bgm": { "track": "apex-overdrive", "volume": 0.36 },
+        "voiceover": null
+      },
+      "createdAt": "2026-12-01",
+      "generation": {
+        "model": "Antigravity Agent",
+        "prompt": "製作關於 F1 2025 賽季三強爭冠情勢的無旁白 9:16 直式史詩影片（約 1 分半至 2 分），以「積分榜第一作為上界」呈現拉開差距與追擊的緊張感，搭配精選賽事靜態圖與大篇幅關鍵事件解析，阿布達比終戰前簡述形勢並呈現最終決戰與結果，並擴充現代競速交響 BGM 曲庫。",
+        "notes": "全 9 幕（116.4s）精準鎖拍新曲《巔峰超載》（apex-overdrive，58.18s × 2 無縫循環）：整合 6 張 WebP 實景賽事圖、24 站官方核實積分 standings-2025.csv、榜首為 0 上界動態相對分差圖、F1 五紅燈起跑與 DSQ 掃描印章特效、4 種新增賽車合成音效（start-beep/lights-out/flyby/alert-drop）與 46 組對拍音效點。"
+      }
+    },
     {
       "id": "006-climate-hygiene",
       "title": "氣候、環境與人類的清潔習慣",

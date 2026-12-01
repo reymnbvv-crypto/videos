@@ -13,6 +13,7 @@ export const SFX_PRESETS = [
   'whoosh', 'pop', 'chime', 'tick', 'type',
   'rise', 'impact', 'sparkle', 'slide', 'notify',
   'unsheathe', 'slash', 'clash', 'dash', 'charge', 'shockwave',
+  'start-beep', 'lights-out', 'flyby', 'alert-drop',
 ];
 
 export const BGM_PRESETS = {
@@ -1075,6 +1076,33 @@ export class AudioEngine {
         this._sfxToneSweep(now, dur(0.22), 'triangle', 250 * p, 48 * p, vol * 0.30, 0.003);
         this._sfxNoiseSweep(now, dur(0.58), 2200 * p, 620 * p, 95 * p, vol * 0.48, 1.1, 0.005);
         this._sfxBell(now + delay(0.008), [1480 * p, 2320 * p, 3410 * p], dur(0.45), vol * 0.16, 0.003);
+        break;
+      /* ---- F1 賽車與決戰轉播專屬合成音效 ---- */
+      case 'start-beep':
+        // F1 起跑五盞紅燈倒數提示音（清脆廣播級雙諧波脈衝）
+        this._sfxToneSweep(now, dur(0.11), 'sine', 880 * p, 880 * p, vol * 0.34, 0.004);
+        this._sfxToneSweep(now, dur(0.09), 'triangle', 1760 * p, 1760 * p, vol * 0.12, 0.004);
+        break;
+      case 'lights-out':
+        // 熄燈起跑瞬間：高頻訊號釋放＋低頻引擎暴衝＋氣流撕裂
+        this._sfxToneSweep(now, dur(0.18), 'sine', 1320 * p, 1320 * p, vol * 0.24, 0.003);
+        this._sfxToneSweep(now, dur(0.58), 'sawtooth', 95 * p, 275 * p, vol * 0.22, 0.012);
+        this._sfxToneSweep(now, dur(0.55), 'triangle', 142 * p, 412 * p, vol * 0.24, 0.012);
+        this._sfxToneSweep(now, dur(0.32), 'sine', 120 * p, 42 * p, vol * 0.56, 0.005);
+        this._sfxNoiseSweep(now, dur(0.62), 380 * p, 2400 * p, 720 * p, vol * 0.52, 1.4, 0.015);
+        break;
+      case 'flyby':
+        // F1 賽車高速掠過都卜勒聲效（尖銳引擎由高墜低＋空力風切）
+        this._sfxToneSweep(now, dur(0.46), 'sawtooth', 540 * p, 185 * p, vol * 0.16, 0.055);
+        this._sfxToneSweep(now, dur(0.44), 'triangle', 810 * p, 275 * p, vol * 0.14, 0.05);
+        this._sfxNoiseSweep(now, dur(0.48), 520 * p, 3400 * p, 320 * p, vol * 0.56, 1.9, 0.09);
+        break;
+      case 'alert-drop':
+        // FIA 紅旗／DSQ／退賽警示雙鳴＋電影級低頻重墜
+        this._sfxToneSweep(now, dur(0.12), 'square', 660 * p, 640 * p, vol * 0.14, 0.004);
+        this._sfxToneSweep(now + delay(0.13), dur(0.16), 'square', 520 * p, 490 * p, vol * 0.16, 0.004);
+        this._sfxToneSweep(now + delay(0.05), dur(0.56), 'sine', 112 * p, 30 * p, vol * 0.64, 0.006);
+        this._sfxNoiseSweep(now + delay(0.05), dur(0.34), 1600 * p, 420 * p, 95 * p, vol * 0.36, 1.3, 0.008);
         break;
       default:
         this._sfxToneSweep(now, dur(0.1), 'sine', 420 * p, 620 * p, vol * 0.4);

@@ -4,11 +4,11 @@
 
 ## 1. 基本規格（已拍板）
 - **影片 ID**：`007-f1-2025-title-race`
-- **目前狀態**：`討論中`（已完成規格定案、24 站官方積分核實與原創史詩 BGM 作曲入庫；待確認靜態圖片素材與細部微調後進入影片製作）
-- **畫面比例與時長**：`9:16`（`1080×1920`，`60fps`）· **預計 `116.4s`（1 分 56 秒）**，精準鎖拍新曲《巔峰超載》2 個 58.18s 無縫循環，讓兩次懸念低谷與大高潮天然對齊荷蘭絕壁／巴庫反撲與阿布達比戰前／終戰加冕
+- **目前狀態**：`待驗收`（初版全 9 幕 116.4s 已完成製作、6 張實選圖片轉檔歸檔並清空 `upload/`、通過 `scripts/verify.py` 零錯誤與全 9 幕截圖精修自檢；保留本工作區待使用者看片驗收確認）
+- **畫面比例與時長**：`9:16`（`1080×1920`，`60fps`）· **總長 `116.4s`（1 分 56 秒）**，精準鎖拍新曲《巔峰超載》2 個 58.18s 無縫循環，讓兩次懸念低谷與大高潮天然對齊荷蘭絕壁／巴庫反撲與阿布達比戰前／終戰加冕
 - **敘事焦點**：鎖定 **Lando Norris（#4 McLaren）× Max Verstappen（#1 Red Bull）× Oscar Piastri（#81 McLaren）** 三強爭冠主線（輔以車隊衛冕等關鍵註記）
 - **核心圖表視覺語言**：**「積分榜第一作為上界（`P1 = 0 PTS` 頂線）」相對分差走勢圖**——領跑者緊貼頂部發光基準線（背景色光隨榜首在 `NOR ↔ PIA` 間切換），挑戰者在下方以真實落後分差起伏（最深拉開至 `-104 分` 百丈絕壁，再見證猛獸般一路向上吞噬分差逼近上界 `-2 分` 的窒息張力）；搭配關鍵事件大篇幅靜態圖片畫框＋F1 轉播級 Telemetry 特效
-- **美學主題**：`cinema-dark` 炭黑夜賽光影基底（客製碳纖維微紋理、聚光燈掃描與高辨識三強代表色：NOR 木瓜橘 `#FF8000`、PIA 炫金黃橘 `#FFD166`、VER 紅牛電光藍 `#3B82F6`＋紅牛熾紅 `#E10600` 尾焰）
+- **美學主題**：`cinema-dark` 炭黑夜賽光影基底（客製碳纖維微紋理、聚光燈掃描與高辨識三強代表色：NOR 木瓜橘 `#FF8000`、PIA 炫金黃橘 `#FFE066`、VER 紅牛電光藍 `#38BDF8`＋紅牛熾紅 `#EF4444` 尾焰）
 - **人聲配音**：`無`（純視覺＋動態上界分差圖＋靜態賽事圖＋Telemetry 事件卡＋史詩交響配樂＋賽車專屬程式音效＋重點字幕）
 - **背景音樂（BGM）**：全站曲庫新增原創曲 **`apex-overdrive`（《巔峰超載》）**（`132 BPM`・D 小調・32 小節 `58.18s` 無縫循環・現代競速交響：急弦引擎脈動＋法國號英雄主題＋暗黑懸念定音鼓＋銅管戰鼓大爆發）
 
@@ -16,11 +16,11 @@
 - [x] 主題定位、時長（1.5–2 分）、三強焦點、上界分差圖與阿布達比雙段結構定案
 - [x] 查證並數學驗算 2025 F1 全 24 站（含 6 場衝刺賽）精確逐站積分與分差（最終 `423 / 421 / 410` 零誤差）
 - [x] 擴充 `scripts/compose_bgm.py` 史詩電影合成音色，完成《巔峰超載》（`apex-overdrive`）入庫 `library/bgm/` 並驗證音質與無縫循環
-- [ ] 使用者確認靜態圖片素材（投入根目錄 `upload/` 後經 `scripts/prepare_assets.py` 轉檔歸檔並清空）
-- [ ] 擴充 `engine/audio.js` 賽車專屬程式合成音效（起跑五紅燈嘟聲、賽車呼嘯 `flyby`、DSQ 紅警低鳴等）
-- [ ] 建置 `videos/007-f1-2025-title-race/assets/standings-2025.csv` 與實作 `video.js`、`meta.json`、`subtitles.json`、註冊 `videos/manifest.json`
-- [ ] 通過 `scripts/verify.py --video 007-f1-2025-title-race` 零錯誤與 Contact Sheet 視覺自檢
-- [ ] 使用者最終驗收確認 → 刪除 `workspace/007-f1-2025-title-race/`、建立 `videos/007-f1-2025-title-race/README.md` 並清理 `PROGRESS.md` 導航
+- [x] 收齊使用者投遞之 6 張賽事圖片，透過 `scripts/prepare_assets.py` 轉檔 WebP 歸檔至 `videos/007-f1-2025-title-race/assets/` 並清空 `upload/`
+- [x] 擴充 `engine/audio.js` 4 種賽車專屬程式合成音效（`start-beep`、`lights-out`、`flyby`、`alert-drop`）
+- [x] 建置 `standings-2025.csv` 與實作 `f1-gfx.js`、`video.js`、`meta.json`、`subtitles.json`、註冊 `videos/manifest.json`
+- [x] 通過 `scripts/verify.py --video 007-f1-2025-title-race` 零錯誤與全 9 幕 13 影格視覺自檢精修
+- [ ] 使用者最終驗收確認 → 轉 `published`、刪除 `workspace/007-f1-2025-title-race/`、建立 `videos/007-f1-2025-title-race/README.md` 並清理 `PROGRESS.md` 導航
 
 ## 3. 已查證之 2025 F1 全 24 站逐站積分與上界分差表
 > 資料來源交叉核對：Formula1.com 官方戰報、Wikipedia（2025 Formula One World Championship）與 GP Racing Stats（2025 取消最速圈加分，僅正賽 25-18-15-12-10-8-6-4-2-1 與 6 場衝刺賽 CHN/MIA/BEL/USA/SAO/QAT 之 8-7-6-5-4-3-2-1）。

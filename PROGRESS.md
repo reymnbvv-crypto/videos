@@ -10,7 +10,7 @@
 - `upload/`：一級外部素材統一收件匣（僅永久保留 `upload/README.md`，素材經取用最佳化移轉後即清空不留存）。
 - `workspace/`：`README.md` 規範與範本；存放製作中影片之專屬臨時工作區 `workspace/<NNN-slug>/`（含 `PLAN.md` 與選配暫存素材），待使用者明確確認完成後刪除並於正式資料夾補上 `README.md`。
 - `scripts/`：`setup_voiceover.sh`、`setup_bgm.sh`、`compose_bgm.py`（FluidSynth＋NumPy 雙引擎離線作曲與外部音樂標準化入庫，含史詩混合交響音色）、`prepare_assets.py`（`upload/` 圖片縮放轉 WebP／數據檔歸檔並自動清除原檔）、`verify.py`、`tts.py`。
-- `videos/`：`manifest.json` 索引、`006-climate-hygiene`（16:9 暖白雜誌風・274.0s `yunxi` 原聲＋`atelier-breeze`・`published` 含正式 `README.md`）、`005-media-bgm-showcase`（16:9 科普藍・56.5s `yunxi` 原聲＋圖片/CSV/6版型/原創 BGM 新系統校準示範片・`draft` 含正式 `README.md`）、`004-sword-duel`（16:9 暗夜剪影流光・34s 劍決動作片 v2・`published` 含正式 `README.md`）、`003-etops-history`（16:9 航空航圖藍・273.5s `published` 含正式 `README.md`）、`001-quantum-superposition`、`002-deep-work-rule`、`000-studio-welcome`。
+- `videos/`：`manifest.json` 索引、`007-f1-2025-title-race`（9:16 炭黑夜賽・116.4s 無旁白＋`apex-overdrive`＋6 張實選圖＋24 站 CSV 上界分差圖・`draft` 待驗收）、`006-climate-hygiene`（16:9 暖白雜誌風・274.0s `yunxi` 原聲＋`atelier-breeze`・`published` 含正式 `README.md`）、`005-media-bgm-showcase`（16:9 科普藍・56.5s `yunxi` 原聲＋圖片/CSV/6版型/原創 BGM 新系統校準示範片・`draft` 含正式 `README.md`）、`004-sword-duel`（16:9 暗夜剪影流光・34s 劍決動作片 v2・`published` 含正式 `README.md`）、`003-etops-history`（16:9 航空航圖藍・273.5s `published` 含正式 `README.md`）、`001-quantum-superposition`、`002-deep-work-rule`、`000-studio-welcome`。
 - `.gitignore` / `.nojekyll` / `PROGRESS.md`：忽略 Python 快取雜檔、停用 GitHub Pages Jekyll 慢速建置與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
@@ -24,18 +24,18 @@
 - **影片製作模式全面升級：圖片／數據管線、一級 `upload/` 收件匣與固定旋律原創 BGM 曲庫（完成）**：
   - **一級 `upload/` 與非同步資產管線**：建立 `upload/README.md`、`scripts/prepare_assets.py`（自動縮放轉輕量 WebP 並清空 `upload/` 原檔）與 `engine/assets.js`（串接 `player.js`/`gallery.js`/`exporter.js`、`async setup(env)` 與注入 `env.assets`/`env.subtitles`）。
   - **預製圖文數據元件（`engine/components.js`）**：新增 `drawImageFrame`、`drawCalloutPin`、`drawDataTable` 與 6 套響應式預製版型（`split-media` / `compare-media` / `gallery-grid` / `media-and-table` / `hero-photo` / `data-board`）。
-  - **離線固定旋律 BGM 作曲與曲庫（`library/bgm/`）**：建立 `scripts/setup_bgm.sh`、`scripts/compose_bgm.py`（FluidSynth＋NumPy 雙引擎、雙遍尾音折回無縫循環、`-2.32~-3.26 dBFS` 防削波母帶與外部音樂入庫）與首批 3 首原創曲（`maritime-chronicle`、`prism-discovery`、`atelier-breeze`）；升級 `engine/audio.js` 支援曲庫引用、1x 無縫循環＋倍速保調、即時試配與 100% 還原原片設定。
-  - **史詩競速交響 BGM 擴充（完成）**：於 `scripts/compose_bgm.py` 新增 `pulse-bass`、`brass-pad`、`epic-perc` 三組電影混合交響合成音色，完成第 4 首原創曲 **`apex-overdrive`（《巔峰超載》）**（132 BPM・D 小調・32 小節 `58.18s` 無縫循環・`-2.33 dBFS` 零削波母帶）渲染入庫與 `#/bgm` 頁面驗證。
+  - **離線固定旋律 BGM 作曲與曲庫（`library/bgm/`）**：建立 `scripts/setup_bgm.sh`、`scripts/compose_bgm.py`（FluidSynth＋NumPy 雙引擎、雙遍尾音折回無縫循環、`-2.32~-3.26 dBFS` 防削波母帶與外部音樂入庫）與 4 首原創曲（`maritime-chronicle`、`prism-discovery`、`atelier-breeze`、`apex-overdrive`）；升級 `engine/audio.js` 支援曲庫引用、1x 無縫循環＋倍速保調、即時試配、100% 還原原片設定與 4 種 F1 賽車 SFX（`start-beep`、`lights-out`、`flyby`、`alert-drop`）。
   - **純淨曲庫試聽與即時試配 UI**：新增 `#/bgm` 獨立純淨曲庫試聽分頁（`app/bgm-library.js`）、頂部 `片庫 / BGM 曲庫` 切換、播放器混音器即時試配選單與「↩ 還原原片」按鈕，並升級 `scripts/verify.py` 與全套規範文件（`AGENTS.md`/`docs/DIRECTOR.md`/`docs/BGM.md`/`workspace/README.md`/`README.md`）。
   - **新系統功能示範校準片 `005-media-bgm-showcase` 正式結案（完成）**：實戰走完 `upload/` 轉檔清空流程，以原聲 `yunxi`（56.5s）＋《海洋紀年》原創 BGM 完整展示 3 張寫實船艦圖、外部 `vessels.csv` 逐列高亮表、標註引線與全部 6 套版型，獲使用者確認後已刪除臨時工作區並補齊 `videos/005-media-bgm-showcase/README.md`。
 - **GitHub Pages 模組防快取與載入容錯強化（完成）**：新增 `.nojekyll` 停用 Jekyll 慢速建置；於 `engine/assets.js` 加入 `computeVideoCacheKey`、`fetchWithRetry` 與 `importVideoModule`（防 `max-age=600` 舊快取與部署期瞬斷 404/503 造成 ES Module 永久失敗）；升級 `app/gallery.js`、`app/player.js` 與 `app/main.js` 補上載入提示、競態防護與錯誤強制重載介面。
 - **`006-climate-hygiene` 氣候與人類清潔習慣長片正式結案（完成）**：完成 6 張實選圖 WebP 歸檔與清空 `upload/`、13 筆完整 9 欄位 `climate-bathing.csv`、原聲 `yunxi (+5%)` 274.0s 37 句 100% 逐字一致旁白字幕、`atelier-breeze` 原創配樂、`charts-gfx.js`／`scenes-part1.js`／`scenes-part2.js` 全 7 幕實證分鏡與 51 組音效點；獲使用者確認結案後已轉為 `published`、刪除臨時工作區 `workspace/006-climate-hygiene/` 並補齊 `videos/006-climate-hygiene/README.md`。
+- **`007-f1-2025-title-race` F1 2025 史詩爭冠 9:16 直式初版（待驗收）**：完成 6 張實選賽事圖轉 WebP 歸檔並清空 `upload/`、24 站核實積分 `standings-2025.csv`、`engine/audio.js` 4 種賽車音效、原創史詩曲《巔峰超載》（`apex-overdrive`）雙循環鎖拍、`f1-gfx.js` 榜首上界 `0` 動態分差圖＋五紅燈起跑＋賭城 `DOUBLE DSQ` 掃描印章＋阿布達比雙段終戰（全 9 幕 116.4s），並通過 `scripts/verify.py` 零錯誤與全 9 幕截圖精修。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- [ ] **製作 `007-f1-2025-title-race`（9:16 無旁白直式・116.4s）**：待使用者確認靜態圖片素材（投遞 `upload/`）後，擴充賽車專屬 SFX 並實作全 9 幕上界分差走勢圖影片。
+- [ ] **`007-f1-2025-title-race` 使用者最終驗收**：依回饋微調，或獲確認完成後轉 `published`、刪除 `workspace/007-f1-2025-title-race/` 並補齊 `videos/007-f1-2025-title-race/README.md`。
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
 
 ## 4. 活躍文件導航
-- [`workspace/007-f1-2025-title-race/PLAN.md`](workspace/007-f1-2025-title-race/PLAN.md) — **F1 2025 史詩三強爭冠戰（9:16 無旁白直式・116.4s）**（狀態：`討論中`；已定案全 9 幕分鏡、24 站核實積分與上界分差表、7 張圖片槽位並完成原創曲《巔峰超載》`apex-overdrive` 入庫）
+- [`workspace/007-f1-2025-title-race/PLAN.md`](workspace/007-f1-2025-title-race/PLAN.md) — **F1 2025 史詩三強爭冠戰（9:16 無旁白直式・116.4s）**（狀態：`待驗收`；初版已通過 `verify.py` 與全 9 幕視覺精修，保留工作區待使用者看片確認）
 
 
