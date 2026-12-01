@@ -1,5 +1,5 @@
 /**
- * F1 2025 史詩三強爭冠戰 — 轉播級 Telemetry、上界分差圖與電影特效繪製模組
+ * F1 2025 史詩三強爭冠戰 — 轉播級 Telemetry、滿版動態追焦總分圖與電影特效繪製模組
  * 100% 決定性渲染（禁止在繪製流程使用 Math.random / Date.now）。
  */
 
@@ -52,9 +52,10 @@ export const PALETTE = {
   danger: '#F43F5E',
   amber: '#F59E0B',
   gold: '#F5C451',
-  panelBg: 'rgba(18, 19, 23, 0.88)',
-  panelStrong: 'rgba(14, 15, 19, 0.94)',
-  borderSubtle: 'rgba(255, 255, 255, 0.11)',
+  panelBg: 'rgba(13, 15, 21, 0.78)',
+  panelGlass: 'rgba(11, 13, 19, 0.80)',
+  panelStrong: 'rgba(12, 14, 20, 0.88)',
+  borderSubtle: 'rgba(255, 255, 255, 0.13)',
   textHi: '#F8FAFC',
   textMid: '#CBD5E1',
   textMute: '#8B95A5',
@@ -435,12 +436,12 @@ export function drawStartingGantry(ctx, width, height, safe, localT, { theme, tr
       ctx.restore();
     });
 
-    // 圖表視角預告標籤（自然引導觀眾理解「榜首為上界 0」規則）
+    // 圖表視角預告標籤（自然引導觀眾理解「動態追焦領先者總分＋每 10 分刻線」規則）
     const guideP = ease.outCubic(clamp((postOut - 1.35) / 0.65));
     if (guideP > 0.01) {
       ctx.save();
       ctx.globalAlpha = guideP;
-      const gw = 760;
+      const gw = 810;
       const gx = safe.centerX - gw / 2;
       const gy = safe.y + 1020;
       roundRectPath(ctx, gx, gy, gw, 82, 18);
@@ -449,11 +450,11 @@ export function drawStartingGantry(ctx, width, height, safe, localT, { theme, tr
       ctx.strokeStyle = withAlpha(PALETTE.gold, 0.5);
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.font = `700 26px ${FONT_FAMILIES.sans}`;
+      ctx.font = `700 25px ${FONT_FAMILIES.sans}`;
       ctx.fillStyle = PALETTE.gold;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('▲ 接下來以「榜首為 0 分上界」實時追蹤三強拉鋸', safe.centerX, gy + 41);
+      ctx.fillText('▲ 鏡頭緊追領先者總分攀升 · 每 10 分刻線見證歷史逆轉', safe.centerX, gy + 41);
       ctx.restore();
     }
     ctx.restore();
@@ -462,7 +463,7 @@ export function drawStartingGantry(ctx, width, height, safe, localT, { theme, tr
   ctx.restore();
 }
 
-/** 繪製頂部 F1 轉播級賽季進度與三強即時積分榜（嚴格佔用 y=126..298） */
+/** 繪製頂部 F1 轉播級賽季進度與三強即時積分榜（半透明緊湊版，嚴格佔用 y=118..266） */
 export function drawTopSeasonHud(ctx, safe, sample, {
   alpha = 1,
   customTag = null,
@@ -471,27 +472,35 @@ export function drawTopSeasonHud(ctx, safe, sample, {
 } = {}) {
   if (alpha <= 0.01) return;
   const x = safe.x;
-  const y = 126;
+  const y = 118;
   const w = safe.width;
 
   ctx.save();
   ctx.globalAlpha *= clamp(alpha);
 
+  // 頂部微暗漸層托底（讓全幅背景圖層在 HUD 下方依然層次分明）
+  const topFade = ctx.createLinearGradient(0, 88, 0, 282);
+  topFade.addColorStop(0, 'rgba(9, 11, 16, 0.92)');
+  topFade.addColorStop(0.75, 'rgba(9, 11, 16, 0.68)');
+  topFade.addColorStop(1, 'rgba(9, 11, 16, 0)');
+  ctx.fillStyle = topFade;
+  ctx.fillRect(0, 88, 1080, 194);
+
   // Row 1: F1 2025 Badge + Current GP + 24-Round Progress Pips
-  roundRectPath(ctx, x, y, 134, 38, 8);
+  roundRectPath(ctx, x, y, 130, 36, 8);
   ctx.fillStyle = PALETTE.f1Red;
   ctx.fill();
-  ctx.font = `900 22px ${FONT_FAMILIES.mono}`;
+  ctx.font = `900 21px ${FONT_FAMILIES.mono}`;
   ctx.fillStyle = '#FFFFFF';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('F1 2025', x + 67, y + 19);
+  ctx.fillText('F1 2025', x + 65, y + 18);
 
   const gpText = customTag || `R${String(sample.round).padStart(2, '0')} · ${sample.gp}大獎賽 ${sample.code}`;
-  ctx.font = `800 26px ${FONT_FAMILIES.sans}`;
+  ctx.font = `800 25px ${FONT_FAMILIES.sans}`;
   ctx.fillStyle = dsqAlert ? '#FF6B6B' : PALETTE.textHi;
   ctx.textAlign = 'left';
-  ctx.fillText(gpText, x + 150, y + 20);
+  ctx.fillText(gpText, x + 146, y + 19);
 
   // 右側 24 站點陣進度條
   const pipCount = 24;
@@ -507,17 +516,17 @@ export function drawTopSeasonHud(ctx, safe, sample, {
       : isDone
         ? (i >= 5 && i <= 19 ? withAlpha(DRIVERS.PIA.color, 0.85) : withAlpha(DRIVERS.NOR.color, 0.85))
         : 'rgba(255,255,255,0.16)';
-    roundRectPath(ctx, px, y + (isCur ? 9 : 13), Math.max(5, pipStep - 4), isCur ? 20 : 12, 3);
+    roundRectPath(ctx, px, y + (isCur ? 8 : 12), Math.max(5, pipStep - 4), isCur ? 20 : 12, 3);
     ctx.fill();
   }
 
-  // Row 2: 三強即時積分卡片（依當下分數排序 P1 / P2 / P3）
+  // Row 2: 三強即時積分卡片（依當下總分排序 P1 / P2 / P3）
   const ordered = ['NOR', 'VER', 'PIA']
     .map((code) => ({ code, ...sample.drivers[code] }))
     .sort((a, b) => b.pts - a.pts || (a.code === 'VER' ? -1 : 1));
 
-  const cardY = y + 50;
-  const cardH = 120;
+  const cardY = y + 46;
+  const cardH = 102;
   const gap = 16;
   const cardW = (w - gap * 2) / 3;
 
@@ -527,56 +536,56 @@ export function drawTopSeasonHud(ctx, safe, sample, {
     const isLeader = idx === 0;
     const isFocus = highlightCode === item.code;
 
-    roundRectPath(ctx, cx, cardY, cardW, cardH, 16);
-    ctx.fillStyle = isLeader ? 'rgba(28, 29, 36, 0.96)' : PALETTE.panelBg;
+    roundRectPath(ctx, cx, cardY, cardW, cardH, 15);
+    ctx.fillStyle = isLeader ? 'rgba(22, 24, 32, 0.86)' : PALETTE.panelBg;
     ctx.fill();
     ctx.strokeStyle = isFocus
       ? d.color
       : isLeader
         ? withAlpha(d.color, 0.78)
         : PALETTE.borderSubtle;
-    ctx.lineWidth = isFocus ? 3 : isLeader ? 2.5 : 1.5;
+    ctx.lineWidth = isFocus ? 2.8 : isLeader ? 2.2 : 1.4;
     ctx.stroke();
 
     // 左側車隊色條
-    roundRectPath(ctx, cx + 6, cardY + 12, 7, cardH - 24, 4);
+    roundRectPath(ctx, cx + 6, cardY + 11, 6, cardH - 22, 3);
     ctx.fillStyle = d.color;
     ctx.fill();
 
     // 排名＋車手代碼
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.font = `800 20px ${FONT_FAMILIES.mono}`;
+    ctx.font = `800 19px ${FONT_FAMILIES.mono}`;
     ctx.fillStyle = isLeader ? PALETTE.gold : PALETTE.textMute;
-    ctx.fillText(`P${idx + 1}`, cx + 24, cardY + 14);
+    ctx.fillText(`P${idx + 1}`, cx + 22, cardY + 12);
 
-    ctx.font = `900 32px ${FONT_FAMILIES.display}`;
+    ctx.font = `900 29px ${FONT_FAMILIES.display}`;
     ctx.fillStyle = PALETTE.textHi;
-    ctx.fillText(d.code, cx + 64, cardY + 10);
+    ctx.fillText(d.code, cx + 58, cardY + 8);
 
-    // 總積分數字（先量測 40px 寬度再切換 18px 繪製 PTS，絕不重疊）
+    // 總積分數字（先量測寬度再切換小字繪製 PTS，絕不重疊）
     const ptsInt = Math.round(item.pts);
-    ctx.font = `800 40px ${FONT_FAMILIES.mono}`;
+    ctx.font = `800 37px ${FONT_FAMILIES.mono}`;
     ctx.fillStyle = d.color;
     const ptsW = ctx.measureText(`${ptsInt}`).width;
-    ctx.fillText(`${ptsInt}`, cx + 24, cardY + 58);
+    ctx.fillText(`${ptsInt}`, cx + 22, cardY + 49);
 
-    ctx.font = `600 18px ${FONT_FAMILIES.mono}`;
+    ctx.font = `600 17px ${FONT_FAMILIES.mono}`;
     ctx.fillStyle = PALETTE.textMute;
-    ctx.fillText('PTS', cx + 32 + ptsW, cardY + 76);
+    ctx.fillText('PTS', cx + 30 + ptsW, cardY + 65);
 
-    // 右側上界分差膠囊（LEADER 或 -XX）
+    // 右側領先／分差膠囊
     const gapVal = Math.round(item.gap);
-    const pillTxt = isLeader ? '榜首 0' : `${gapVal}`;
-    ctx.font = `800 22px ${FONT_FAMILIES.mono}`;
-    const pillW = Math.max(76, ctx.measureText(pillTxt).width + 20);
-    const pillX = cx + cardW - pillW - 14;
-    const pillY = cardY + 14;
-    roundRectPath(ctx, pillX, pillY, pillW, 34, 9);
+    const pillTxt = isLeader ? '領先' : `${gapVal}`;
+    ctx.font = `800 20px ${FONT_FAMILIES.mono}`;
+    const pillW = Math.max(66, ctx.measureText(pillTxt).width + 18);
+    const pillX = cx + cardW - pillW - 12;
+    const pillY = cardY + 11;
+    roundRectPath(ctx, pillX, pillY, pillW, 30, 8);
     ctx.fillStyle = isLeader
-      ? withAlpha(PALETTE.gold, 0.2)
+      ? withAlpha(PALETTE.gold, 0.22)
       : gapVal <= -80
-        ? 'rgba(244, 63, 94, 0.24)'
+        ? 'rgba(244, 63, 94, 0.26)'
         : 'rgba(255, 255, 255, 0.08)';
     ctx.fill();
     ctx.fillStyle = isLeader
@@ -586,252 +595,308 @@ export function drawTopSeasonHud(ctx, safe, sample, {
         : PALETTE.textHi;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(pillTxt, pillX + pillW / 2, pillY + 17);
+    ctx.fillText(pillTxt, pillX + pillW / 2, pillY + 15);
   });
 
   ctx.restore();
 }
 
+/** 取得單一車手於任意浮點站次的累計總分（與 sampleStandings 同曲線零誤差） */
+function getDriverPtsAtRound(rows, roundFloat, key) {
+  const ptsKey = `${key.toLowerCase()}_pts`;
+  const rClamped = clamp(roundFloat, 1, rows.length);
+  const idx0 = Math.min(rows.length - 1, Math.floor(rClamped) - 1);
+  const idx1 = Math.min(rows.length - 1, idx0 + 1);
+  const frac = rClamped - Math.floor(rClamped);
+  const u = ease.inOutCubic(frac);
+  return lerp(Number(rows[idx0][ptsKey]), Number(rows[idx1][ptsKey]), u);
+}
+
 /**
- * 繪製全片靈魂：以「積分榜第一為 0 上界」的相對分差動態折線圖
- * 上界固定為 0（當站榜首），挑戰者往下展開負分差，極大化拉開與反撲張力！
+ * 繪製全片靈魂 v2：滿版動態追焦累計總分背景圖層
+ * - 縱軸為真實累計總分（所有線條持續向上攀升），每 10 分一條橫貫全屏高度刻線（逢 50 / 100 加粗高亮）
+ * - 攝影機頂部動態緊跟領先者總分，刻線隨領先者升高而不斷向下滾動，產生強烈爬升動感
+ * - 無外框直接融入背景並延伸至下方半透明照片卡後方；荷蘭站可全螢幕拉遠揭露落後 -104 分的 VER！
  */
-export function drawLeaderCeilingChart(ctx, x, y, w, h, rows, {
+export function drawDynamicPointsBackdrop(ctx, width, height, rows, {
   roundFloat = 1,
-  minGapFloor = -112,
-  maxVisibleRound = 24,
-  minVisibleRound = 1,
+  viewTopPts = 40,
+  pxPerPt = 12,
+  xMinRound = 1,
+  xMaxRound = 9,
+  stageTopY = 272,
+  stageBotY = 1528,
+  upperTopY = 308,
+  lowerCardTopY = 876,
+  lowerCardAlpha = 0,
+  leaderCode = 'NOR',
+  leaderPts = 25,
   milestoneRounds = [],
-  focusDriver = null,
-  abyssHighlight = 0,
-  vegasDsqEffect = 0, // 0=無, 0..0.5=顯示 DSQ 前虛線, 0.5..1=紅光掃過虛線崩潰
+  abyssBeam = null,
+  vegasDsqEffect = 0,
+  verSparkIntensity = 0,
   alpha = 1,
 } = {}) {
   if (alpha <= 0.01 || !rows?.length) return;
   ctx.save();
   ctx.globalAlpha *= clamp(alpha);
 
-  // 圖表外框背板
-  roundRectPath(ctx, x, y, w, h, 22);
-  ctx.fillStyle = 'rgba(13, 15, 20, 0.90)';
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  const plotL = 98;
+  const plotR = 810; // 右側留出 184px 供動態車手總分＋分差膠囊完整留在安全邊距 (x<=994) 內
+  const plotW = plotR - plotL;
+  const rSpan = Math.max(0.5, xMaxRound - xMinRound);
 
-  const padL = 76;
-  const padR = 128; // 預留右側動態浮動標籤空間，絕不超框
-  const padT = 56;
-  const padB = 46;
-  const plotX = x + padL;
-  const plotY = y + padT;
-  const plotW = w - padL - padR;
-  const plotH = h - padT - padB;
+  const toX = (r) => plotL + ((r - xMinRound) / rSpan) * plotW;
+  const toY = (pts) => upperTopY + (viewTopPts - pts) * pxPerPt;
 
-  const rSpan = Math.max(1, maxVisibleRound - minVisibleRound);
-  const toX = (r) => plotX + ((r - minVisibleRound) / rSpan) * plotW;
-  const toY = (gap) => {
-    const norm = clamp(gap / minGapFloor, 0, 1.04); // 0 -> top, minGapFloor -> bottom
-    return plotY + norm * plotH;
-  };
+  // 裁切至滿版舞台區（橫貫整個 1080px，縱向嚴格止於頂部 HUD 下緣與底部字幕安全線上緣）
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, stageTopY, width, stageBotY - stageTopY);
+  ctx.clip();
 
-  // 圖表頂部標題列
-  ctx.font = `700 20px ${FONT_FAMILIES.mono}`;
-  ctx.fillStyle = PALETTE.gold;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('▲ 積分榜首上界 (0 PTS) · 挑戰者落後分差走勢', x + 22, y + 26);
+  // 1. 頂部平滑滾動站次尺規（y = stageTopY + 14，永遠不被下方照片卡遮擋）
+  const firstIntR = Math.max(1, Math.floor(xMinRound) - 2);
+  const lastIntR = Math.min(rows.length, Math.ceil(xMaxRound) + 2);
+  const pxPerRound = plotW / rSpan;
+  const showCode = pxPerRound >= 108;
+  const minRulerGap = showCode ? 98 : 66;
+  let lastRulerX = -999;
 
-  ctx.font = `600 18px ${FONT_FAMILIES.mono}`;
-  ctx.fillStyle = PALETTE.textMute;
-  ctx.textAlign = 'right';
-  ctx.fillText(`R${minVisibleRound} → R${maxVisibleRound}`, x + w - 22, y + 26);
-
-  // 深淵警示漸層（荷蘭站 -104 絕壁時在下方亮起暗紅深淵感）
-  if (abyssHighlight > 0.01 && minGapFloor <= -80) {
-    const abyssY = toY(-45);
-    const ag = ctx.createLinearGradient(0, abyssY, 0, plotY + plotH);
-    ag.addColorStop(0, 'rgba(225, 6, 0, 0)');
-    ag.addColorStop(1, withAlpha(PALETTE.f1Red, 0.24 * abyssHighlight));
-    ctx.fillStyle = ag;
-    ctx.fillRect(plotX, abyssY, plotW, plotY + plotH - abyssY);
-  }
-
-  // 水平分差格線（依目前縱軸跨度智慧挑選刻度）
-  const stepGap = minGapFloor <= -90 ? 20 : minGapFloor <= -50 ? 15 : 10;
-  ctx.font = `600 19px ${FONT_FAMILIES.mono}`;
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'middle';
-  for (let g = 0; g >= minGapFloor; g -= stepGap) {
-    const gy = toY(g);
-    ctx.beginPath();
-    ctx.moveTo(plotX, gy);
-    ctx.lineTo(plotX + plotW, gy);
-    if (g === 0) {
-      ctx.strokeStyle = withAlpha(PALETTE.gold, 0.72);
-      ctx.lineWidth = 2.5;
-    } else {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
-      ctx.lineWidth = 1.2;
-      ctx.setLineDash([6, 6]);
-    }
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = g === 0 ? PALETTE.gold : PALETTE.textMute;
-    ctx.fillText(g === 0 ? '0' : `${g}`, plotX - 12, gy);
-  }
-
-  // 底部站次 X 軸刻度
-  ctx.font = `600 18px ${FONT_FAMILIES.mono}`;
+  ctx.font = `700 17px ${FONT_FAMILIES.mono}`;
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  const tickStep = rSpan > 16 ? 4 : rSpan > 10 ? 2 : 1;
-  for (let r = minVisibleRound; r <= maxVisibleRound; r++) {
-    const isEdge = r === minVisibleRound || r === maxVisibleRound;
-    const isMajor = (r - 1) % tickStep === 0 || isEdge || r === 5 || r === 15 || r === 20 || r === 22 || r === 24;
-    if (!isMajor) continue;
+  ctx.textBaseline = 'middle';
+  for (let r = firstIntR; r <= lastIntR; r++) {
     const rx = toX(r);
-    // 避免太靠近的標籤重疊
-    if (!isEdge && r === maxVisibleRound - 1 && rSpan > 10) continue;
-    ctx.fillStyle = r <= Math.floor(roundFloat + 0.05) ? PALETTE.textMid : 'rgba(255,255,255,0.28)';
-    const rowObj = rows[r - 1];
-    ctx.fillText(rSpan <= 10 && rowObj ? rowObj.code : `R${r}`, rx, plotY + plotH + 12);
-  }
+    if (rx < -20 || rx > width + 20) continue;
 
-  // 上界領跑者色帶（清楚呈現 R1-R4 NOR → R5-R19 PIA → R20-R24 NOR 的王座易主！）
-  const maxDrawn = clamp(roundFloat, minVisibleRound, maxVisibleRound);
-  const segs = [
-    { start: 1, end: 4.5, color: DRIVERS.NOR.color },
-    { start: 4.5, end: 19.5, color: DRIVERS.PIA.color },
-    { start: 19.5, end: 24, color: DRIVERS.NOR.color },
-  ];
-  for (const seg of segs) {
-    const s0 = Math.max(minVisibleRound, seg.start);
-    const s1 = Math.min(maxDrawn, seg.end);
-    if (s1 <= s0) continue;
-    ctx.fillStyle = withAlpha(seg.color, 0.24);
-    ctx.fillRect(toX(s0), plotY - 8, toX(s1) - toX(s0), 8);
-  }
-
-  // 關鍵里程碑垂直標記線與防碰撞雙列膠囊
-  const placedRows = [[], []];
-  for (const ms of milestoneRounds) {
-    if (ms.round < minVisibleRound || ms.round > maxDrawn + 0.02) continue;
-    const mx = toX(ms.round);
-    ctx.save();
+    // 極細垂直站次格線
     ctx.beginPath();
-    ctx.moveTo(mx, plotY);
-    ctx.lineTo(mx, plotY + plotH);
-    ctx.strokeStyle = withAlpha(ms.color || PALETTE.amber, 0.36);
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([5, 5]);
+    ctx.moveTo(rx, stageTopY + 28);
+    ctx.lineTo(rx, stageBotY);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+    ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.setLineDash([]);
 
-    // 底部小膠囊標記（自動偵測水平碰撞並錯開到第 2 列，絕不重疊也不擋 0 上界！）
-    ctx.font = `800 16px ${FONT_FAMILIES.mono}`;
-    const tw = ctx.measureText(ms.label).width + 14;
-    const bx = clamp(mx - tw / 2, plotX + 4, plotX + plotW - tw - 4);
-    let rowIdx = 0;
-    if (placedRows[0].some(([l, r]) => bx < r + 6 && bx + tw > l - 6)) {
-      rowIdx = 1;
+    // 站次文字（依每站寬度自動切換 R10 CAN 或精簡 R10，絕不擁擠相撞）
+    if (rx >= plotL - 6 && rx <= plotR + 28 && rx - lastRulerX >= minRulerGap) {
+      const rowObj = rows[r - 1];
+      const isReached = r <= roundFloat + 0.05;
+      const lbl = showCode && rowObj ? `R${r} ${rowObj.code}` : `R${r}`;
+      ctx.fillStyle = isReached ? 'rgba(226, 232, 240, 0.74)' : 'rgba(255, 255, 255, 0.24)';
+      ctx.fillText(lbl, rx, stageTopY + 13);
+      lastRulerX = rx;
     }
-    placedRows[rowIdx].push([bx, bx + tw]);
-    const by = plotY + plotH - 30 - rowIdx * 28;
-    roundRectPath(ctx, bx, by, tw, 24, 6);
-    ctx.fillStyle = 'rgba(13, 15, 20, 0.92)';
-    ctx.fill();
-    ctx.strokeStyle = withAlpha(ms.color || PALETTE.amber, 0.68);
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-    ctx.fillStyle = ms.color || PALETTE.amber;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(ms.label, bx + tw / 2, by + 12);
-    ctx.restore();
   }
 
-  // 拉斯維加斯 DOUBLE DSQ 視覺殘影（先顯示原本完賽的 P2/P4 分數虛線，再遭 FIA 紅線蒸發！）
-  if (vegasDsqEffect > 0.01 && maxDrawn >= 21.5 && minVisibleRound <= 22 && maxVisibleRound >= 22) {
-    const x21 = toX(21);
-    const x22 = toX(22);
-    const ghostAlpha = vegasDsqEffect < 0.65
-      ? ease.outCubic(clamp(vegasDsqEffect / 0.25)) * 0.85
-      : (1 - clamp((vegasDsqEffect - 0.65) / 0.35)) * 0.85;
-    if (ghostAlpha > 0.02) {
-      ctx.save();
-      ctx.globalAlpha *= ghostAlpha;
-      ctx.setLineDash([6, 6]);
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = withAlpha(DRIVERS.VER.color, 0.85);
-      ctx.beginPath();
-      ctx.moveTo(x21, toY(-49));
-      ctx.lineTo(x22, toY(-42));
-      ctx.stroke();
-      ctx.setLineDash([]);
-      // 向上紅線標出 DSQ 把 VER 從 -42 瞬間抬升到 -24
-      ctx.strokeStyle = PALETTE.f1Red;
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.moveTo(x22, toY(-42));
-      ctx.lineTo(x22, toY(-24));
-      ctx.stroke();
+  // 2. 滿版每 10 分高度刻線（隨領先者升高而持續向下滾動！）
+  const topVisiblePts = viewTopPts + (upperTopY - stageTopY) / pxPerPt;
+  const botVisiblePts = viewTopPts - (stageBotY - upperTopY) / pxPerPt;
+  const minGridPts = Math.max(0, Math.floor(botVisiblePts / 10) * 10);
+  const maxGridPts = Math.ceil(topVisiblePts / 10) * 10;
 
-      const tagTxt = 'DSQ +18 差距腰斬!';
+  for (let p = minGridPts; p <= maxGridPts; p += 10) {
+    const gy = toY(p);
+    if (gy < stageTopY + 26 || gy > stageBotY - 4) continue;
+
+    const is100 = p > 0 && p % 100 === 0;
+    const is50 = p > 0 && p % 50 === 0 && !is100;
+
+    if (is100) {
+      // 逢 100 分（100 / 200 / 300 / 400）鋪設金色高光水平光帶
+      const bandG = ctx.createLinearGradient(0, gy - 14, 0, gy + 14);
+      bandG.addColorStop(0, 'rgba(245, 196, 81, 0)');
+      bandG.addColorStop(0.5, 'rgba(245, 196, 81, 0.075)');
+      bandG.addColorStop(1, 'rgba(245, 196, 81, 0)');
+      ctx.fillStyle = bandG;
+      ctx.fillRect(0, gy - 14, width, 28);
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(width, gy);
+    if (is100) {
+      ctx.strokeStyle = 'rgba(245, 196, 81, 0.34)';
+      ctx.lineWidth = 2.0;
+    } else if (is50) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+      ctx.lineWidth = 1.3;
+    } else {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.068)';
+      ctx.lineWidth = 1.0;
+    }
+    ctx.stroke();
+
+    // 逢 100 分於右側顯示低調建築水印（強化高度空間感）
+    if (is100) {
+      ctx.save();
       ctx.font = `800 18px ${FONT_FAMILIES.mono}`;
-      const tagW = ctx.measureText(tagTxt).width + 20;
-      const tx = x22 - tagW - 14;
-      const ty = toY(-56);
-      roundRectPath(ctx, tx, ty - 15, tagW, 30, 8);
-      ctx.fillStyle = 'rgba(24, 10, 14, 0.94)';
-      ctx.fill();
-      ctx.strokeStyle = withAlpha(PALETTE.f1Red, 0.85);
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-      ctx.fillStyle = '#FF7B8E';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(tagTxt, tx + tagW / 2, ty);
+      ctx.fillStyle = 'rgba(245, 196, 81, 0.24)';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(`${p} PTS`, width - 26, gy - 5);
       ctx.restore();
     }
   }
 
-  // 建立三強曲線點陣（決定性逐站＋末段平滑插值）
+  // 3. 領先者動態追焦基準線（極淡領跑車隊色虛線，直觀標示視角頂部跟拍領先者）
+  const leaderY = toY(leaderPts);
+  if (leaderY >= stageTopY + 26 && leaderY <= stageBotY) {
+    const lColor = DRIVERS[leaderCode]?.color || PALETTE.gold;
+    const skyG = ctx.createLinearGradient(0, leaderY - 40, 0, leaderY);
+    skyG.addColorStop(0, withAlpha(lColor, 0));
+    skyG.addColorStop(1, withAlpha(lColor, 0.08));
+    ctx.fillStyle = skyG;
+    ctx.fillRect(plotL, leaderY - 40, width - plotL, 40);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(plotL, leaderY);
+    ctx.lineTo(width, leaderY);
+    ctx.strokeStyle = withAlpha(lColor, 0.36);
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([7, 7]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // 4. 荷蘭絕壁深紅氛圍漸層（僅於拉遠展示 -104 深淵時於兩線間亮起）
+  if (abyssBeam && abyssBeam.progress > 0.01) {
+    const topY = clamp(toY(abyssBeam.topPts), stageTopY, stageBotY);
+    const botY = clamp(toY(abyssBeam.botPts), stageTopY, stageBotY);
+    if (botY > topY + 20) {
+      const ag = ctx.createLinearGradient(0, topY, 0, botY);
+      ag.addColorStop(0, 'rgba(225, 6, 0, 0)');
+      ag.addColorStop(0.55, withAlpha(PALETTE.f1Red, 0.14 * abyssBeam.progress));
+      ag.addColorStop(1, withAlpha(PALETTE.f1Red, 0.26 * abyssBeam.progress));
+      ctx.fillStyle = ag;
+      ctx.fillRect(0, topY, width, botY - topY);
+    }
+  }
+
+  // 5. 拉斯維加斯 DOUBLE DSQ 向上原完賽虛線崩落特效（在總分空間呈現最直觀震撼！）
+  if (vegasDsqEffect > 0.01 && roundFloat >= 21.35) {
+    const x21 = toX(21);
+    const x22 = toX(22);
+    const ghostAlpha = vegasDsqEffect < 0.72
+      ? ease.outCubic(clamp(vegasDsqEffect / 0.22))
+      : 1 - clamp((vegasDsqEffect - 0.72) / 0.28);
+    const dropPhase = ease.outExpo(clamp((vegasDsqEffect - 0.24) / 0.32));
+
+    if (ghostAlpha > 0.02) {
+      const ghosts = [
+        { code: 'NOR', fromPts: 390, provPts: 408, finalPts: 390, loss: '-18' },
+        { code: 'PIA', fromPts: 366, provPts: 378, finalPts: 366, loss: '-12' },
+      ];
+      ctx.save();
+      ctx.globalAlpha *= ghostAlpha;
+      for (const gh of ghosts) {
+        const d = DRIVERS[gh.code];
+        const yFrom = toY(gh.fromPts);
+        const yProv = toY(gh.provPts);
+        const yFinal = toY(gh.finalPts);
+
+        // 原完賽向上虛線（P2 NOR 衝破 408、P4 PIA 達 378）
+        ctx.beginPath();
+        ctx.moveTo(x21, yFrom);
+        ctx.lineTo(x22, yProv);
+        ctx.strokeStyle = withAlpha(d.color, 0.85 * (1 - dropPhase * 0.45));
+        ctx.lineWidth = 3.8;
+        ctx.setLineDash([7, 6]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 原完賽空心節點與紅色叉叉＋微標註分數
+        ctx.beginPath();
+        ctx.arc(x22, yProv, 7, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(20, 10, 14, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.f1Red;
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+
+        // 小型紅色刪除叉
+        ctx.beginPath();
+        ctx.moveTo(x22 - 4, yProv - 4);
+        ctx.lineTo(x22 + 4, yProv + 4);
+        ctx.moveTo(x22 + 4, yProv - 4);
+        ctx.lineTo(x22 - 4, yProv + 4);
+        ctx.strokeStyle = '#FF7B8E';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.font = `800 15px ${FONT_FAMILIES.mono}`;
+        ctx.fillStyle = '#FF7B8E';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${gh.provPts} DSQ`, x22 + 12, yProv);
+
+        // FIA DSQ 垂直砸落紅光箭頭（408 ↓ 390 / 378 ↓ 366）
+        if (dropPhase > 0.02) {
+          const curDropY = lerp(yProv, yFinal, dropPhase);
+          ctx.beginPath();
+          ctx.moveTo(x22, yProv + 8);
+          ctx.lineTo(x22, curDropY);
+          ctx.strokeStyle = PALETTE.f1Red;
+          ctx.lineWidth = 4;
+          ctx.stroke();
+
+          // 箭頭尖端
+          ctx.beginPath();
+          ctx.moveTo(x22 - 8, curDropY - 10);
+          ctx.lineTo(x22, curDropY + 2);
+          ctx.lineTo(x22 + 8, curDropY - 10);
+          ctx.stroke();
+        }
+      }
+
+      // 懸浮紅框警訊膠囊（位於 NOR 408 原完賽點左上方，清楚說明分數蒸發）
+      if (dropPhase > 0.15) {
+        const tagTxt = 'FIA DSQ · NOR 408↓390  PIA 378↓366';
+        ctx.font = `800 18px ${FONT_FAMILIES.mono}`;
+        const tagW = ctx.measureText(tagTxt).width + 24;
+        const tx = clamp(x22 - tagW - 18, plotL + 10, plotR - tagW);
+        const ty = clamp(toY(408) - 20, stageTopY + 42, lowerCardTopY - 60);
+        roundRectPath(ctx, tx, ty, tagW, 34, 9);
+        ctx.fillStyle = 'rgba(34, 8, 14, 0.94)';
+        ctx.fill();
+        ctx.strokeStyle = withAlpha(PALETTE.f1Red, 0.92);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = '#FF7B8E';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tagTxt, tx + tagW / 2, ty + 17);
+      }
+      ctx.restore();
+    }
+  }
+
+  // 6. 繪製三強真實累計總分曲線（自 R01 一路畫到 roundFloat，左端平滑流暢出框！）
   const driverKeys = ['PIA', 'NOR', 'VER'];
   const endPoints = [];
+  const maxDrawn = clamp(roundFloat, 1, rows.length);
+  const fullEnd = Math.min(rows.length, Math.floor(maxDrawn));
 
   for (const key of driverKeys) {
     const d = DRIVERS[key];
-    const gapKey = `${key.toLowerCase()}_gap`;
+    const ptsKey = `${key.toLowerCase()}_pts`;
     const pts = [];
 
-    const firstIdx = Math.max(0, minVisibleRound - 1);
-    const fullEnd = Math.min(rows.length, Math.floor(maxDrawn));
-    for (let idx = firstIdx; idx < fullEnd; idx++) {
+    for (let idx = 0; idx < fullEnd; idx++) {
       const rNum = Number(rows[idx].round);
-      pts.push({ x: toX(rNum), y: toY(Number(rows[idx][gapKey])), gap: Number(rows[idx][gapKey]) });
+      const val = Number(rows[idx][ptsKey]);
+      pts.push({ x: toX(rNum), y: toY(val), ptsVal: val, round: rNum });
     }
 
-    // 末段平滑小數插值（讓曲線如絲般前進）
     if (maxDrawn > fullEnd && fullEnd < rows.length && fullEnd >= 1) {
-      const a = rows[fullEnd - 1];
-      const b = rows[fullEnd];
-      const frac = maxDrawn - fullEnd;
-      const u = ease.inOutCubic(frac);
-      const aPts = lerp(Number(a.nor_pts), Number(b.nor_pts), u);
-      const bPts = lerp(Number(a.ver_pts), Number(b.ver_pts), u);
-      const cPts = lerp(Number(a.pia_pts), Number(b.pia_pts), u);
-      const topP = Math.max(aPts, bPts, cPts);
-      const curP = key === 'NOR' ? aPts : key === 'VER' ? bPts : cPts;
-      const gVal = curP - topP;
-      pts.push({ x: toX(maxDrawn), y: toY(gVal), gap: gVal });
+      const curVal = getDriverPtsAtRound(rows, maxDrawn, key);
+      pts.push({ x: toX(maxDrawn), y: toY(curVal), ptsVal: curVal, round: maxDrawn });
     }
 
     if (!pts.length) continue;
-    const isDim = focusDriver && focusDriver !== key;
-    const lineAlpha = isDim ? 0.34 : 1.0;
 
-    // 繪製外發光暈＋核心折線
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
@@ -842,108 +907,388 @@ export function drawLeaderCeilingChart(ctx, x, y, w, h, rows, {
     });
 
     // 外光暈
-    ctx.strokeStyle = withAlpha(d.color, 0.28 * lineAlpha);
-    ctx.lineWidth = isDim ? 7 : 13;
+    ctx.strokeStyle = withAlpha(d.color, 0.28);
+    ctx.lineWidth = 14;
     ctx.stroke();
 
-    // 若是 VER 追擊，疊加一絲紅牛熾紅內光邊
-    if (key === 'VER' && !isDim) {
-      ctx.strokeStyle = withAlpha(d.edge, 0.45);
-      ctx.lineWidth = 8;
+    // 紅牛電光藍＋熾紅尾焰雙層描邊
+    if (key === 'VER') {
+      ctx.strokeStyle = withAlpha(d.edge, 0.50);
+      ctx.lineWidth = 8.5;
       ctx.stroke();
     }
 
-    // 核心銳利線條
-    ctx.strokeStyle = withAlpha(d.color, lineAlpha);
-    ctx.lineWidth = isDim ? 3.5 : 5.2;
+    // 主核心線條
+    ctx.strokeStyle = d.color;
+    ctx.lineWidth = 5.4;
     ctx.stroke();
 
-    // 歷史站次小節點
-    if (!isDim) {
-      for (let i = 0; i < pts.length - 1; i++) {
-        ctx.beginPath();
-        ctx.arc(pts[i].x, pts[i].y, 3.6, 0, Math.PI * 2);
-        ctx.fillStyle = d.color;
-        ctx.fill();
-      }
+    // 歷史站次微光節點
+    for (let i = 0; i < pts.length - 1; i++) {
+      const pNode = pts[i];
+      if (pNode.x < plotL - 8 || pNode.x > width) continue;
+      if (pNode.y < stageTopY || pNode.y > stageBotY) continue;
+      ctx.beginPath();
+      ctx.arc(pNode.x, pNode.y, 3.8, 0, Math.PI * 2);
+      ctx.fillStyle = d.color;
+      ctx.fill();
     }
 
-    // 當前領先頭端發光點
+    // 頭端發光點
     const tip = pts[pts.length - 1];
-    ctx.beginPath();
-    ctx.arc(tip.x, tip.y, isDim ? 6 : 11, 0, Math.PI * 2);
-    ctx.fillStyle = withAlpha(d.color, 0.35 * lineAlpha);
-    ctx.fill();
+    if (tip.y >= stageTopY - 12 && tip.y <= stageBotY + 12) {
+      // VER 蓄能／反撲雷達波紋
+      if (key === 'VER' && verSparkIntensity > 0.02) {
+        const wave1 = (verSparkIntensity * 2.2) % 1;
+        const rWave = lerp(12, 46, ease.outCubic(wave1));
+        ctx.beginPath();
+        ctx.arc(tip.x, tip.y, rWave, 0, Math.PI * 2);
+        ctx.strokeStyle = withAlpha(d.edge, (1 - wave1) * 0.85);
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
 
-    ctx.beginPath();
-    ctx.arc(tip.x, tip.y, isDim ? 4 : 6.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fill();
-    ctx.strokeStyle = d.color;
-    ctx.lineWidth = 3;
-    ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(tip.x, tip.y, 12, 0, Math.PI * 2);
+      ctx.fillStyle = withAlpha(d.color, 0.36);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(tip.x, tip.y, 6.8, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.strokeStyle = d.color;
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+    }
     ctx.restore();
 
-    endPoints.push({ key, d, x: tip.x, y: tip.y, gap: tip.gap, isDim });
+    endPoints.push({
+      key,
+      d,
+      x: tip.x,
+      rawY: tip.y,
+      y: tip.y,
+      ptsVal: tip.ptsVal,
+      gap: tip.ptsVal - leaderPts,
+    });
   }
 
-  // 右側浮動標籤防碰撞排程（即使 NOR 0 與 PIA -1 或 VER -2 緊貼也絕不重疊！）
-  endPoints.sort((a, b) => a.y - b.y);
-  const minLabelDist = 38;
-  for (let i = 1; i < endPoints.length; i++) {
-    if (endPoints[i].y - endPoints[i - 1].y < minLabelDist) {
-      endPoints[i].y = endPoints[i - 1].y + minLabelDist;
+  // 7. 荷蘭站 -104 分垂直雷射尺規（拉遠揭露絕壁深淵！）
+  if (abyssBeam && abyssBeam.progress > 0.02) {
+    const bp = abyssBeam.progress;
+    const rx = toX(abyssBeam.round || 15);
+    const beamX = clamp(rx - 44, plotL + 36, plotR - 40);
+    const topY = toY(abyssBeam.topPts);
+    const botY = toY(abyssBeam.botPts);
+    const curBotY = lerp(topY, botY, ease.outExpo(bp));
+
+    ctx.save();
+    ctx.globalAlpha *= clamp(bp * 1.4);
+
+    // 上下水平引線指向 PIA 309 與 VER 205
+    ctx.strokeStyle = withAlpha(PALETTE.danger, 0.72);
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(beamX, topY);
+    ctx.lineTo(rx - 10, topY);
+    if (bp > 0.45) {
+      ctx.moveTo(beamX, botY);
+      ctx.lineTo(rx - 10, botY);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 垂直發光紅線
+    ctx.strokeStyle = withAlpha(PALETTE.f1Red, 0.32);
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.moveTo(beamX, topY);
+    ctx.lineTo(beamX, curBotY);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#FF4D6D';
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(beamX, topY);
+    ctx.lineTo(beamX, curBotY);
+    ctx.stroke();
+
+    // 上下端點橫帽
+    ctx.beginPath();
+    ctx.moveTo(beamX - 11, topY);
+    ctx.lineTo(beamX + 11, topY);
+    ctx.moveTo(beamX - 11, curBotY);
+    ctx.lineTo(beamX + 11, curBotY);
+    ctx.stroke();
+
+    // VER 205 深淵醒目聚焦光環
+    if (bp > 0.35 && botY <= stageBotY - 10) {
+      const ringA = clamp((bp - 0.35) / 0.5);
+      ctx.beginPath();
+      ctx.arc(rx, botY, 26, 0, Math.PI * 2);
+      ctx.strokeStyle = withAlpha('#FF4D6D', ringA * 0.85);
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(rx, botY, 42, 0, Math.PI * 2);
+      ctx.strokeStyle = withAlpha(DRIVERS.VER.color, ringA * 0.45);
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // 中央 -104 PTS 戲劇化大標牌（全螢幕拉遠置於左上方純淨留白區＋虛線指向尺規，絕不遮擋任何爬升曲線！）
+    const isFull = abyssBeam.fullScreen > 0.45;
+    if (bp > 0.35) {
+      const cardA = clamp((bp - 0.35) / 0.45);
+      ctx.globalAlpha *= cardA;
+      if (isFull) {
+        const bw = 396;
+        const bh = 114;
+        const bx = plotL + 26;
+        const by = clamp(lerp(topY, botY, 0.38) - bh / 2, stageTopY + 130, stageBotY - bh - 120);
+
+        // 水平虛線指針由標牌右側直指垂直 -104 紅線
+        ctx.beginPath();
+        ctx.moveTo(bx + bw, by + bh / 2);
+        ctx.lineTo(beamX, by + bh / 2);
+        ctx.strokeStyle = withAlpha('#FF4D6D', 0.72);
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 交會亮點
+        ctx.beginPath();
+        ctx.arc(beamX, by + bh / 2, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#FF4D6D';
+        ctx.fill();
+
+        roundRectPath(ctx, bx, by, bw, bh, 18);
+        const cg = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+        cg.addColorStop(0, 'rgba(38, 10, 18, 0.94)');
+        cg.addColorStop(1, 'rgba(18, 14, 24, 0.94)');
+        ctx.fillStyle = cg;
+        ctx.fill();
+        ctx.strokeStyle = '#FF4D6D';
+        ctx.lineWidth = 2.8;
+        ctx.stroke();
+
+        ctx.font = `900 48px ${FONT_FAMILIES.mono}`;
+        ctx.fillStyle = '#FF4D6D';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(abyssBeam.gapText || '-104 PTS', bx + bw / 2, by + 14);
+
+        ctx.font = `700 22px ${FONT_FAMILIES.sans}`;
+        ctx.fillStyle = PALETTE.textHi;
+        ctx.fillText(abyssBeam.subText || '鏡頭拉遠揭露：落後逾四場勝分！', bx + bw / 2, by + 72);
+      } else {
+        const bw = 136;
+        const bh = 36;
+        const bx = clamp(beamX - bw - 14, plotL + 14, plotR - bw - 14);
+        const by = clamp((topY + botY) * 0.52 - bh / 2, stageTopY + 50, lowerCardTopY - bh - 34);
+        roundRectPath(ctx, bx, by, bw, bh, 9);
+        ctx.fillStyle = 'rgba(38, 10, 18, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = '#FF4D6D';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.font = `900 21px ${FONT_FAMILIES.mono}`;
+        ctx.fillStyle = '#FF4D6D';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('-104 PTS', bx + bw / 2, by + bh / 2);
+      }
+    }
+    ctx.restore();
+  }
+
+  // 8. 下半部半透明暗角托底（僅在有照片卡時微壓暗曲線背景，保持照片文字銳利同時隱約可見走勢）
+  if (lowerCardAlpha > 0.01) {
+    const scrimG = ctx.createLinearGradient(0, lowerCardTopY - 36, 0, stageBotY);
+    scrimG.addColorStop(0, 'rgba(9, 11, 16, 0)');
+    scrimG.addColorStop(0.18, withAlpha('#090B10', 0.34 * lowerCardAlpha));
+    scrimG.addColorStop(1, withAlpha('#090B10', 0.44 * lowerCardAlpha));
+    ctx.fillStyle = scrimG;
+    ctx.fillRect(0, lowerCardTopY - 36, width, stageBotY - (lowerCardTopY - 36));
+  }
+
+  // 9. 左側每 10 分高度刻度尺（置於曲線之上＋微暗漸層護底，確保所有數字永不與左滑曲線打架）
+  const leftFeather = ctx.createLinearGradient(0, 0, plotL - 2, 0);
+  leftFeather.addColorStop(0, 'rgba(10, 12, 17, 0.90)');
+  leftFeather.addColorStop(0.75, 'rgba(10, 12, 17, 0.68)');
+  leftFeather.addColorStop(1, 'rgba(10, 12, 17, 0)');
+  ctx.fillStyle = leftFeather;
+  ctx.fillRect(0, stageTopY, plotL, stageBotY - stageTopY);
+
+  const labelStep = pxPerPt * 10 >= 26 ? 10 : 20;
+  ctx.textBaseline = 'middle';
+  for (let p = minGridPts; p <= maxGridPts; p += labelStep) {
+    const gy = toY(p);
+    if (gy < stageTopY + 34 || gy > stageBotY - 12) continue;
+
+    const is100 = p > 0 && p % 100 === 0;
+    const is50 = p > 0 && p % 50 === 0 && !is100;
+
+    // 刻度小橫線
+    ctx.beginPath();
+    ctx.moveTo(86, gy);
+    ctx.lineTo(94, gy);
+    ctx.strokeStyle = is100 ? PALETTE.gold : is50 ? 'rgba(255,255,255,0.48)' : 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = is100 ? 2.4 : 1.4;
+    ctx.stroke();
+
+    if (is100) {
+      // 100 分里程碑發光金色徽章
+      roundRectPath(ctx, 22, gy - 14, 60, 28, 7);
+      ctx.fillStyle = 'rgba(245, 196, 81, 0.18)';
+      ctx.fill();
+      ctx.strokeStyle = withAlpha(PALETTE.gold, 0.72);
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.font = `900 18px ${FONT_FAMILIES.mono}`;
+      ctx.fillStyle = PALETTE.gold;
+      ctx.textAlign = 'center';
+      ctx.fillText(`${p}`, 52, gy + 0.5);
+    } else {
+      ctx.font = is50 ? `800 18px ${FONT_FAMILIES.mono}` : `600 16px ${FONT_FAMILIES.mono}`;
+      ctx.fillStyle = is50 ? PALETTE.textHi : 'rgba(203, 213, 225, 0.66)';
+      ctx.textAlign = 'right';
+      ctx.fillText(`${p}`, 80, gy + 0.5);
     }
   }
-  // 若最底部超過 plot 下緣則整體微往上推回安全範圍
-  const maxAllowedY = plotY + plotH - 12;
-  if (endPoints.length && endPoints[endPoints.length - 1].y > maxAllowedY) {
-    const shift = endPoints[endPoints.length - 1].y - maxAllowedY;
-    for (let i = endPoints.length - 1; i >= 0; i--) {
-      endPoints[i].y -= shift;
-      if (i > 0 && endPoints[i].y - endPoints[i - 1].y < minLabelDist) {
-        endPoints[i - 1].y = endPoints[i].y - minLabelDist;
+
+  // 10. 關鍵里程碑事件標記膠囊（自動停駐於上方視野底緣或滿版底緣，並啟用雙列防碰撞）
+  const placedRows = [[], []];
+  const msBaseY = lowerCardAlpha > 0.35 ? lowerCardTopY - 29 : stageBotY - 38;
+  for (const ms of milestoneRounds) {
+    if (ms.round < xMinRound - 0.15 || ms.round > maxDrawn + 0.05) continue;
+    const mx = toX(ms.round);
+    if (mx < plotL + 12 || mx > plotR + 10) continue;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(mx, stageTopY + 30);
+    ctx.lineTo(mx, msBaseY - 4);
+    ctx.strokeStyle = withAlpha(ms.color || PALETTE.amber, 0.34);
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.font = `800 16px ${FONT_FAMILIES.mono}`;
+    const tw = ctx.measureText(ms.label).width + 16;
+    const bx = clamp(mx - tw / 2, plotL + 6, plotR - tw + 10);
+    let rowIdx = 0;
+    if (placedRows[0].some(([l, r]) => bx < r + 8 && bx + tw > l - 8)) {
+      rowIdx = 1;
+    }
+    placedRows[rowIdx].push([bx, bx + tw]);
+    const by = msBaseY - rowIdx * 30;
+    roundRectPath(ctx, bx, by, tw, 25, 7);
+    ctx.fillStyle = 'rgba(11, 13, 19, 0.90)';
+    ctx.fill();
+    ctx.strokeStyle = withAlpha(ms.color || PALETTE.amber, 0.72);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = ms.color || PALETTE.amber;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ms.label, bx + tw / 2, by + 12.5);
+    ctx.restore();
+  }
+
+  // 11. 右側車手動態總分＋分差浮動膠囊（僅對仍在視野內的車手繪製；跌出畫面即真實淡出消失！）
+  const visibleEps = endPoints
+    .map((ep) => {
+      const offFade = ep.rawY > stageBotY - 26
+        ? clamp(1 - (ep.rawY - (stageBotY - 26)) / 36)
+        : ep.rawY < stageTopY + 14
+          ? clamp((ep.rawY - (stageTopY - 12)) / 26)
+          : 1;
+      return { ...ep, visAlpha: offFade };
+    })
+    .filter((ep) => ep.visAlpha > 0.02)
+    .sort((a, b) => a.rawY - b.rawY);
+
+  const minPillDist = 40;
+  for (let i = 1; i < visibleEps.length; i++) {
+    if (visibleEps[i].y - visibleEps[i - 1].y < minPillDist) {
+      visibleEps[i].y = visibleEps[i - 1].y + minPillDist;
+    }
+  }
+  const maxPillY = stageBotY - 24;
+  if (visibleEps.length && visibleEps[visibleEps.length - 1].y > maxPillY) {
+    const shift = visibleEps[visibleEps.length - 1].y - maxPillY;
+    for (let i = visibleEps.length - 1; i >= 0; i--) {
+      visibleEps[i].y -= shift;
+      if (i > 0 && visibleEps[i].y - visibleEps[i - 1].y < minPillDist) {
+        visibleEps[i - 1].y = visibleEps[i].y - minPillDist;
       }
     }
   }
 
-  // 繪製右側車手標籤膠囊
-  const labelX = Math.min(plotX + plotW + 14, Math.max(toX(maxDrawn) + 16, plotX + plotW * 0.12));
-  const clampedLabelX = Math.min(x + w - 122, labelX);
-  for (const ep of endPoints) {
+  const pillW = 166;
+  const pillH = 34;
+  const pillX = clamp(toX(maxDrawn) + 18, plotL + 72, width - 86 - pillW);
+
+  for (const ep of visibleEps) {
+    // 若端點位於下半部照片卡後方，適度降低標籤亮度避免與照片文字重疊干擾
+    const behindCard = lowerCardAlpha > 0.35 && ep.y > lowerCardTopY - 6;
+    const finalA = ep.visAlpha * (behindCard ? 0.24 : 1.0);
+    if (finalA <= 0.02) continue;
+
+    const ptsInt = Math.round(ep.ptsVal);
     const gapInt = Math.round(ep.gap);
-    const txt = `${ep.key} ${gapInt === 0 ? '0' : gapInt}`;
+    const isP1 = gapInt >= 0;
+
     ctx.save();
-    ctx.globalAlpha *= ep.isDim ? 0.55 : 1;
-    // 細導引線連接端點與標籤
+    ctx.globalAlpha *= finalA;
+
+    // 細導引線連接發光頭端與膠囊
     ctx.beginPath();
-    ctx.moveTo(ep.x + 8, toY(ep.gap));
-    ctx.lineTo(clampedLabelX, ep.y);
-    ctx.strokeStyle = withAlpha(ep.d.color, 0.55);
+    ctx.moveTo(ep.x + 8, ep.rawY);
+    ctx.lineTo(pillX, ep.y);
+    ctx.strokeStyle = withAlpha(ep.d.color, 0.58);
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    roundRectPath(ctx, clampedLabelX, ep.y - 16, 110, 32, 8);
-    ctx.fillStyle = PALETTE.panelStrong;
+    roundRectPath(ctx, pillX, ep.y - pillH / 2, pillW, pillH, 9);
+    ctx.fillStyle = 'rgba(11, 13, 19, 0.92)';
     ctx.fill();
-    ctx.strokeStyle = ep.d.color;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = isP1 ? ep.d.color : withAlpha(ep.d.color, 0.85);
+    ctx.lineWidth = isP1 ? 2.4 : 1.9;
     ctx.stroke();
 
+    // 左側：代碼 + 真實累計總分
     ctx.font = `800 18px ${FONT_FAMILIES.mono}`;
     ctx.fillStyle = ep.d.color;
-    ctx.textAlign = 'center';
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(txt, clampedLabelX + 55, ep.y);
+    ctx.fillText(`${ep.key} ${ptsInt}`, pillX + 10, ep.y + 0.5);
+
+    // 右側：P1 或落後分差
+    ctx.font = `800 16px ${FONT_FAMILIES.mono}`;
+    ctx.fillStyle = isP1 ? PALETTE.gold : gapInt <= -80 ? '#FF7B8E' : PALETTE.textMid;
+    ctx.textAlign = 'right';
+    ctx.fillText(isP1 ? 'P1' : `${gapInt}`, pillX + pillW - 10, ep.y + 0.5);
+
     ctx.restore();
   }
 
+  ctx.restore(); // end clip
   ctx.restore();
 }
 
 /**
- * 繪製中下方大型事件聚焦卡（整合實景照片畫框＋專屬特效＋Telemetry 解說＋關鍵數據膠囊）
- * 嚴格落在 y = 852..1512，絕對保留底部字幕安全區！
+ * 繪製中下方大型事件聚焦卡（半透明暗黑玻璃卡片，讓滿版 10 分刻線與走勢曲線隱約透出於後方）
+ * 嚴格落在 y = 876..1512（高 636px），絕對保留底部字幕安全區！
  */
 export function drawEventSpotlightCard(ctx, x, y, w, h, {
   theme,
@@ -968,26 +1313,34 @@ export function drawEventSpotlightCard(ctx, x, y, w, h, {
 
   ctx.save();
   ctx.globalAlpha *= clamp(alpha) * ease.outCubic(clamp(rev * 1.4));
-  const slideY = (1 - ease.outExpo(rev)) * 32;
+  const slideY = (1 - ease.outExpo(rev)) * 36;
   ctx.translate(0, slideY);
 
-  // 外層大卡片
+  // 外層半透明暗黑玻璃卡片（後方 10 分刻線與追擊紅牛光束微微透出）
   roundRectPath(ctx, x, y, w, h, 24);
-  ctx.fillStyle = PALETTE.panelStrong;
+  ctx.fillStyle = PALETTE.panelGlass;
   ctx.fill();
   ctx.strokeStyle = fxMode === 'vegas-dsq'
-    ? withAlpha(PALETTE.f1Red, 0.85)
-    : withAlpha(accentColor, 0.55);
-  ctx.lineWidth = fxMode === 'vegas-dsq' ? 3 : 2;
+    ? withAlpha(PALETTE.f1Red, 0.88)
+    : withAlpha(accentColor, 0.62);
+  ctx.lineWidth = fxMode === 'vegas-dsq' ? 3 : 2.2;
   ctx.stroke();
 
-  const pad = 22;
+  // 頂部玻璃微反光高光細線
+  const glossG = ctx.createLinearGradient(x + 24, y + 1, x + w - 24, y + 1);
+  glossG.addColorStop(0, 'rgba(255,255,255,0)');
+  glossG.addColorStop(0.5, 'rgba(255,255,255,0.22)');
+  glossG.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glossG;
+  ctx.fillRect(x + 24, y + 1, w - 48, 2);
+
+  const pad = 20;
   const innerX = x + pad;
   const innerW = w - pad * 2;
   let textStartY = y + pad;
 
   if (layout === 'hero-photo' && imageAsset?.img) {
-    const imgH = Math.round(h * 0.595); // 約 392px，呈現 864×392 電影寬銀幕比例，完整容納 16:9 / 3:2 賽車照
+    const imgH = Math.round(h * 0.562); // 於 h=636 時約 357px，電影寬銀幕比例不擁擠
     drawImageFrame(ctx, imageAsset, innerX, y + pad, innerW, imgH, {
       theme,
       frameStyle: 'cinema',
@@ -1000,7 +1353,7 @@ export function drawEventSpotlightCard(ctx, x, y, w, h, {
       badge,
       caption: '',
       credit: '',
-      borderColor: fxMode === 'vegas-dsq' ? withAlpha(PALETTE.f1Red, 0.85) : withAlpha(accentColor, 0.5),
+      borderColor: fxMode === 'vegas-dsq' ? withAlpha(PALETTE.f1Red, 0.85) : withAlpha(accentColor, 0.52),
       scrim: false,
       tint: fxMode === 'vegas-dsq'
         ? { color: '#450A0A', alpha: 0.22 * clamp(stampProgress * 1.4) }
@@ -1016,7 +1369,6 @@ export function drawEventSpotlightCard(ctx, x, y, w, h, {
 
     // 1. FIA 技術違規掃描線＋巨型 DOUBLE DSQ 印章重砸！
     if (fxMode === 'vegas-dsq' && stampProgress > 0.01) {
-      // 紅色水平掃描線（底板磨耗 < 9.00mm）
       const scanY = y + pad + ((progress * 1.9) % 1) * imgH;
       const sg = ctx.createLinearGradient(0, scanY - 30, 0, scanY + 30);
       sg.addColorStop(0, 'rgba(225, 6, 0, 0)');
@@ -1025,7 +1377,6 @@ export function drawEventSpotlightCard(ctx, x, y, w, h, {
       ctx.fillStyle = sg;
       ctx.fillRect(innerX, scanY - 30, innerW, 60);
 
-      // FIA 規格警示小字
       roundRectPath(ctx, innerX + innerW - 266, y + pad + 16, 250, 36, 8);
       ctx.fillStyle = 'rgba(225, 6, 0, 0.92)';
       ctx.fill();
@@ -1035,7 +1386,6 @@ export function drawEventSpotlightCard(ctx, x, y, w, h, {
       ctx.textBaseline = 'middle';
       ctx.fillText('PLANK WEAR < 9.00mm', innerX + innerW - 141, y + pad + 34);
 
-      // 巨型 DOUBLE DSQ 印章砸落（彈性縮放，居中於畫框）
       const sp = ease.outBack(clamp(stampProgress));
       ctx.save();
       ctx.translate(innerX + innerW / 2, y + pad + imgH * 0.52);
@@ -1098,10 +1448,10 @@ export function drawEventSpotlightCard(ctx, x, y, w, h, {
     }
     ctx.restore();
 
-    textStartY = y + pad + imgH + 20;
+    textStartY = y + pad + imgH + 18;
   } else if (layout === 'zandvoort-split' && imageAsset?.img) {
-    // 荷蘭站專屬雙欄設計：左 408×310 檔案轉播框（不將 242px 圖過度放大，保持銳利！）＋右 436×310「-104 絕壁儀表」
-    const splitH = 310;
+    // 荷蘭站專屬雙欄設計：左 408×294 檔案轉播框（不將 242px 圖過度放大，保持銳利！）＋右 440×294「-104 絕壁儀表」
+    const splitH = 294;
     const leftW = 408;
     const rightW = innerW - leftW - 20;
     const rightX = innerX + leftW + 20;
@@ -1126,8 +1476,8 @@ export function drawEventSpotlightCard(ctx, x, y, w, h, {
     // 右側：-104 分絕壁巨型數據儀表卡片
     roundRectPath(ctx, rightX, y + pad, rightW, splitH, 16);
     const ag = ctx.createLinearGradient(rightX, y + pad, rightX, y + pad + splitH);
-    ag.addColorStop(0, 'rgba(30, 14, 20, 0.96)');
-    ag.addColorStop(1, 'rgba(72, 12, 24, 0.92)');
+    ag.addColorStop(0, 'rgba(30, 14, 20, 0.90)');
+    ag.addColorStop(1, 'rgba(72, 12, 24, 0.88)');
     ctx.fillStyle = ag;
     ctx.fill();
     ctx.strokeStyle = withAlpha(PALETTE.danger, 0.75);
@@ -1138,37 +1488,36 @@ export function drawEventSpotlightCard(ctx, x, y, w, h, {
     ctx.textBaseline = 'top';
     ctx.font = `800 20px ${FONT_FAMILIES.mono}`;
     ctx.fillStyle = '#FDA4AF';
-    ctx.fillText('VERSTAPPEN DEFICIT', rightX + rightW / 2, y + pad + 26);
+    ctx.fillText('VERSTAPPEN DEFICIT', rightX + rightW / 2, y + pad + 22);
 
-    const dropAnim = Math.round(lerp(-97, -104, ease.outExpo(clamp(progress * 2.2))));
-    ctx.font = `900 104px ${FONT_FAMILIES.mono}`;
+    const dropAnim = Math.round(lerp(-97, -104, ease.outExpo(clamp(progress * 2.4))));
+    ctx.font = `900 100px ${FONT_FAMILIES.mono}`;
     ctx.fillStyle = '#FF4D6D';
-    ctx.fillText(`${dropAnim}`, rightX + rightW / 2, y + pad + 64);
+    ctx.fillText(`${dropAnim}`, rightX + rightW / 2, y + pad + 56);
 
-    ctx.font = `700 24px ${FONT_FAMILIES.sans}`;
+    ctx.font = `700 23px ${FONT_FAMILIES.sans}`;
     ctx.fillStyle = PALETTE.textHi;
-    ctx.fillText('落後榜首高達 104 分', rightX + rightW / 2, y + pad + 188);
+    ctx.fillText('落後榜首高達 104 分', rightX + rightW / 2, y + pad + 176);
 
-    // 底部兩小條對比：PIA 309 大滿貫 vs NOR -34
-    roundRectPath(ctx, rightX + 18, y + pad + 236, rightW - 36, 52, 10);
+    roundRectPath(ctx, rightX + 18, y + pad + 222, rightW - 36, 50, 10);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
     ctx.fill();
-    ctx.font = `700 21px ${FONT_FAMILIES.mono}`;
+    ctx.font = `700 20px ${FONT_FAMILIES.mono}`;
     ctx.fillStyle = DRIVERS.PIA.color;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText('PIA 309 大滿貫', rightX + 32, y + pad + 262);
+    ctx.fillText('PIA 309 大滿貫', rightX + 32, y + pad + 247);
     ctx.fillStyle = DRIVERS.NOR.color;
     ctx.textAlign = 'right';
-    ctx.fillText('NOR -34', rightX + rightW - 32, y + pad + 262);
+    ctx.fillText('NOR -34', rightX + rightW - 32, y + pad + 247);
 
-    textStartY = y + pad + splitH + 26;
+    textStartY = y + pad + splitH + 22;
   } else {
     // 純 Telemetry 事件解說卡（無照片時用於卡達策略失誤、開季快節奏轉折等）
     if (badge) {
       ctx.font = `800 20px ${FONT_FAMILIES.mono}`;
       const bw = ctx.measureText(badge).width + 32;
-      roundRectPath(ctx, innerX, textStartY, bw, 38, 10);
+      roundRectPath(ctx, innerX, textStartY, bw, 36, 10);
       ctx.fillStyle = withAlpha(badgeColor, 0.22);
       ctx.fill();
       ctx.strokeStyle = withAlpha(badgeColor, 0.72);
@@ -1177,45 +1526,45 @@ export function drawEventSpotlightCard(ctx, x, y, w, h, {
       ctx.fillStyle = badgeColor;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(badge, innerX + 16, textStartY + 19);
-      textStartY += 54;
+      ctx.fillText(badge, innerX + 16, textStartY + 18);
+      textStartY += 50;
     }
   }
 
   // 事件大標
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.font = `900 34px ${FONT_FAMILIES.sans}`;
+  ctx.font = `900 33px ${FONT_FAMILIES.sans}`;
   ctx.fillStyle = PALETTE.textHi;
   ctx.fillText(headline, innerX, textStartY);
 
   // 精簡解說文案（支援 **高亮**，嚴格使用 fontSize / fontWeight / lineHeight 倍率）
-  const bodyY = textStartY + 48;
+  const bodyY = textStartY + 45;
   drawWrappedText(ctx, body, innerX, bodyY, innerW, {
-    fontSize: 25,
+    fontSize: 24,
     fontWeight: 500,
     fontFamily: FONT_FAMILIES.sans,
-    lineHeight: 1.46,
+    lineHeight: 1.44,
     color: PALETTE.textMid,
     highlightColor: accentColor,
   });
 
   // 底部 Telemetry 關鍵數據膠囊列
   if (statPills.length) {
-    const pillH = 52;
+    const pillH = 48;
     const pillY = y + h - pad - pillH;
     const pGap = 14;
     const pW = (innerW - pGap * (statPills.length - 1)) / statPills.length;
     statPills.forEach((sp, i) => {
       const px = innerX + i * (pW + pGap);
       roundRectPath(ctx, px, pillY, pW, pillH, 12);
-      ctx.fillStyle = withAlpha(sp.color || accentColor, 0.14);
+      ctx.fillStyle = withAlpha(sp.color || accentColor, 0.16);
       ctx.fill();
-      ctx.strokeStyle = withAlpha(sp.color || accentColor, 0.55);
+      ctx.strokeStyle = withAlpha(sp.color || accentColor, 0.58);
       ctx.lineWidth = 1.8;
       ctx.stroke();
 
-      ctx.font = `800 22px ${FONT_FAMILIES.mono}`;
+      ctx.font = `800 21px ${FONT_FAMILIES.mono}`;
       ctx.fillStyle = sp.color || PALETTE.textHi;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -1227,19 +1576,42 @@ export function drawEventSpotlightCard(ctx, x, y, w, h, {
 }
 
 /**
- * 繪製 Act 8：阿布達比最終戰前形勢簡報（三強奪冠條件矩陣＋Verstappen 桿位魔咒警訊）
- * 嚴格落在 y = 126..1512
+ * 繪製 Act 8：阿布達比最終戰前形勢簡報（滿版 380–420 氛圍刻線＋三強奪冠條件矩陣＋Verstappen 桿位警訊）
+ * 嚴格落在 y = 120..1512
  */
-export function drawAbuDhabiBriefingBoard(ctx, safe, localT, { theme, trioAsset } = {}) {
+export function drawAbuDhabiBriefingBoard(ctx, safe, localT, { theme, trioAsset, width = 1080 } = {}) {
   const x = safe.x;
   const w = safe.width;
 
   ctx.save();
+
+  // 背景延續 10 分高度刻線（370–420 淡淡透出於玻璃卡片後方，貫通全片視覺語言）
+  ctx.save();
+  const base400Y = 740;
+  const stepPx = 148;
+  for (let p = 360; p <= 430; p += 10) {
+    const gy = base400Y - ((p - 400) / 10) * stepPx;
+    if (gy < 100 || gy > 1525) continue;
+    const is400 = p === 400;
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(width, gy);
+    ctx.strokeStyle = is400 ? 'rgba(245, 196, 81, 0.22)' : 'rgba(255, 255, 255, 0.048)';
+    ctx.lineWidth = is400 ? 1.8 : 1;
+    ctx.stroke();
+    ctx.font = is400 ? `800 17px ${FONT_FAMILIES.mono}` : `600 15px ${FONT_FAMILIES.mono}`;
+    ctx.fillStyle = is400 ? 'rgba(245, 196, 81, 0.55)' : 'rgba(203, 213, 225, 0.34)';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${p}`, 74, gy);
+  }
+  ctx.restore();
+
   // 頂部標題橫幅
   const headP = ease.outExpo(clamp(localT / 0.6));
   ctx.save();
   ctx.globalAlpha = headP;
-  roundRectPath(ctx, x, 126, 360, 40, 10);
+  roundRectPath(ctx, x, 124, 360, 40, 10);
   ctx.fillStyle = 'rgba(225, 6, 0, 0.24)';
   ctx.fill();
   ctx.strokeStyle = withAlpha(PALETTE.f1Red, 0.78);
@@ -1249,22 +1621,22 @@ export function drawAbuDhabiBriefingBoard(ctx, safe, localT, { theme, trioAsset 
   ctx.fillStyle = '#FF6B6B';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('FINAL ROUND 24 · ABU DHABI', x + 180, 146);
+  ctx.fillText('FINAL ROUND 24 · ABU DHABI', x + 180, 144);
 
   ctx.font = `900 46px ${FONT_FAMILIES.sans}`;
   ctx.fillStyle = PALETTE.textHi;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText('15 年來首度三強終戰決冠', x, 180);
+  ctx.fillText('15 年來首度三強終戰決冠', x, 178);
 
   ctx.font = `600 25px ${FONT_FAMILIES.sans}`;
   ctx.fillStyle = PALETTE.textMid;
-  ctx.fillText('自 2010 年以來頭一遭：三人站上亞斯碼頭最終決戰起跑線', x, 240);
+  ctx.fillText('自 2010 年以來頭一遭：三人站上亞斯碼頭最終決戰起跑線', x, 238);
   ctx.restore();
 
-  // 中上：阿布達比三強並駕齊驅高解析大畫框（y = 290..666）
+  // 中上：阿布達比三強並駕齊驅高解析大畫框（y = 288..664）
   if (trioAsset?.img) {
-    drawImageFrame(ctx, trioAsset, x, 290, w, 376, {
+    drawImageFrame(ctx, trioAsset, x, 288, w, 376, {
       theme,
       frameStyle: 'cinema',
       radius: 20,
@@ -1283,12 +1655,12 @@ export function drawAbuDhabiBriefingBoard(ctx, safe, localT, { theme, trioAsset 
     });
   }
 
-  // 中下：三強生死奪冠條件矩陣卡片（y = 692..1262）
+  // 中下：三強生死奪冠條件矩陣卡片（y = 690..1260）
   const scenarios = [
     {
       code: 'NOR',
       pts: '408',
-      gap: '榜首 0',
+      gap: '領先 +12',
       tag: '最有利',
       cond: '只要登上**頒獎台（前 3 名）**，無論對手成績直接封王！',
       sub: '第 4 名以下才需看 Verstappen 臉色',
@@ -1315,13 +1687,13 @@ export function drawAbuDhabiBriefingBoard(ctx, safe, localT, { theme, trioAsset 
     const p = stagger(localT - 1.2, i, 0.45, 0.65, ease.outExpo);
     if (p <= 0.01) return;
     const d = DRIVERS[sc.code];
-    const cy = 692 + i * 192 + (1 - p) * 26;
+    const cy = 690 + i * 192 + (1 - p) * 26;
     const ch = 172;
 
     ctx.save();
     ctx.globalAlpha = clamp(p * 1.4);
     roundRectPath(ctx, x, cy, w, ch, 18);
-    ctx.fillStyle = PALETTE.panelStrong;
+    ctx.fillStyle = PALETTE.panelGlass;
     ctx.fill();
     ctx.strokeStyle = withAlpha(d.color, 0.72);
     ctx.lineWidth = 2.2;
@@ -1368,22 +1740,21 @@ export function drawAbuDhabiBriefingBoard(ctx, safe, localT, { theme, trioAsset 
   // 底部壓迫警訊：排位賽 Verstappen 強奪桿位（於 localT >= 6.8s 隨定音鼓滾奏震撼彈出！）
   const poleP = ease.outBack(clamp((localT - 6.8) / 0.65));
   if (poleP > 0.01) {
-    const py = 1288 + (1 - clamp(poleP)) * 30;
+    const py = 1286 + (1 - clamp(poleP)) * 30;
     const ph = 216;
     const pulse = 0.72 + 0.28 * Math.sin(localT * 8);
     ctx.save();
     ctx.globalAlpha = clamp(poleP * 1.5);
     roundRectPath(ctx, x, py, w, ph, 20);
     const pg = ctx.createLinearGradient(x, py, x + w, py + ph);
-    pg.addColorStop(0, 'rgba(18, 28, 52, 0.96)');
-    pg.addColorStop(1, 'rgba(92, 14, 24, 0.94)');
+    pg.addColorStop(0, 'rgba(18, 28, 52, 0.90)');
+    pg.addColorStop(1, 'rgba(92, 14, 24, 0.88)');
     ctx.fillStyle = pg;
     ctx.fill();
     ctx.strokeStyle = withAlpha(PALETTE.f1Red, 0.65 + 0.35 * pulse);
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // 左側桿位標牌
     roundRectPath(ctx, x + 22, py + 24, 336, 40, 8);
     ctx.fillStyle = PALETTE.f1Red;
     ctx.fill();
@@ -1422,10 +1793,10 @@ export function drawAbuDhabiBriefingBoard(ctx, safe, localT, { theme, trioAsset 
 }
 
 /**
- * 繪製 Act 9：阿布達比 58 圈決戰實況（0..6.4s）→ 方格旗橫掃與 2 分加冕終局（6.4..14.4s）
- * 嚴格落在 y = 126..1512
+ * 繪製 Act 9：阿布達比 58 圈決戰實況＋即時攀越 420 分線背景圖（0..6.4s）→ 方格旗橫掃與 2 分加冕終局（6.4..14.4s）
+ * 嚴格落在 y = 118..1512
  */
-export function drawAbuDhabiRaceAndCrown(ctx, width, height, safe, localT, { theme, trioAsset } = {}) {
+export function drawAbuDhabiRaceAndCrown(ctx, width, height, safe, localT, { theme, trioAsset, standings = [] } = {}) {
   const x = safe.x;
   const w = safe.width;
   const crownAt = 6.4;
@@ -1436,110 +1807,64 @@ export function drawAbuDhabiRaceAndCrown(ctx, width, height, safe, localT, { the
     ctx.save();
     ctx.globalAlpha = phaseAlpha;
 
-    // 頂部即時圈數條
+    // 1. 全幅即時終戰總分背景圖（看著三強從 408/396/392 同步飆破 410 與 420 分刻線，最終 NOR 423 vs VER 421 僅差 2 分！）
+    const pRace = ease.inOutCubic(clamp((localT - 0.25) / 5.4));
+    const rLive = lerp(23.0, 24.0, pRace);
+    const liveNor = lerp(408, 423, pRace);
+
+    if (standings.length >= 24) {
+      drawDynamicPointsBackdrop(ctx, width, height, standings, {
+        roundFloat: rLive,
+        viewTopPts: liveNor + 7.5,
+        pxPerPt: 8.6,
+        xMinRound: 20.5,
+        xMaxRound: 24.3,
+        stageTopY: 222,
+        stageBotY: 1524,
+        upperTopY: 266,
+        lowerCardTopY: 574,
+        lowerCardAlpha: 1,
+        leaderCode: 'NOR',
+        leaderPts: liveNor,
+        milestoneRounds: [
+          { round: 22, label: 'LAS DSQ', color: PALETTE.f1Red },
+          { round: 23, label: 'QAT -12', color: DRIVERS.VER.color },
+          { round: 24, label: 'ABU +2 分封王!', color: PALETTE.gold },
+        ],
+      });
+    }
+
+    // 2. 頂部即時圈數條（y = 118..212）
     const lapNow = Math.min(58, Math.max(1, Math.round(lerp(1, 58, ease.inOutCubic(clamp(localT / 5.8))))));
-    roundRectPath(ctx, x, 126, w, 92, 18);
+    roundRectPath(ctx, x, 118, w, 92, 18);
     ctx.fillStyle = PALETTE.panelStrong;
     ctx.fill();
-    ctx.strokeStyle = withAlpha(PALETTE.gold, 0.6);
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = withAlpha(PALETTE.gold, 0.65);
+    ctx.lineWidth = 2.2;
     ctx.stroke();
 
     ctx.font = `900 24px ${FONT_FAMILIES.mono}`;
     ctx.fillStyle = PALETTE.f1Red;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText('● LIVE DECIDER · ABU DHABI GP', x + 24, 156);
+    ctx.fillText('● LIVE DECIDER · ABU DHABI GP', x + 24, 148);
 
     ctx.font = `900 32px ${FONT_FAMILIES.mono}`;
     ctx.fillStyle = PALETTE.gold;
     ctx.textAlign = 'right';
-    ctx.fillText(`LAP ${String(lapNow).padStart(2, '0')} / 58`, x + w - 24, 156);
+    ctx.fillText(`LAP ${String(lapNow).padStart(2, '0')} / 58`, x + w - 24, 148);
 
-    // 圈數進度條
-    roundRectPath(ctx, x + 24, 184, w - 48, 14, 7);
+    roundRectPath(ctx, x + 24, 176, w - 48, 14, 7);
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
     ctx.fill();
-    roundRectPath(ctx, x + 24, 184, (w - 48) * (lapNow / 58), 14, 7);
+    roundRectPath(ctx, x + 24, 176, (w - 48) * (lapNow / 58), 14, 7);
     const barG = ctx.createLinearGradient(x + 24, 0, x + w - 24, 0);
     barG.addColorStop(0, DRIVERS.VER.color);
     barG.addColorStop(1, PALETTE.gold);
     ctx.fillStyle = barG;
     ctx.fill();
 
-    // 即時上界分差張力計（看著 VER 從 -12 壓縮到 -2，離 Norris 上界只剩 2 分！！）
-    const pRace = ease.inOutCubic(clamp((localT - 0.3) / 5.4));
-    const liveNor = Math.round(lerp(408, 423, pRace));
-    const liveVer = Math.round(lerp(396, 421, pRace));
-    const livePia = Math.round(lerp(392, 410, pRace));
-    const verGapLive = liveVer - liveNor;
-    const piaGapLive = livePia - liveNor;
-
-    roundRectPath(ctx, x, 240, w, 300, 20);
-    ctx.fillStyle = 'rgba(13, 15, 21, 0.94)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.font = `800 22px ${FONT_FAMILIES.mono}`;
-    ctx.fillStyle = PALETTE.gold;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText('▲ 即時動態積分對決（NOR 守住 P3 上界 vs VER 狂撲！）', x + 24, 260);
-
-    // 三條橫向衝線壓迫條（右側頂線即為榜首上界 0！）
-    const bars = [
-      { code: 'NOR', racePos: 'P3 死守頒獎台', pts: liveNor, gap: 0, ratio: 1.0 },
-      { code: 'VER', racePos: 'P1 領跑全場', pts: liveVer, gap: verGapLive, ratio: clamp(1 + verGapLive / 24, 0.3, 0.985) },
-      { code: 'PIA', racePos: 'P2 緊追不捨', pts: livePia, gap: piaGapLive, ratio: clamp(1 + piaGapLive / 24, 0.2, 0.92) },
-    ];
-    const trackL = x + 118;
-    const trackW = w - 332;
-
-    // 右側上界虛線
-    ctx.beginPath();
-    ctx.moveTo(trackL + trackW, 304);
-    ctx.lineTo(trackL + trackW, 514);
-    ctx.strokeStyle = withAlpha(PALETTE.gold, 0.8);
-    ctx.lineWidth = 3;
-    ctx.setLineDash([6, 5]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    bars.forEach((b, i) => {
-      const d = DRIVERS[b.code];
-      const by = 312 + i * 70;
-      ctx.font = `900 28px ${FONT_FAMILIES.display}`;
-      ctx.fillStyle = d.color;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(b.code, x + 24, by + 22);
-
-      roundRectPath(ctx, trackL, by + 4, trackW, 36, 10);
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      ctx.fill();
-
-      const bw = Math.max(40, trackW * b.ratio);
-      roundRectPath(ctx, trackL, by + 4, bw, 36, 10);
-      const g = ctx.createLinearGradient(trackL, 0, trackL + bw, 0);
-      g.addColorStop(0, withAlpha(d.color, 0.35));
-      g.addColorStop(1, d.color);
-      ctx.fillStyle = g;
-      ctx.fill();
-
-      ctx.font = `700 20px ${FONT_FAMILIES.sans}`;
-      ctx.fillStyle = '#0F1117';
-      ctx.textAlign = 'left';
-      ctx.fillText(b.racePos, trackL + 14, by + 22);
-
-      ctx.font = `900 25px ${FONT_FAMILIES.mono}`;
-      ctx.fillStyle = b.gap === 0 ? PALETTE.gold : PALETTE.textHi;
-      ctx.textAlign = 'right';
-      ctx.fillText(`${b.pts} (${b.gap === 0 ? '0' : b.gap})`, x + w - 22, by + 22);
-    });
-
-    // 三大決戰時刻垂直時間軸（y = 564..1500）
+    // 3. 三大決戰時刻半透明玻璃時間軸卡片（y = 574..1496，下方 390/380/370 刻線淡淡透出）
     const beats = [
       {
         at: 0.25,
@@ -1573,10 +1898,10 @@ export function drawAbuDhabiRaceAndCrown(ctx, width, height, safe, localT, { the
       ctx.save();
       ctx.globalAlpha *= bp;
       roundRectPath(ctx, x, by, w, bh, 20);
-      ctx.fillStyle = PALETTE.panelStrong;
+      ctx.fillStyle = PALETTE.panelGlass;
       ctx.fill();
       ctx.strokeStyle = withAlpha(bt.color, 0.72);
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.4;
       ctx.stroke();
 
       // 圈數徽章

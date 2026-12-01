@@ -1,7 +1,8 @@
 /**
  * CodeReel Studio — 007-f1-2025-title-race
  * F1 2025 史詩三強爭冠戰（9:16 無旁白直式・116.4s・60fps）
- * 主軸：以「積分榜第一為 0 上界」的動態相對分差走勢圖，鎖拍原創史詩曲《巔峰超載》雙循環（2 × 58.18s）。
+ * 主軸：以「真實累計總分向上攀升＋動態追焦領先者視角＋每 10 分滾動刻線」滿版背景圖，
+ * 鎖拍原創史詩曲《巔峰超載》雙循環（2 × 58.18s）。
  */
 
 import {
@@ -19,7 +20,6 @@ import {
   getSafeArea,
   roundRectPath,
   drawAmbientParticles,
-  drawWrappedText,
 } from '../../engine/components.js';
 import {
   DRIVERS,
@@ -28,7 +28,7 @@ import {
   drawCarbonNightBackdrop,
   drawStartingGantry,
   drawTopSeasonHud,
-  drawLeaderCeilingChart,
+  drawDynamicPointsBackdrop,
   drawEventSpotlightCard,
   drawAbuDhabiBriefingBoard,
   drawAbuDhabiRaceAndCrown,
@@ -68,10 +68,11 @@ export const audioCues = [
   { at: 24.5,  sfx: 'tick',       gain: 0.34, pitch: 0.92 },
   { at: 27.2,  sfx: 'pop',        gain: 0.36, pitch: 1.08 },
 
-  // Act 4: 荷蘭分水嶺 -104 分絕壁
+  // Act 4: 荷蘭分水嶺 — 全螢幕鏡頭猛然拉遠揭露 -104 分絕壁！
   { at: 30.0,  sfx: 'whoosh',     gain: 0.46 },
   { at: 32.0,  sfx: 'alert-drop', gain: 0.64, pitch: 0.88 },
-  { at: 36.2,  sfx: 'impact',     gain: 0.52, pitch: 0.82 },
+  { at: 33.8,  sfx: 'shockwave',  gain: 0.48, pitch: 0.80 },
+  { at: 36.2,  sfx: 'impact',     gain: 0.50, pitch: 0.86 },
   { at: 41.5,  sfx: 'rise',       gain: 0.48, pitch: 0.95 },
 
   // Act 5: 蒙札 / 巴庫撞牆 / 奧斯汀衝刺全滅 — 猛獸反撲！
@@ -263,24 +264,27 @@ export function render(ctx, t, env, state) {
 
   /* ==================== ACT 2: 開季拉鋸與 Piastri 登頂 (7.5 – 17.0s) ==================== */
   else if (scene.id === '02-early-duel') {
-    // R01 (0s) → R05 沙烏地登頂 (4.4s) → R08 摩納哥 NOR -3 (8.8s)
+    // R01 (0s) → R05 沙烏地登頂 (4.4s) → 短停展示 PIA 攀過 NOR (4.4..6.0s) → R08 摩納哥 (9.0s)
     const rFloat = lt < 4.4
       ? lerp(1, 5, ease.inOutCubic(lt / 4.4))
       : lt < 6.0
-        ? 5.0 // 短停展示 PIA 刺破上界 0 登頂！
+        ? 5.0
         : lerp(5, 8, ease.inOutCubic(clamp((lt - 6.0) / 3.0)));
     const sample = sampleStandings(standings, rFloat);
+    const leaderPts = Math.max(sample.drivers.NOR.pts, sample.drivers.VER.pts, sample.drivers.PIA.pts);
 
-    drawTopSeasonHud(ctx, safe, sample, {
-      highlightCode: rFloat >= 4.8 ? 'PIA' : 'NOR',
-    });
-
-    // 開季前段無照片，讓上界分差圖擴展至 760px 高大舞台！
-    drawLeaderCeilingChart(ctx, safe.x, 318, safe.width, 760, standings, {
+    // 開季無照片卡，下方僅配精巧透明戰報卡（y = 1110..1510），上方留出 838px 超開闊爬升天空！
+    const xMaxR = lerp(6.6, 9.6, ease.inOutCubic(clamp(lt / 9.0)));
+    drawDynamicPointsBackdrop(ctx, width, height, standings, {
       roundFloat: rFloat,
-      minGapFloor: -38,
-      minVisibleRound: 1,
-      maxVisibleRound: 10,
+      viewTopPts: leaderPts + 10,
+      pxPerPt: 12.4,
+      xMinRound: 1.0,
+      xMaxRound: xMaxR,
+      lowerCardTopY: 1110,
+      lowerCardAlpha: 1,
+      leaderCode: sample.leader,
+      leaderPts,
       milestoneRounds: [
         { round: 1, label: 'AUS 雨戰', color: DRIVERS.NOR.color },
         { round: 3, label: 'JPN -1', color: DRIVERS.VER.color },
@@ -289,7 +293,10 @@ export function render(ctx, t, env, state) {
       ],
     });
 
-    // 下方高質感 Telemetry 賽段戰報卡（y = 1102..1508）
+    drawTopSeasonHud(ctx, safe, sample, {
+      highlightCode: rFloat >= 4.8 ? 'PIA' : 'NOR',
+    });
+
     const isPhase2 = lt >= 4.2;
     const isPhase3 = lt >= 7.0;
     const cardCfg = isPhase3
@@ -297,10 +304,10 @@ export function render(ctx, t, env, state) {
           badge: 'R06–R08 · 緊咬不放',
           badgeColor: DRIVERS.NOR.color,
           accentColor: DRIVERS.NOR.color,
-          headline: '摩納哥首勝：Norris 逼回上界 -3 分',
+          headline: '摩納哥首勝：Norris 緊咬榜首僅差 3 分',
           body: 'Piastri 站穩榜首後，Norris 靠生涯首座摩納哥分站冠軍緊咬至僅差 **3 分**；衛冕冠軍 Verstappen 則在後方虎視眈眈（-25）。',
           statPills: [
-            { text: 'PIA 161 (榜首)', color: DRIVERS.PIA.color },
+            { text: 'PIA 161 (領先)', color: DRIVERS.PIA.color },
             { text: 'NOR 158 (-3)', color: DRIVERS.NOR.color },
             { text: 'VER 136 (-25)', color: DRIVERS.VER.color },
           ],
@@ -312,7 +319,7 @@ export function render(ctx, t, env, state) {
             badgeColor: DRIVERS.PIA.color,
             accentColor: DRIVERS.PIA.color,
             headline: 'Piastri 連勝登頂：開啟 15 站統治',
-            body: '從澳洲滑出草皮落後 **-23 分**谷底反彈，巴林與沙烏地連奪二連勝，一舉刺破上界奪下積分榜首！',
+            body: '從澳洲滑出草皮落後 **-23 分**谷底反彈，巴林與沙烏地連奪二連勝，一舉衝破領先搶下積分榜首！',
             statPills: [
               { text: 'PIA 99 (新榜首)', color: DRIVERS.PIA.color },
               { text: 'NOR 89 (-10)', color: DRIVERS.NOR.color },
@@ -334,7 +341,7 @@ export function render(ctx, t, env, state) {
             rev: clamp(lt / 0.55),
           };
 
-    drawEventSpotlightCard(ctx, safe.x, 1102, safe.width, 404, {
+    drawEventSpotlightCard(ctx, safe.x, 1110, safe.width, 400, {
       theme,
       layout: 'telemetry-only',
       badge: cardCfg.badge,
@@ -347,29 +354,32 @@ export function render(ctx, t, env, state) {
     });
   }
 
-  /* ==================== ACT 3: 加拿大木瓜內戰碰撞 (17.0 – 30.0s) ==================== */
+  /* ==================== ACT 3: 加拿大木瓜內戰碰撞・VER 跌出畫面 (17.0 – 30.0s) ==================== */
   else if (scene.id === '03-papaya-clash') {
-    // R08→R10 (0..2.5s), 停頓展示加拿大碰撞 (2.5..8.0s), R10→R14 夏休前 (8.0..12.6s)
+    // R08→R10 (0..2.5s), 停頓展示加拿大碰撞 (2.5..7.8s), R10→R14 夏休前 (7.8..12.6s)
+    // 緊盯領先集團 (pxPerPt=12.6)，讓 R11–R14 的 VER 真實一路墜出畫面底部，替荷蘭站拉遠大揭曉鋪梗！
     const rFloat = lt < 2.5
       ? lerp(8, 10, ease.inOutCubic(lt / 2.5))
-      : lt < 8.0
+      : lt < 7.8
         ? 10.0
-        : lerp(10, 14, ease.inOutCubic(clamp((lt - 8.0) / 4.4)));
-    const floorVal = lt < 7.8
-      ? lerp(-38, -58, ease.outCubic(clamp(lt / 3.0)))
-      : lerp(-58, -104, ease.inOutCubic(clamp((lt - 7.8) / 4.4)));
+        : lerp(10, 14, ease.inOutCubic(clamp((lt - 7.8) / 4.6)));
     const sample = sampleStandings(standings, rFloat);
+    const leaderPts = Math.max(sample.drivers.NOR.pts, sample.drivers.VER.pts, sample.drivers.PIA.pts);
 
-    drawTopSeasonHud(ctx, safe, sample, {
-      highlightCode: lt < 8.2 ? 'NOR' : 'VER',
-      dsqAlert: lt >= 2.5 && lt <= 7.5,
-    });
+    const winP = ease.inOutCubic(clamp((rFloat - 8) / 6));
+    const xMinR = lerp(1.0, 6.8, winP);
+    const xMaxR = lerp(9.6, 15.6, winP);
 
-    drawLeaderCeilingChart(ctx, safe.x, 318, safe.width, 512, standings, {
+    drawDynamicPointsBackdrop(ctx, width, height, standings, {
       roundFloat: rFloat,
-      minGapFloor: floorVal,
-      minVisibleRound: 1,
-      maxVisibleRound: 15,
+      viewTopPts: leaderPts + 8,
+      pxPerPt: 12.6,
+      xMinRound: xMinR,
+      xMaxRound: xMaxR,
+      lowerCardTopY: 876,
+      lowerCardAlpha: 1,
+      leaderCode: sample.leader,
+      leaderPts,
       milestoneRounds: [
         { round: 5,  label: 'SAU 登頂', color: DRIVERS.PIA.color },
         { round: 10, label: 'CAN 內戰撞車', color: PALETTE.f1Red },
@@ -378,103 +388,170 @@ export function render(ctx, t, env, state) {
       ],
     });
 
-    // 加拿大內戰實景圖貫穿（前段聚焦碰撞瞬間，後段文字轉進奧地利/銀石/夏休前 VER -97）
-    const isPostCanada = lt >= 8.4;
-    drawEventSpotlightCard(ctx, safe.x, 852, safe.width, 658, {
+    drawTopSeasonHud(ctx, safe, sample, {
+      highlightCode: lt < 8.0 ? 'NOR' : 'VER',
+      dsqAlert: lt >= 2.5 && lt <= 7.5,
+    });
+
+    const isPostCanada = lt >= 8.2;
+    drawEventSpotlightCard(ctx, safe.x, 876, safe.width, 636, {
       theme,
       imageAsset: imgs['canada-clash'],
       layout: 'hero-photo',
       badge: isPostCanada ? 'R11–R14 · 夏休前分化' : 'R10 加拿大 · LAP 67 隊友內戰',
       accentColor: isPostCanada ? DRIVERS.VER.color : PALETTE.f1Red,
       headline: isPostCanada
-        ? '銀石止血追至 -8，紅牛卻墜近百分谷底'
+        ? '銀石止血追至 -8，紅牛卻墜出視野之外'
         : '蒙特婁直道驚魂：Norris 追撞隊友退賽',
       body: isPostCanada
-        ? 'Norris 迅速回神奪奧地利、英國主場與匈牙利三勝咬住 **-9 分**；Verstappen 奧地利首圈退賽，夏休前落後高達 **-97 分**！'
+        ? 'Norris 迅速回神奪奧地利、英國主場與匈牙利三勝咬住 **-9 分**；Verstappen 奧地利首圈退賽，夏休前已墜落 **-97 分**跌出鏡頭！'
         : '第 67 圈爭搶第 4 名，Norris 在大直道誤判追尾 Piastri 撞牆退賽（0 分）——Piastri 順利帶回第 4，領先拉開至 **22 分**！',
       statPills: isPostCanada
         ? [
             { text: 'R12 NOR 銀石首勝', color: DRIVERS.NOR.color },
             { text: '賽後 Horner 離隊', color: PALETTE.amber },
-            { text: 'VER 墜至 -97', color: PALETTE.danger },
+            { text: 'VER 跌至 -97', color: PALETTE.danger },
           ]
         : [
             { text: 'NOR DNF (0 分)', color: PALETTE.f1Red },
             { text: 'PIA 領先 +22', color: DRIVERS.PIA.color },
             { text: 'VER 落後 -43', color: DRIVERS.VER.color },
           ],
-      progress: clamp((lt - 1.4) / 11.0),
-      revealProgress: clamp((lt - 0.5) / 0.8),
+      progress: clamp((lt - 1.2) / 11.2),
+      revealProgress: clamp((lt - 0.4) / 0.75),
       kenBurns: { zoomFrom: 1.02, zoomTo: 1.09, panX: -12, panY: 0 },
       fxMode: lt >= 2.5 && lt <= 7.8 ? 'clash' : 'none',
     });
   }
 
-  /* ==================== ACT 4: 荷蘭分水嶺・-104 分絕壁 (30.0 – 44.0s) ==================== */
+  /* ==================== ACT 4: 荷蘭分水嶺・全螢幕鏡頭猛然拉遠揭露 -104 (30.0 – 44.0s) ==================== */
   else if (scene.id === '04-zandvoort-abyss') {
-    // R14 → R15 (0..2.0s)，接著深度定格荷蘭分水嶺！
+    // 三階段電影運鏡（方案 1）：
+    // 4A (0.0..2.0s)：無照片卡，緊跟 PIA 衝破 300 分（309）、NOR 停滯 275 DNF，VER 仍在畫面底下完全看不見！
+    // 4B (2.0..6.2s)：照片卡仍收起！全螢幕鏡頭猛然縱橫拉遠（pxPerPt 12.6→8.2，X 軸拉開 R1→R16），
+    //                 深淵中的 VER 205 (-104) 戲劇化浮現於畫面底端，並射出貫穿螢幕的 -104 PTS 雷射尺規！
+    // 4C (6.2..14.0s)：鏡頭壓縮至 pxPerPt 4.65（三線全保留於上方！），荷蘭雙欄事件卡從底端滑入就位！
     const rFloat = lerp(14, 15, ease.outExpo(clamp(lt / 2.0)));
-    const floorVal = lerp(-104, -114, ease.outCubic(clamp(lt / 2.2)));
     const sample = sampleStandings(standings, rFloat);
+    const leaderPts = Math.max(sample.drivers.NOR.pts, sample.drivers.VER.pts, sample.drivers.PIA.pts);
 
-    drawTopSeasonHud(ctx, safe, sample, {
-      highlightCode: 'PIA',
-      dsqAlert: lt >= 2.0 && lt <= 10.5,
-    });
+    const pullP = ease.inOutCubic(clamp((lt - 2.0) / 2.2));
+    const cardSlideP = ease.inOutCubic(clamp((lt - 6.2) / 1.4));
 
-    drawLeaderCeilingChart(ctx, safe.x, 318, safe.width, 512, standings, {
+    const pxPerPt = lt < 6.2
+      ? lerp(12.6, 8.2, pullP)
+      : lerp(8.2, 4.35, cardSlideP);
+    const headRoom = lt < 6.2
+      ? lerp(8, 12, pullP)
+      : lerp(12, 7, cardSlideP);
+    const xMinR = lerp(6.8, 1.0, pullP);
+    const xMaxR = lerp(15.6, 15.8, pullP);
+    const beamP = ease.outCubic(clamp((lt - 2.5) / 1.4));
+
+    drawDynamicPointsBackdrop(ctx, width, height, standings, {
       roundFloat: rFloat,
-      minGapFloor: floorVal,
-      minVisibleRound: 1,
-      maxVisibleRound: 16,
-      abyssHighlight: ease.outCubic(clamp((lt - 1.2) / 2.4)),
+      viewTopPts: leaderPts + headRoom,
+      pxPerPt,
+      xMinRound: xMinR,
+      xMaxRound: xMaxR,
+      lowerCardTopY: 876,
+      lowerCardAlpha: cardSlideP,
+      leaderCode: sample.leader,
+      leaderPts,
+      abyssBeam: beamP > 0.01 ? {
+        progress: beamP,
+        fullScreen: 1 - cardSlideP,
+        topPts: 309,
+        botPts: 205,
+        round: 15,
+        gapText: '-104 PTS',
+        subText: '鏡頭拉遠揭露：VER 落後逾四場勝分！',
+      } : null,
+      verSparkIntensity: lt > 10.5 ? clamp((lt - 10.5) / 3.5) : 0,
       milestoneRounds: [
-        { round: 10, label: 'CAN', color: PALETTE.textMute },
+        { round: 10, label: 'CAN 內戰', color: PALETTE.textMute },
         { round: 15, label: 'NLD -104 絕壁', color: PALETTE.f1Red },
       ],
     });
 
-    // 荷蘭分水嶺專屬雙欄卡：左方銳利播報框（norris-dnf 242px 絕不糊化！）＋右方 -104 絕壁巨型儀表
-    drawEventSpotlightCard(ctx, safe.x, 852, safe.width, 658, {
-      theme,
-      imageAsset: imgs['zandvoort-dnf'],
-      layout: 'zandvoort-split',
-      accentColor: PALETTE.danger,
-      headline: lt > 10.2 ? '所有人都以為懸念結束——直到引擎再次轟鳴' : 'R15 荷蘭贊德沃特：賽季最大分水嶺',
-      body: lt > 10.2
-        ? 'Piastri 坐擁 **34 分**領先隊友、**104 分**領先衛冕冠軍的銅牆鐵壁；但最後 9 站，F1 歷史上最瘋狂的逆襲即將引爆！'
-        : '第 65 圈 Norris 賽車突發底盤漏油冒煙含恨退賽（**-34 分**）；Piastri 摘下生涯首座大滿貫，Verstappen 雖獲 P2 卻墜入 **-104 分**深淵！',
-      statPills: [
-        { text: 'PIA 309 大滿貫', color: DRIVERS.PIA.color },
-        { text: 'NOR 漏油退賽 -34', color: DRIVERS.NOR.color },
-        { text: 'VER 落後 -104', color: PALETTE.danger },
-      ],
-      progress: clamp((lt - 1.2) / 11.5),
-      revealProgress: clamp((lt - 0.3) / 0.8),
+    drawTopSeasonHud(ctx, safe, sample, {
+      highlightCode: lt >= 2.2 && lt < 6.4 ? 'VER' : 'PIA',
+      dsqAlert: lt >= 2.0 && lt <= 10.5,
     });
+
+    // 全螢幕拉遠階段（lt < 6.2s）不畫照片卡，僅於底端提示鏡頭拉遠狀態；lt >= 6.2s 滑入荷蘭分水嶺雙欄卡！
+    if (lt >= 6.2) {
+      const zt = lt - 6.2;
+      drawEventSpotlightCard(ctx, safe.x, 876, safe.width, 636, {
+        theme,
+        imageAsset: imgs['zandvoort-dnf'],
+        layout: 'zandvoort-split',
+        accentColor: PALETTE.danger,
+        headline: lt > 10.6 ? '所有人都以為懸念結束——直到引擎再次轟鳴' : 'R15 荷蘭贊德沃特：賽季最大分水嶺',
+        body: lt > 10.6
+          ? 'Piastri 坐擁 **34 分**領先隊友、**104 分**領先衛冕冠軍的銅牆鐵壁；但最後 9 站，F1 歷史上最瘋狂的逆襲即將引爆！'
+          : '第 65 圈 Norris 賽車突發底盤漏油冒煙含恨退賽（**-34 分**）；Piastri 摘下生涯首座大滿貫，Verstappen 雖獲 P2 卻墜入 **-104 分**深淵！',
+        statPills: [
+          { text: 'PIA 309 大滿貫', color: DRIVERS.PIA.color },
+          { text: 'NOR 漏油退賽 -34', color: DRIVERS.NOR.color },
+          { text: 'VER 落後 -104', color: PALETTE.danger },
+        ],
+        progress: clamp(zt / 7.5),
+        revealProgress: clamp(zt / 0.85),
+      });
+    } else if (lt < 2.2) {
+      // 鏡頭拉遠前的短暫懸念浮標：NOR DNF 退賽，而衛冕冠軍連影子都不見！
+      const warnP = ease.outCubic(clamp((lt - 0.6) / 0.6)) * (1 - clamp((lt - 1.8) / 0.4));
+      if (warnP > 0.02) {
+        ctx.save();
+        ctx.globalAlpha *= warnP;
+        const bw = 640;
+        const bx = safe.centerX - bw / 2;
+        const by = 1320;
+        roundRectPath(ctx, bx, by, bw, 76, 16);
+        ctx.fillStyle = 'rgba(28, 12, 18, 0.88)';
+        ctx.fill();
+        ctx.strokeStyle = withAlpha(PALETTE.danger, 0.72);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.font = `800 25px ${FONT_FAMILIES.sans}`;
+        ctx.fillStyle = '#FDA4AF';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('▼ VERSTAPPEN 已墜出畫面下方 · 鏡頭即將拉遠', safe.centerX, by + 38);
+        ctx.restore();
+      }
+    }
   }
 
-  /* ==================== ACT 5: 蒙札／巴庫／奧斯汀・王者反撲 (44.0 – 58.5s) ==================== */
+  /* ==================== ACT 5: 蒙札／巴庫／奧斯汀・鯊魚殺回鏡頭 (44.0 – 58.5s) ==================== */
   else if (scene.id === '05-red-bull-awakens') {
-    // R15→R17 巴庫 (0..3.0s), 停頓聚焦巴庫撞牆 (3.0..8.2s), R17→R19 奧斯汀雙麥全滅 (8.2..13.0s)
-    const rFloat = lt < 3.0
-      ? lerp(15, 17, ease.inOutCubic(lt / 3.0))
+    // 方案 3：鏡頭由荷蘭 4.35 推回中緊迫追擊 (8.6)，看著 VER 藍紅光束從下方巴庫照片卡後方猛然殺回上半部主舞台！
+    const rFloat = lt < 3.2
+      ? lerp(15, 17, ease.inOutCubic(lt / 3.2))
       : lt < 8.2
         ? 17.0
-        : lerp(17, 19, ease.inOutCubic(clamp((lt - 8.2) / 4.2)));
+        : lerp(17, 19, ease.inOutCubic(clamp((lt - 8.2) / 4.4)));
     const sample = sampleStandings(standings, rFloat);
+    const leaderPts = Math.max(sample.drivers.NOR.pts, sample.drivers.VER.pts, sample.drivers.PIA.pts);
 
-    drawTopSeasonHud(ctx, safe, sample, {
-      highlightCode: 'VER',
-      dsqAlert: lt >= 3.0 && lt <= 7.8,
-    });
+    const pushInP = ease.inOutCubic(clamp(lt / 2.2));
+    const pxPerPt = lerp(4.35, 8.6, pushInP);
+    const panP = ease.inOutCubic(clamp(lt / 12.8));
+    const xMinR = lerp(1.0, 10.8, panP);
+    const xMaxR = lerp(15.8, 19.6, panP);
 
-    drawLeaderCeilingChart(ctx, safe.x, 318, safe.width, 512, standings, {
+    drawDynamicPointsBackdrop(ctx, width, height, standings, {
       roundFloat: rFloat,
-      minGapFloor: -114,
-      minVisibleRound: 1,
-      maxVisibleRound: 20,
-      abyssHighlight: lerp(0.75, 0.25, clamp(lt / 12.0)),
+      viewTopPts: leaderPts + lerp(7, 9, pushInP),
+      pxPerPt,
+      xMinRound: xMinR,
+      xMaxRound: xMaxR,
+      lowerCardTopY: 876,
+      lowerCardAlpha: 1,
+      leaderCode: sample.leader,
+      leaderPts,
+      verSparkIntensity: clamp(lt / 12.5),
       milestoneRounds: [
         { round: 15, label: 'NLD -104', color: PALETTE.textMute },
         { round: 17, label: 'AZE PIA DNF', color: PALETTE.f1Red },
@@ -482,8 +559,13 @@ export function render(ctx, t, env, state) {
       ],
     });
 
+    drawTopSeasonHud(ctx, safe, sample, {
+      highlightCode: 'VER',
+      dsqAlert: lt >= 3.0 && lt <= 7.8,
+    });
+
     const isAustin = lt >= 8.6;
-    drawEventSpotlightCard(ctx, safe.x, 852, safe.width, 658, {
+    drawEventSpotlightCard(ctx, safe.x, 876, safe.width, 636, {
       theme,
       imageAsset: imgs['baku-crash'],
       layout: 'hero-photo',
@@ -493,11 +575,11 @@ export function render(ctx, t, env, state) {
         ? '奧斯汀衝刺賽雙麥全滅！紅牛 4 站狂追 64 分'
         : '巴庫惡夢週末：Piastri 排位與首圈雙雙撞牆',
       body: isAustin
-        ? '新加坡麥拉倫提前 6 站衛冕車隊冠；旋即奧斯汀衝刺第 1 彎**雙麥拉倫齊遭淘汰**！Verstappen 衝刺＋正賽掃 33 分，從 -104 殺到 **-40**！'
+        ? '新加坡麥拉倫提前 6 站衛冕車隊冠；旋即奧斯汀衝刺第 1 彎**雙麥拉倫齊遭淘汰**！Verstappen 衝刺＋正賽掃 33 分，藍紅線強勢殺回 **-40**！'
         : 'Verstappen 蒙札大勝 19 秒點燃反攻；緊接著巴庫站 Piastri 排位撞牆、正賽搶跑反熄火後第 1 圈撞牆 **DNF**，連勝中的 Max 狂追 35 分！',
       statPills: isAustin
         ? [
-            { text: 'VER 狂追至 -40', color: DRIVERS.VER.color },
+            { text: 'VER 殺回 -40', color: DRIVERS.VER.color },
             { text: 'NOR 逼近至 -14', color: DRIVERS.NOR.color },
             { text: 'McLaren 車隊衛冕', color: DRIVERS.PIA.color },
           ]
@@ -506,8 +588,8 @@ export function render(ctx, t, env, state) {
             { text: 'VER 蒙札/巴庫連勝', color: DRIVERS.VER.color },
             { text: '差距 -104 → -69', color: PALETTE.gold },
           ],
-      progress: clamp((lt - 1.0) / 12.0),
-      revealProgress: clamp((lt - 0.3) / 0.75),
+      progress: clamp((lt - 0.8) / 12.2),
+      revealProgress: clamp((lt - 0.25) / 0.7),
       kenBurns: { zoomFrom: 1.0, zoomTo: 1.08, panX: 0, panY: -8 },
       fxMode: isAustin ? 'none' : 'baku-wall',
     });
@@ -515,23 +597,29 @@ export function render(ctx, t, env, state) {
 
   /* ==================== ACT 6: 墨西哥反超・巴西維修區奇蹟 (58.5 – 73.0s) ==================== */
   else if (scene.id === '06-lead-change-brazil') {
-    // R19→R20 墨西哥反超 (0..2.5s), 停頓 (2.5..5.6s), R20→R21 巴西 (5.6..8.4s), 停頓聚焦巴西維修區奇蹟 (8.4..14.5s)
     const rFloat = lt < 2.5
       ? lerp(19, 20, ease.inOutCubic(lt / 2.5))
       : lt < 5.6
         ? 20.0
         : lerp(20, 21, ease.inOutCubic(clamp((lt - 5.6) / 2.8)));
     const sample = sampleStandings(standings, rFloat);
+    const leaderPts = Math.max(sample.drivers.NOR.pts, sample.drivers.VER.pts, sample.drivers.PIA.pts);
 
-    drawTopSeasonHud(ctx, safe, sample, {
-      highlightCode: lt < 6.0 ? 'NOR' : 'VER',
-    });
+    const panP = ease.inOutCubic(clamp(lt / 8.4));
+    const pxPerPt = lerp(8.6, 8.3, panP);
+    const xMinR = lerp(10.8, 13.0, panP);
+    const xMaxR = lerp(19.6, 21.8, panP);
 
-    drawLeaderCeilingChart(ctx, safe.x, 318, safe.width, 512, standings, {
+    drawDynamicPointsBackdrop(ctx, width, height, standings, {
       roundFloat: rFloat,
-      minGapFloor: -114,
-      minVisibleRound: 1,
-      maxVisibleRound: 22,
+      viewTopPts: leaderPts + lerp(9, 7, panP),
+      pxPerPt,
+      xMinRound: xMinR,
+      xMaxRound: xMaxR,
+      lowerCardTopY: 876,
+      lowerCardAlpha: 1,
+      leaderCode: sample.leader,
+      leaderPts,
       milestoneRounds: [
         { round: 15, label: 'NLD -104', color: PALETTE.textMute },
         { round: 20, label: 'MEX NOR 反超!', color: DRIVERS.NOR.color },
@@ -539,16 +627,20 @@ export function render(ctx, t, env, state) {
       ],
     });
 
+    drawTopSeasonHud(ctx, safe, sample, {
+      highlightCode: lt < 6.0 ? 'NOR' : 'VER',
+    });
+
     const isBrazil = lt >= 5.8;
     if (!isBrazil) {
-      drawEventSpotlightCard(ctx, safe.x, 852, safe.width, 658, {
+      drawEventSpotlightCard(ctx, safe.x, 876, safe.width, 636, {
         theme,
         layout: 'telemetry-only',
         badge: 'R20 墨西哥大獎賽 · 榜首易主',
         badgeColor: DRIVERS.NOR.color,
         accentColor: DRIVERS.NOR.color,
         headline: '墨西哥狂勝 30 秒：Norris 以 1 分重奪王座',
-        body: '桿位起跑領先對手整整 30 秒封王，**橘線一舉刺破上界 0**！終結 Piastri 長達 15 站的榜首統治，以 357 vs 356 驚險反超！',
+        body: '桿位起跑領先對手整整 30 秒封王，**橘線強勢超車重登頂端**！終結 Piastri 長達 15 站的榜首統治，以 357 vs 356 驚險反超！',
         statPills: [
           { text: 'NOR 357 (新榜首)', color: DRIVERS.NOR.color },
           { text: 'PIA 356 (-1)', color: DRIVERS.PIA.color },
@@ -557,18 +649,18 @@ export function render(ctx, t, env, state) {
         revealProgress: clamp(lt / 0.65),
       });
 
-      // 墨西哥 1 分反超巨型對比儀表（y = 1178..1410）
-      const mP = ease.outExpo(clamp((lt - 1.1) / 1.0));
+      // 墨西哥 1 分反超巨型對比儀表（y = 1178..1396）
+      const mP = ease.outExpo(clamp((lt - 1.0) / 1.0));
       if (mP > 0.01) {
         const bx = safe.x + 26;
         const bw = safe.width - 52;
-        const by = 1176;
+        const by = 1178;
         ctx.save();
         ctx.globalAlpha *= mP;
-        roundRectPath(ctx, bx, by, bw, 224, 18);
-        const mg = ctx.createLinearGradient(bx, by, bx + bw, by + 224);
-        mg.addColorStop(0, 'rgba(46, 24, 8, 0.94)');
-        mg.addColorStop(1, 'rgba(20, 22, 28, 0.94)');
+        roundRectPath(ctx, bx, by, bw, 218, 18);
+        const mg = ctx.createLinearGradient(bx, by, bx + bw, by + 218);
+        mg.addColorStop(0, 'rgba(46, 24, 8, 0.90)');
+        mg.addColorStop(1, 'rgba(20, 22, 28, 0.88)');
         ctx.fillStyle = mg;
         ctx.fill();
         ctx.strokeStyle = withAlpha(DRIVERS.NOR.color, 0.72);
@@ -579,32 +671,32 @@ export function render(ctx, t, env, state) {
         ctx.fillStyle = PALETTE.gold;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        ctx.fillText('LEAD CHANGE · 終結連續 15 站榜首統治', safe.centerX, by + 20);
+        ctx.fillText('LEAD CHANGE · 終結連續 15 站榜首統治', safe.centerX, by + 18);
 
-        ctx.font = `900 76px ${FONT_FAMILIES.mono}`;
+        ctx.font = `900 74px ${FONT_FAMILIES.mono}`;
         ctx.fillStyle = DRIVERS.NOR.color;
         ctx.textAlign = 'right';
-        ctx.fillText('357', safe.centerX - 64, by + 64);
+        ctx.fillText('357', safe.centerX - 64, by + 60);
 
         ctx.font = `800 32px ${FONT_FAMILIES.mono}`;
         ctx.fillStyle = PALETTE.gold;
         ctx.textAlign = 'center';
-        ctx.fillText('+1', safe.centerX, by + 88);
+        ctx.fillText('+1', safe.centerX, by + 84);
 
-        ctx.font = `900 76px ${FONT_FAMILIES.mono}`;
+        ctx.font = `900 74px ${FONT_FAMILIES.mono}`;
         ctx.fillStyle = DRIVERS.PIA.color;
         ctx.textAlign = 'left';
-        ctx.fillText('356', safe.centerX + 64, by + 64);
+        ctx.fillText('356', safe.centerX + 64, by + 60);
 
         ctx.font = `700 22px ${FONT_FAMILIES.sans}`;
         ctx.fillStyle = PALETTE.textMid;
         ctx.textAlign = 'center';
-        ctx.fillText('NOR 領先 30 秒大勝重登王座　｜　VER 持續追擊 (-36)', safe.centerX, by + 170);
+        ctx.fillText('NOR 領先 30 秒大勝重登王座　｜　VER 持續追擊 (-36)', safe.centerX, by + 164);
         ctx.restore();
       }
     } else {
       const bt = lt - 5.8;
-      drawEventSpotlightCard(ctx, safe.x, 852, safe.width, 658, {
+      drawEventSpotlightCard(ctx, safe.x, 876, safe.width, 636, {
         theme,
         imageAsset: imgs['brazil-charge'],
         layout: 'hero-photo',
@@ -627,50 +719,67 @@ export function render(ctx, t, env, state) {
 
   /* ==================== ACT 7: 賭城雙車失格・卡達策略失算 (73.0 – 87.5s) ==================== */
   else if (scene.id === '07-vegas-qatar-shock') {
-    // 視窗放大至 R14 → R24（從荷蘭絕壁起算，讓 -104 → -24 → -12 的垂直火箭反撲充滿張力！）
     // R21→R22 (0..2.4s), 停頓砸落 DOUBLE DSQ (2.4..8.4s), R22→R23 卡達策略失誤 (8.4..14.5s)
     const rFloat = lt < 2.4
       ? lerp(21, 22, ease.inOutCubic(lt / 2.4))
       : lt < 8.4
         ? 22.0
         : lerp(22, 23, ease.inOutCubic(clamp((lt - 8.4) / 2.8)));
-    // 卡達站時平滑收緊縱軸至 -64，放大 -24 → -12 的貼身絞殺感！
-    const floorVal = lt < 8.4
-      ? -114
-      : lerp(-114, -64, ease.inOutCubic(clamp((lt - 8.4) / 3.2)));
     const sample = sampleStandings(standings, rFloat);
+    const leaderPts = Math.max(sample.drivers.NOR.pts, sample.drivers.VER.pts, sample.drivers.PIA.pts);
 
     const isQatar = lt >= 8.4;
     const dsqStampP = clamp((lt - 2.35) / 0.55);
 
-    drawTopSeasonHud(ctx, safe, sample, {
-      highlightCode: 'VER',
-      dsqAlert: !isQatar && lt >= 2.2,
-    });
+    // 賭城段預留上方 22 分空間展示 NOR 原完賽 408 虛線衝破 400 分再崩落回 390！卡達段則銳利拉近 (pxPerPt=14.0) 貼身絞殺！
+    const vegasP = ease.inOutCubic(clamp(lt / 1.8));
+    const qatarP = ease.inOutCubic(clamp((lt - 8.4) / 2.8));
+    const headRoom = !isQatar
+      ? (lt < 6.4 ? lerp(7, 23, vegasP) : lerp(23, 10, ease.inOutCubic(clamp((lt - 6.4) / 2.0))))
+      : lerp(10, 8, qatarP);
+    const pxPerPt = !isQatar
+      ? lerp(8.3, 9.4, vegasP)
+      : lerp(9.4, 14.0, qatarP);
+    const xMinR = !isQatar
+      ? lerp(13.0, 15.0, vegasP)
+      : lerp(15.0, 17.8, qatarP);
+    const xMaxR = !isQatar
+      ? lerp(21.8, 23.0, vegasP)
+      : lerp(23.0, 23.8, qatarP);
 
-    drawLeaderCeilingChart(ctx, safe.x, 318, safe.width, 512, standings, {
+    drawDynamicPointsBackdrop(ctx, width, height, standings, {
       roundFloat: rFloat,
-      minGapFloor: floorVal,
-      minVisibleRound: 14,
-      maxVisibleRound: 24,
-      vegasDsqEffect: !isQatar ? clamp((lt - 1.5) / 5.5) : 0,
+      viewTopPts: leaderPts + headRoom,
+      pxPerPt,
+      xMinRound: xMinR,
+      xMaxRound: xMaxR,
+      lowerCardTopY: 876,
+      lowerCardAlpha: 1,
+      leaderCode: sample.leader,
+      leaderPts,
+      vegasDsqEffect: !isQatar ? clamp((lt - 1.2) / 6.8) : 0,
+      verSparkIntensity: isQatar ? clamp((lt - 8.4) / 5.5) : 0,
       milestoneRounds: [
-        { round: 15, label: 'NLD -104', color: PALETTE.textMute },
         { round: 20, label: 'MEX 易主', color: DRIVERS.NOR.color },
         { round: 22, label: 'LAS 雙 DSQ!', color: PALETTE.f1Red },
         { round: 23, label: 'QAT -12!', color: DRIVERS.VER.color },
       ],
     });
 
+    drawTopSeasonHud(ctx, safe, sample, {
+      highlightCode: 'VER',
+      dsqAlert: !isQatar && lt >= 2.2,
+    });
+
     if (!isQatar) {
-      drawEventSpotlightCard(ctx, safe.x, 852, safe.width, 658, {
+      drawEventSpotlightCard(ctx, safe.x, 876, safe.width, 636, {
         theme,
         imageAsset: imgs['vegas-dsq'],
         layout: 'hero-photo',
         badge: 'R22 拉斯維加斯 · FIA 技術違規裁決',
         accentColor: PALETTE.f1Red,
         headline: '核彈級反轉：雙麥拉倫底板違規雙雙 DSQ！',
-        body: 'Verstappen 奪冠；原居 P2、P4 的 Norris 與 Piastri 賽後遭檢出底板磨耗低於 **9mm** 雙雙取消資格，分數一夕蒸發，Max 瞬間追平 Piastri！',
+        body: 'Verstappen 奪冠直衝 366 分；原居 P2、P4 的 Norris（408）與 Piastri（378）底板磨耗低於 **9mm** 雙雙失格歸零，Max 瞬間追平 Piastri！',
         statPills: [
           { text: 'NOR / PIA 雙 0 分', color: PALETTE.f1Red },
           { text: 'VER 追平 PIA 366', color: DRIVERS.VER.color },
@@ -684,34 +793,33 @@ export function render(ctx, t, env, state) {
         stampProgress: dsqStampP,
       });
     } else {
-      // 卡達安全車策略失誤（清晰高對比戰報卡，呈現三線全面逼近上界！）
       const qt = lt - 8.4;
-      drawEventSpotlightCard(ctx, safe.x, 852, safe.width, 658, {
+      drawEventSpotlightCard(ctx, safe.x, 876, safe.width, 636, {
         theme,
         layout: 'telemetry-only',
         badge: 'R23 卡達 · LAP 7 SAFETY CAR BLUNDER',
         badgeColor: PALETTE.amber,
         accentColor: DRIVERS.VER.color,
         headline: '卡達致命策略失算！Max 殺到只剩 -12 分',
-        body: '第 7 圈安全車出動，全場進站執行強制兩停，唯有 **McLaren 選擇留在場上**！補停後痛失優勢，Verstappen 摘下生涯第 **70 勝**反超 Piastri 升至第 2，把三強全數拖進最終戰！',
+        body: '第 7 圈安全車出動，全場進站執行強制兩停，唯有 **McLaren 選擇留在場上**！補停後痛失優勢，Verstappen 摘下生涯第 **70 勝**反超 Piastri 逼近 400 大關！',
         statPills: [
-          { text: 'NOR 408 (榜首 0)', color: DRIVERS.NOR.color },
+          { text: 'NOR 408 (榜首)', color: DRIVERS.NOR.color },
           { text: 'VER 396 (-12!)', color: DRIVERS.VER.color },
           { text: 'PIA 392 (-16)', color: DRIVERS.PIA.color },
         ],
         revealProgress: clamp(qt / 0.65),
       });
 
-      // 卡達卡中段補上「-104 → -12 奇蹟軌跡視覺進度條」，讓這張無圖卡一樣震撼吸睛！
-      const barP = ease.outExpo(clamp((qt - 0.5) / 1.4));
+      // 卡達卡中段補上「-104 → -12 奇蹟軌跡視覺進度條」（y = 1190..1394）
+      const barP = ease.outExpo(clamp((qt - 0.45) / 1.3));
       if (barP > 0.01) {
         const bx = safe.x + 28;
         const bw = safe.width - 56;
-        const by = 1196;
+        const by = 1190;
         ctx.save();
         ctx.globalAlpha *= barP;
-        roundRectPath(ctx, bx, by, bw, 206, 16);
-        ctx.fillStyle = 'rgba(12, 20, 36, 0.92)';
+        roundRectPath(ctx, bx, by, bw, 202, 16);
+        ctx.fillStyle = 'rgba(12, 20, 36, 0.88)';
         ctx.fill();
         ctx.strokeStyle = withAlpha(DRIVERS.VER.color, 0.65);
         ctx.lineWidth = 2;
@@ -721,7 +829,7 @@ export function render(ctx, t, env, state) {
         ctx.fillStyle = DRIVERS.VER.color;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillText('VERSTAPPEN 8 站奇蹟追擊進度（NLD → QAT）', bx + 22, by + 20);
+        ctx.fillText('VERSTAPPEN 8 站奇蹟追擊進度（NLD → QAT）', bx + 22, by + 18);
 
         const steps = [
           { gp: 'NLD', gap: '-104' },
@@ -737,16 +845,16 @@ export function render(ctx, t, env, state) {
           ctx.font = `900 ${isLast ? 38 : 30}px ${FONT_FAMILIES.mono}`;
           ctx.fillStyle = isLast ? PALETTE.gold : idx === 0 ? PALETTE.danger : DRIVERS.VER.color;
           ctx.textAlign = 'center';
-          ctx.fillText(st.gap, sxPos, by + 76);
+          ctx.fillText(st.gap, sxPos, by + 74);
 
           ctx.font = `700 19px ${FONT_FAMILIES.mono}`;
           ctx.fillStyle = PALETTE.textMute;
-          ctx.fillText(st.gp, sxPos, by + 132);
+          ctx.fillText(st.gp, sxPos, by + 130);
 
           if (idx < steps.length - 1) {
             ctx.font = `800 24px ${FONT_FAMILIES.mono}`;
             ctx.fillStyle = 'rgba(255,255,255,0.32)';
-            ctx.fillText('→', sxPos + colW / 2, by + 84);
+            ctx.fillText('→', sxPos + colW / 2, by + 82);
           }
         });
         ctx.restore();
@@ -759,6 +867,7 @@ export function render(ctx, t, env, state) {
     drawAbuDhabiBriefingBoard(ctx, safe, lt, {
       theme,
       trioAsset: imgs['abu-dhabi-trio'],
+      width,
     });
   }
 
@@ -767,6 +876,7 @@ export function render(ctx, t, env, state) {
     drawAbuDhabiRaceAndCrown(ctx, width, height, safe, lt, {
       theme,
       trioAsset: imgs['abu-dhabi-trio'],
+      standings,
     });
   }
 
