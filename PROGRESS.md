@@ -34,4 +34,5 @@
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
 
 ## 4. 活躍文件導航
-- （目前無進行中的臨時規劃檔或製片工作區）
+- [`workspace/007-f1-2025-title-race/PLAN.md`](workspace/007-f1-2025-title-race/PLAN.md) — **F1 2025 賽季史詩爭冠積分演變（9:16 無旁白直式）**（狀態：`討論中`；已查證 2025 全季史實，待與使用者討論時長、焦點、視覺風格與史詩 BGM 曲庫擴充方向）
+
