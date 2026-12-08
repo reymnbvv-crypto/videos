@@ -1,0 +1,145 @@
+{
+  "id": "008-dorm-unflushed-life",
+  "title": "宿舍拉屎哥的一生",
+  "subtitle": "從四樓溜到三樓死盯第一間、紅紙警告到監視器鎖定房號的社死實錄",
+  "description": "沉浸式體驗人生・全篇第二人稱「你」旁白黑色幽默敘事片：集結 17 張高一致度校園漫畫×純白圓臉表情包連環 AI 插畫、敘事動態語速雲希人聲與全新原創幽默懸疑曲《深夜走廊檔案》，完整演繹從學期初跨樓層不沖水、三樓原住民崩潰投訴、宿管大哥第一間門上貼紅紙、捲土重來被深夜刷牙同學當場目擊，直到調閱監視器鎖定四樓房間、在室友齊刷刷震驚凝視與門外敲門聲中無奈落淚的荒誕一生。",
+  "status": "published",
+  "featured": true,
+  "category": "虛構敘事",
+  "tags": ["體驗人生", "黑色幽默", "宿舍故事", "AI連環插畫", "人聲旁白"],
+  "aspectRatio": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "duration": 170.5,
+  "posterTime": 2.6,
+  "theme": "cinema-dark",
+  "hasVoiceover": true,
+  "assets": {
+    "images": {
+      "s01-dorm-morning": {
+        "src": "assets/s01-dorm-morning.webp",
+        "caption": "四樓四人男宿清晨，主角坐上鋪打哈欠",
+        "focalX": 0.36,
+        "focalY": 0.34
+      },
+      "s02-sneak-stairs": {
+        "src": "assets/s02-sneak-stairs.webp",
+        "caption": "踩拖鞋躡手躡腳從四樓溜下三樓樓梯間",
+        "focalX": 0.54,
+        "focalY": 0.42
+      },
+      "s03-leave-smug": {
+        "src": "assets/s03-leave-smug.webp",
+        "caption": "完事不沖水拍拍屁股瀟灑離開三樓公廁",
+        "focalX": 0.56,
+        "focalY": 0.44
+      },
+      "s04-restroom-overview": {
+        "src": "assets/s04-restroom-overview.webp",
+        "caption": "三樓偏黃公廁全景格局與亮黃色三間隔間",
+        "focalX": 0.52,
+        "focalY": 0.46
+      },
+      "s05-first-stall-throne": {
+        "src": "assets/s05-first-stall-throne.webp",
+        "caption": "死盯進去第一間亮黃隔間宛如秘密寶座",
+        "focalX": 0.57,
+        "focalY": 0.44
+      },
+      "s06-hallway-odor": {
+        "src": "assets/s06-hallway-odor.webp",
+        "caption": "三樓原住民走廊聞到陣陣惡臭集體崩潰",
+        "focalX": 0.56,
+        "focalY": 0.46
+      },
+      "s07-blindbox-complaint": {
+        "src": "assets/s07-blindbox-complaint.webp",
+        "caption": "氣炸的三樓住戶集體找宿管大哥投訴",
+        "focalX": 0.50,
+        "focalY": 0.44
+      },
+      "s08-red-notice-door": {
+        "src": "assets/s08-red-notice-door.webp",
+        "caption": "第一間亮黃門板正面貼上大大的紅紙公告",
+        "focalX": 0.505,
+        "focalY": 0.44
+      },
+      "s09-shock-retreat": {
+        "src": "assets/s09-shock-retreat.webp",
+        "caption": "撞見門上刺眼紅紙頓時背脊發涼石化卻步",
+        "focalX": 0.49,
+        "focalY": 0.45
+      },
+      "s10-comeback-smirk": {
+        "src": "assets/s10-comeback-smirk.webp",
+        "caption": "風頭過後紅紙邊角捲起，歪嘴囂張捲土重來",
+        "focalX": 0.57,
+        "focalY": 0.44
+      },
+      "s11-midnight-witness": {
+        "src": "assets/s11-midnight-witness.webp",
+        "caption": "深夜從第一間出來沒沖水，當場撞見刷牙同學",
+        "focalX": 0.62,
+        "focalY": 0.44
+      },
+      "s12-flee-stairs": {
+        "src": "assets/s12-flee-stairs.webp",
+        "caption": "冷汗狂冒腳底抹油兩階一步狂奔回四樓",
+        "focalX": 0.44,
+        "focalY": 0.44
+      },
+      "s13-past-witness": {
+        "src": "assets/s13-past-witness.webp",
+        "caption": "過往也曾遭路過同學狐疑目擊卻無人調監視器",
+        "focalX": 0.50,
+        "focalY": 0.44
+      },
+      "s14-cctv-monitor": {
+        "src": "assets/s14-cctv-monitor.webp",
+        "caption": "走廊監視器高角俯拍鎖定主角進入四樓房門",
+        "focalX": 0.61,
+        "focalY": 0.48
+      },
+      "s15-footsteps-crowd": {
+        "src": "assets/s15-footsteps-crowd.webp",
+        "caption": "宿管大哥帶隊與拿著牙刷的同學怒衝四樓走廊",
+        "focalX": 0.50,
+        "focalY": 0.44
+      },
+      "s16-knock-roommates": {
+        "src": "assets/s16-knock-roommates.webp",
+        "caption": "門外急促敲門聲響起，室友齊刷刷震驚盯著你",
+        "focalX": 0.48,
+        "focalY": 0.48
+      },
+      "s17-helpless-tears": {
+        "src": "assets/s17-helpless-tears.webp",
+        "caption": "無處可逃只能呆坐原地無奈流下眼淚",
+        "focalX": 0.50,
+        "focalY": 0.42
+      }
+    }
+  },
+  "audio": {
+    "bgm": {
+      "track": "corridor-capers",
+      "volume": 0.25
+    },
+    "voiceover": "audio/voiceover.mp3",
+    "voiceoverMeta": {
+      "engine": "edge-tts",
+      "voice": "zh-CN-YunxiNeural",
+      "voiceKey": "yunxi",
+      "voiceLabel": "中文男聲・雲希（敘事動態語速）",
+      "rate": "+14%",
+      "script": "voiceover-script.json"
+    }
+  },
+  "createdAt": "2026-12-08",
+  "generation": {
+    "model": "Antigravity Agent",
+    "prompt": "製作一部虛構敘事類全 AI 配圖配音影片《宿舍拉屎哥的一生》（16:9、全篇第二人稱「你」旁白含豐富內心描寫、yunxi 敘事動態語速、全新原創幽默懸疑 BGM 與敲門／監視器音效），開篇加入由超出畫框縮小進場之 JS 大字「宿舍拉屎哥」，精準還原偏黃三樓亮黃門公廁、第一間門上高清中英雙語紅紙公告、無淋浴開放浴室通道、淺白灰床架男宿、深夜刷牙同學目擊、監視器鎖定四樓房門、室友震驚與門外敲門落淚，並於右下角全程常駐半透明「虛構劇情，請勿當真」水印。",
+    "notes": "全 8 幕 17 鏡（170.5s）：整合 17 張高一致度 WebP 連環插畫、原創幽默懸疑曲 corridor-capers、4 組新增敘事 SFX、親聽複檢零誤讀 yunxi 動態語速人聲（27 句 100% 一致字幕）、JS 開頭超大縮入點題大字、Canvas 精準對位中英雙語紅紙公告、監視器 REC 追蹤紅框、敲門物理微震與右下角常駐半透明浮水印。"
+  }
+}

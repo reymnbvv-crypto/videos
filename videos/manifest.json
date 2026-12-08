@@ -1,8 +1,44 @@
 {
   "studio": "CodeReel Studio",
   "version": 1,
-  "updatedAt": "2026-12-01",
+  "updatedAt": "2026-12-08",
   "videos": [
+    {
+      "id": "008-dorm-unflushed-life",
+      "title": "宿舍拉屎哥的一生",
+      "subtitle": "從四樓溜到三樓死盯第一間、紅紙警告到監視器鎖定房號的社死實錄",
+      "description": "沉浸式體驗人生・全篇第二人稱「你」旁白黑色幽默敘事片：集結 17 張高一致度校園漫畫×純白圓臉表情包連環 AI 插畫、敘事動態語速雲希人聲與全新原創幽默懸疑曲《深夜走廊檔案》，完整演繹從學期初跨樓層不沖水、三樓原住民崩潰投訴、宿管大哥第一間門上貼紅紙、捲土重來被深夜刷牙同學當場目擊，直到調閱監視器鎖定四樓房間、在室友齊刷刷震驚凝視與門外敲門聲中無奈落淚的荒誕一生。",
+      "status": "published",
+      "featured": true,
+      "category": "虛構敘事",
+      "tags": ["體驗人生", "黑色幽默", "宿舍故事", "AI連環插畫", "人聲旁白"],
+      "aspectRatio": "16:9",
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "duration": 170.5,
+      "posterTime": 2.6,
+      "theme": "cinema-dark",
+      "hasVoiceover": true,
+      "audio": {
+        "bgm": { "track": "corridor-capers", "volume": 0.25 },
+        "voiceover": "audio/voiceover.mp3",
+        "voiceoverMeta": {
+          "engine": "edge-tts",
+          "voice": "zh-CN-YunxiNeural",
+          "voiceKey": "yunxi",
+          "voiceLabel": "中文男聲・雲希（敘事動態語速）",
+          "rate": "+14%",
+          "script": "voiceover-script.json"
+        }
+      },
+      "createdAt": "2026-12-08",
+      "generation": {
+        "model": "Antigravity Agent",
+        "prompt": "製作一部虛構敘事類全 AI 配圖配音影片《宿舍拉屎哥的一生》（16:9、全篇第二人稱「你」旁白含豐富內心描寫、yunxi 敘事動態語速、全新原創幽默懸疑 BGM 與敲門／監視器音效），開篇加入由超出畫框縮小進場之 JS 大字「宿舍拉屎哥」，精準還原偏黃三樓亮黃門公廁、第一間門上高清中英雙語紅紙公告、無淋浴開放浴室通道、淺白灰床架男宿、深夜刷牙同學目擊、監視器鎖定四樓房門、室友震驚與門外敲門落淚，並於右下角全程常駐半透明「虛構劇情，請勿當真」水印。",
+        "notes": "全 8 幕 17 鏡（170.5s）：整合 17 張高一致度 WebP 連環插畫、原創幽默懸疑曲 corridor-capers、4 組新增敘事 SFX、親聽複檢零誤讀 yunxi 動態語速人聲（27 句 100% 一致字幕）、JS 開頭超大縮入點題大字、Canvas 精準對位中英雙語紅紙公告、監視器 REC 追蹤紅框、敲門物理微震與右下角常駐半透明浮水印。"
+      }
+    },
     {
       "id": "007-f1-2025-title-race",
       "title": "F1 2025 史詩爭冠戰：從 -104 分到 2 分決戰",
