@@ -37,6 +37,6 @@
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
 
 ## 4. 活躍文件導航
-- [`workspace/008-dorm-unflushed-life/PLAN.md`](workspace/008-dorm-unflushed-life/PLAN.md) — 新片《宿舍拉屎哥的一生》製片規劃（目前狀態：`製作中`；已完成新 BGM `corridor-capers`、4 組敘事 SFX、`yunxi` 敘事動態語速 168.67s 人聲與 27 句精準時間碼鎖定）
+- [`workspace/008-dorm-unflushed-life/PLAN.md`](workspace/008-dorm-unflushed-life/PLAN.md) — 新片《宿舍拉屎哥的一生》製片規劃（目前狀態：`製作中`；已完成 `corridor-capers` BGM、4 組敘事 SFX、`yunxi` 170.03s 親聽複檢零誤讀終版人聲與 170.5s 時間碼鎖定）
 
 
