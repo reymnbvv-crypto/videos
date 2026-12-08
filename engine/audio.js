@@ -14,6 +14,7 @@ export const SFX_PRESETS = [
   'rise', 'impact', 'sparkle', 'slide', 'notify',
   'unsheathe', 'slash', 'clash', 'dash', 'charge', 'shockwave',
   'start-beep', 'lights-out', 'flyby', 'alert-drop',
+  'door-knock', 'cctv-beep', 'tension-sting', 'footstep-sneak',
 ];
 
 export const BGM_PRESETS = {
@@ -1104,6 +1105,48 @@ export class AudioEngine {
         this._sfxToneSweep(now + delay(0.05), dur(0.56), 'sine', 112 * p, 30 * p, vol * 0.64, 0.006);
         this._sfxNoiseSweep(now + delay(0.05), dur(0.34), 1600 * p, 420 * p, 95 * p, vol * 0.36, 1.3, 0.008);
         break;
+      /* ---- 敘事劇院專屬情境音效（宿舍敲門、監視器追查、戲劇石化、走廊腳步） ---- */
+      case 'door-knock': {
+        // 沉重中空宿舍木門三連敲（咚、咚、咚！力度與急迫感遞增）
+        const knocks = [
+          { off: 0.0, amp: 0.78, pf: 0.96 },
+          { off: 0.21, amp: 0.92, pf: 1.02 },
+          { off: 0.40, amp: 1.05, pf: 1.06 },
+        ];
+        for (const k of knocks) {
+          const t0 = now + delay(k.off);
+          const fp = p * k.pf;
+          this._sfxToneSweep(t0, dur(0.105), 'sine', 165 * fp, 68 * fp, vol * 0.72 * k.amp, 0.003);
+          this._sfxToneSweep(t0, dur(0.065), 'triangle', 320 * fp, 125 * fp, vol * 0.36 * k.amp, 0.002);
+          this._sfxNoiseSweep(t0, dur(0.055), 520 * fp, 1180 * fp, 340 * fp, vol * 0.44 * k.amp, 2.6, 0.002);
+        }
+        break;
+      }
+      case 'cctv-beep':
+        // 監控室監視器回放／鎖定目標冷感雙短鳴＋微弱掃描雜訊
+        this._sfxToneSweep(now, dur(0.065), 'sine', 1680 * p, 1680 * p, vol * 0.28, 0.003);
+        this._sfxToneSweep(now + delay(0.095), dur(0.095), 'sine', 2240 * p, 2240 * p, vol * 0.32, 0.003);
+        this._sfxNoiseSweep(now, dur(0.18), 1800 * p, 2600 * p, 1400 * p, vol * 0.12, 3.8, 0.01);
+        break;
+      case 'tension-sting':
+        // 撞見紅紙／四目相交空氣凝固：低頻心臟重墜＋微不和諧懸疑暗音
+        this._sfxToneSweep(now, dur(0.52), 'sine', 118 * p, 46 * p, vol * 0.62, 0.006);
+        this._sfxToneSweep(now + delay(0.01), dur(0.46), 'triangle', 233.08 * p, 220 * p, vol * 0.22, 0.015);
+        this._sfxToneSweep(now + delay(0.01), dur(0.46), 'sine', 246.94 * p, 233.08 * p, vol * 0.18, 0.015);
+        this._sfxNoiseSweep(now, dur(0.24), 1200 * p, 520 * p, 160 * p, vol * 0.24, 1.8, 0.006);
+        break;
+      case 'footstep-sneak': {
+        // 走廊躡手躡腳拖鞋／急促逼近腳步（4 連輕頓挫＋鞋底微擦聲）
+        const steps = [0.0, 0.20, 0.41, 0.60];
+        steps.forEach((off, idx) => {
+          const t0 = now + delay(off);
+          const ramp = 0.72 + idx * 0.12;
+          const fp = p * (idx % 2 === 0 ? 0.96 : 1.05);
+          this._sfxToneSweep(t0, dur(0.06), 'sine', 132 * fp, 58 * fp, vol * 0.44 * ramp, 0.004);
+          this._sfxNoiseSweep(t0, dur(0.07), 680 * fp, 1450 * fp, 420 * fp, vol * 0.26 * ramp, 2.2, 0.005);
+        });
+        break;
+      }
       default:
         this._sfxToneSweep(now, dur(0.1), 'sine', 420 * p, 620 * p, vol * 0.4);
     }

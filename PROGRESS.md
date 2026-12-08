@@ -6,7 +6,7 @@
 - `index.html` / `styles.css`：零建置單頁應用入口與亮暗雙主題設計系統（放映室炭黑／編輯桌紙白）。
 - `app/`：`main.js`（三視圖路由 `#/`、`#/bgm`、`#/video/:id` 與狀態持久化）、`gallery.js`（片庫篩選、真實縮圖與懸停預覽、提示詞彈窗）、`bgm-library.js`（純淨 BGM 曲庫試聽頁）、`player.js`（劇院播放器、混音器即時試配／一鍵還原原片 BGM、4 分頁側欄、瀏覽器匯出）。
 - `engine/`：`core.js`、`themes.js`（6 套美學主題）、`assets.js`（圖片解碼與 CSV/JSON 統一預載）、`components.js`（含 `drawImageFrame`/`drawCalloutPin`/`drawDataTable` 與 6 套預製圖文數據版型）、`audio.js`（三軌混音、曲庫引用、1x 無縫循環＋倍速保調、即時試配／還原原片與母帶保護鏈）、`subtitles.js`、`exporter.js`。
-- `library/bgm/`：全站共用固定旋律 BGM 曲庫（`manifest.json` 索引、`scores/*.json` 可編輯多聲部樂譜與 `tracks/*.mp3` 無縫循環母帶；已入庫 4 首原創曲：`maritime-chronicle`、`prism-discovery`、`atelier-breeze`、`apex-overdrive`）。
+- `library/bgm/`：全站共用固定旋律 BGM 曲庫（`manifest.json` 索引、`scores/*.json` 可編輯多聲部樂譜與 `tracks/*.mp3` 無縫循環母帶；已入庫 5 首原創曲：`maritime-chronicle`、`prism-discovery`、`atelier-breeze`、`apex-overdrive`、`corridor-capers`）。
 - `upload/`：一級外部素材統一收件匣（僅永久保留 `upload/README.md`，素材經取用最佳化移轉後即清空不留存）。
 - `workspace/`：`README.md` 規範與範本；存放製作中影片之專屬臨時工作區 `workspace/<NNN-slug>/`（含 `PLAN.md` 與選配暫存素材），待使用者明確確認完成後刪除並於正式資料夾補上 `README.md`。
 - `scripts/`：`setup_voiceover.sh`、`setup_bgm.sh`、`compose_bgm.py`（FluidSynth＋NumPy 雙引擎離線作曲與外部音樂標準化入庫，含史詩混合交響音色）、`prepare_assets.py`（`upload/` 圖片縮放轉 WebP／數據檔歸檔並自動清除原檔）、`verify.py`、`tts.py`。
@@ -30,11 +30,13 @@
 - **GitHub Pages 模組防快取與載入容錯強化（完成）**：新增 `.nojekyll` 停用 Jekyll 慢速建置；於 `engine/assets.js` 加入 `computeVideoCacheKey`、`fetchWithRetry` 與 `importVideoModule`（防 `max-age=600` 舊快取與部署期瞬斷 404/503 造成 ES Module 永久失敗）；升級 `app/gallery.js`、`app/player.js` 與 `app/main.js` 補上載入提示、競態防護與錯誤強制重載介面。
 - **`006-climate-hygiene` 氣候與人類清潔習慣長片正式結案（完成）**：完成 6 張實選圖 WebP 歸檔與清空 `upload/`、13 筆完整 9 欄位 `climate-bathing.csv`、原聲 `yunxi (+5%)` 274.0s 37 句 100% 逐字一致旁白字幕、`atelier-breeze` 原創配樂、`charts-gfx.js`／`scenes-part1.js`／`scenes-part2.js` 全 7 幕實證分鏡與 51 組音效點；獲使用者確認結案後已轉為 `published`、刪除臨時工作區 `workspace/006-climate-hygiene/` 並補齊 `videos/006-climate-hygiene/README.md`。
 - **`007-f1-2025-title-race` F1 2025 史詩爭冠 9:16 直式 v2 正式結案（完成）**：完成 6 張實選賽事圖 WebP 歸檔並清空 `upload/`、24 站核實積分 `standings-2025.csv`、`engine/audio.js` 4 種賽車音效與原創史詩曲《巔峰超載》（`apex-overdrive`）雙循環鎖拍；v2 全面升級為滿版真實累計總分攀升＋動態追焦領先者視角＋每 10 分滾動刻線背景圖、荷蘭全螢幕拉遠揭露 `-104` VER、巴庫／奧斯汀鯊魚殺回鏡頭、賭城原完賽虛線崩落＋`DOUBLE DSQ` 印章與阿布達比即時飆破 `420` 終戰（全 9 幕 116.4s）；獲使用者確認結案後已轉為 `published`、刪除臨時工作區 `workspace/007-f1-2025-title-race/` 並補齊 `videos/007-f1-2025-title-race/README.md`。
+- **原創幽默懸疑曲庫 BGM《深夜走廊檔案》與 4 種敘事專屬 SFX 入庫（完成）**：新增並母帶化第 5 首原創無縫循環曲 `corridor-capers`（108 BPM・C 小調・35.56s・`-2.41 dBFS` 峰值／`-18.08 dBFS` RMS，撥弦提琴＋馬林巴琴＋低音大提琴＋夜色鋼琴＋大提琴），並於 `engine/audio.js` 補上 `door-knock`、`cctv-beep`、`tension-sting`、`footstep-sneak` 四組敘事音效。
 
 ## 3. 進行中與待辦事項（Next Steps）
+- [ ] **`008-dorm-unflushed-life` 正式製作**：待修訂版 Checkpoint 2（27 句口播稿）確認後，產出 `yunxi` 人聲旁白、批次生成全套 16:9 AI 連環插畫並完成影片實作與驗證。
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
 
 ## 4. 活躍文件導航
-- [`workspace/008-dorm-unflushed-life/PLAN.md`](workspace/008-dorm-unflushed-life/PLAN.md) — 新片《宿舍拉屎哥的一生》討論與製片規劃（目前狀態：`配音對齊中`，已完成定裝照、效果圖與 Checkpoint 2 口播稿草案）
+- [`workspace/008-dorm-unflushed-life/PLAN.md`](workspace/008-dorm-unflushed-life/PLAN.md) — 新片《宿舍拉屎哥的一生》製片規劃（目前狀態：`配音對齊中`；已完成新原創 BGM `corridor-capers` 與 4 組敘事 SFX 入庫、待確認修訂版 27 句口播稿）
 
 

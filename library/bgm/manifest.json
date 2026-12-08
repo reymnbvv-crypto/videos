@@ -1,7 +1,7 @@
 {
   "studio": "CodeReel Studio",
   "version": 1,
-  "updatedAt": "2026-12-01",
+  "updatedAt": "2026-12-08",
   "tracks": [
     {
       "id": "maritime-chronicle",
@@ -154,6 +154,45 @@
         "sizeKB": 910.2
       },
       "createdAt": "2026-12-01"
+    },
+    {
+      "id": "corridor-capers",
+      "title": "深夜走廊檔案",
+      "subtitle": "幽默輕懸疑・撥弦提琴、俏皮木琴、低音大提琴與夜色鋼琴",
+      "description": "專為虛構敘事、校園怪談與黑色幽默故事打造的 C 小調原創配樂：A 段以撥弦提琴、俏皮馬林巴琴與下行低音大提琴勾勒躡手躡腳的荒誕偷感；B 段加入低沉大提琴與夜色鋼琴推進懸疑張力與淡淡無奈感，中頻刻意避讓人聲，支援無縫循環。",
+      "mood": "幽默懸疑",
+      "tags": [
+        "黑色幽默",
+        "懸疑敘事",
+        "校園故事",
+        "撥弦提琴",
+        "馬林巴琴",
+        "無縫循環"
+      ],
+      "recommendedFor": "虛構敘事、沉浸式體驗人生、黑色幽默故事、校園懸案與人物心理戲",
+      "bpm": 108,
+      "key": "C minor",
+      "bars": 16,
+      "duration": 35.56,
+      "loopSeamless": true,
+      "defaultVolume": 0.26,
+      "source": "composed",
+      "instruments": [
+        "Pizzicato Strings",
+        "Marimba",
+        "Acoustic Bass",
+        "Acoustic Piano",
+        "Cello",
+        "Sneaky Soft Beat"
+      ],
+      "src": "tracks/corridor-capers.mp3",
+      "score": "scores/corridor-capers.json",
+      "audioStats": {
+        "peakDbfs": -2.41,
+        "rmsDbfs": -18.08,
+        "sizeKB": 556.8
+      },
+      "createdAt": "2026-12-08"
     }
   ]
 }
