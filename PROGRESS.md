@@ -35,6 +35,6 @@
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
 
 ## 4. 活躍文件導航
-- [`workspace/008-dorm-unflushed-life/PLAN.md`](workspace/008-dorm-unflushed-life/PLAN.md) — 新片《宿舍拉屎哥的一生》討論與製片規劃（目前狀態：`討論中`）
+- [`workspace/008-dorm-unflushed-life/PLAN.md`](workspace/008-dorm-unflushed-life/PLAN.md) — 新片《宿舍拉屎哥的一生》討論與製片規劃（目前狀態：`配音對齊中`，已完成定裝照、效果圖與 Checkpoint 2 口播稿草案）
 
 
