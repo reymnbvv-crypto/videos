@@ -33,10 +33,10 @@
 - **原創幽默懸疑曲庫 BGM《深夜走廊檔案》與 4 種敘事專屬 SFX 入庫（完成）**：新增並母帶化第 5 首原創無縫循環曲 `corridor-capers`（108 BPM・C 小調・35.56s・`-2.41 dBFS` 峰值／`-18.08 dBFS` RMS，撥弦提琴＋馬林巴琴＋低音大提琴＋夜色鋼琴＋大提琴），並於 `engine/audio.js` 補上 `door-knock`、`cctv-beep`、`tension-sting`、`footstep-sneak` 四組敘事音效。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- [ ] **`008-dorm-unflushed-life` 續生剩餘 13 張插畫並整合**：已完成 `s01–s04`（4/17）WebP 歸檔，待生圖額度重置（或由外部補圖）後補齊 `s05–s17`，並實作 `video.js`（含開頭「宿舍拉屎哥」超大縮入 JS 大字、紅紙高清排版、監視器追查框、敲門震動與右下角常駐半透明「虛構劇情，請勿當真」水印）與 `verify.py` 視覺驗證。
+- [ ] **`008-dorm-unflushed-life` 補齊剩餘 8 張插畫並整合**：已完成 `s01–s09`（9/17）WebP 歸檔並清空 `upload/`，待收齊 `s10–s17` 後即實作 `video.js`（開頭「宿舍拉屎哥」超大縮入 JS 大字、Canvas 精準對位紅紙中英雙語公告、監視器 `REC` 追查框、敲門震動與右下角常駐半透明「虛構劇情，請勿當真」水印）與 `verify.py` 視覺驗證。
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
 
 ## 4. 活躍文件導航
-- [`workspace/008-dorm-unflushed-life/PLAN.md`](workspace/008-dorm-unflushed-life/PLAN.md) — 新片《宿舍拉屎哥的一生》製片規劃（目前狀態：`製作中`；已完成 BGM、4 組 SFX、170.03s 複檢零誤讀人聲與 `s01–s04` 4/17 正式 WebP 插畫歸檔，待續生 `s05–s17`）
+- [`workspace/008-dorm-unflushed-life/PLAN.md`](workspace/008-dorm-unflushed-life/PLAN.md) — 新片《宿舍拉屎哥的一生》製片規劃（目前狀態：`製作中`；已完成 BGM、4 組 SFX、170.03s 複檢零誤讀人聲與 `s01–s09` 9/17 正式 WebP 插畫歸檔，待收齊 `s10–s17`）
 
 
