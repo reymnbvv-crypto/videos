@@ -137,3 +137,16 @@ python3 scripts/verify_render_mp4.py
 - 命令列完整算圖耗時約 131 秒。成品 7,042,756 位元組，1920 × 1080、24 fps、H.264 和 48 kHz 雙聲道 AAC。兩軌均為 5 秒，解碼得到 120 格，縮至 96 × 54 後的逐格雜湊仍有 120 種。音訊樣本峰值約 −13.9 dBFS。
 - 預覽以簡化材質、減少星塵和停用陰影節省運算。此機使用 SwiftShader，640 × 360 暖機後的幾次預覽取樣約每格 54–72 ms，無法穩定達到 24 fps。原生檢視會恢復場景的完整材質與陰影。實體 GPU 與手機硬體速度仍須分別測量。
 - 這支短片只校準機械運動與透明合成。其他場景的模型數、燈光、粒子、畫面尺寸與幀率都會影響耗時，製作長片前應先測算其中最複雜的鏡頭。
+
+### 同一部影片拆成多個 ES 模組時
+
+瀏覽器載入 `video.js?v=2` 時，不會自動把版本參數帶給 `import './tide.js'`。若同一頁先用舊檔畫過縮圖，重試入口檔也可能繼續取得舊模組。曾發生的症狀是 `does not provide an export named 'wave'`。
+
+多檔影片可選用內容版號。修改後在專案根目錄執行下列指令，將更新的 JS、`meta.json` 和 `videos/manifest.json` 一起提交。
+
+```bash
+python3 scripts/version_video.py 009-paper-whale
+python3 scripts/version_video.py 009-paper-whale --check
+```
+
+工具從 `video.js` 和可選的 `storyboard.js` 追蹤影片資料夾內以 `./` 開頭的靜態 JS 引用，以去掉舊版號的內容計算同一份雜湊。動態匯入、其他查詢參數和共用引擎由各自的入口管理。網站仍可直接用 HTTP 伺服器開啟。已啟用 `moduleVersion` 的影片也會在 `verify.py` 自動檢查版號。

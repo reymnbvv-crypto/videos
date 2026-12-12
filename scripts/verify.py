@@ -27,6 +27,11 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
+if __package__:
+    from .version_video import update_versions
+else:
+    from version_video import update_versions
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = REPO_ROOT / "videos" / "manifest.json"
 BGM_MANIFEST_PATH = REPO_ROOT / "library" / "bgm" / "manifest.json"
@@ -103,6 +108,8 @@ def validate_manifest_and_files(target_video_id=None, bgm_map=None):
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         if meta.get("id") != vid:
             raise RuntimeError(f"{vid}/meta.json 的 id 與 manifest 不一致")
+        if "moduleVersion" in meta or "moduleVersion" in entry:
+            update_versions(vid, check=True)
         if meta.get("aspectRatio", "16:9") not in VALID_RATIOS:
             raise RuntimeError(f"{vid} 使用未支援的比例：{meta.get('aspectRatio')}")
         if meta.get("status", "published") not in VALID_STATUSES:

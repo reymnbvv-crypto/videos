@@ -107,3 +107,8 @@ python3 scripts/verify_paper_whale.py --clip renders/Paper-Whale-Crossing-1080p6
 - 本機交付 `renders/Paper-Whale-Crossing-v2-1080p60.mp4`，獨立版加約 0.58 秒淡出。H.264、15 秒、900 格，逐格最大 PTS 偏差 0.0003 ms。48 kHz 立體聲 AAC，解碼取樣峰值 −1.59／−1.67 dBFS。劇院以同一首混音的 MP3 搭配兩個即時接觸音播放。
 - `scripts/verify.py --video 009-paper-whale`、`scripts/verify_paper_whale.py --clip renders/Paper-Whale-Crossing-v2-1080p60.mp4`、`scripts/verify_render_mp4.py` 通過。三種預覽模式回拖像素一致，原生暖機後九格連回讀平均 428.1 ms，同時執行多項驗證。播放流暢度以獨立算圖的 MP4 為準。
 - 重製需 Python、NumPy、SciPy、curl、FFmpeg。先跑 `python3 videos/009-paper-whale/audio/orchestra.py` 準備取樣，再跑 `python3 videos/009-paper-whale/audio/compose.py --crossing`。重製 WAV 的 SHA-256 與預映母帶相同。
+
+### 網站載入修復
+
+- 使用者回報 Win11 劇院載入失敗，iPad 能播。將舊 `020d84d` 的 `tide.js` 和 `whale.js` 保留在沒有查詢參數的網址後，本機 Chromium 也出現完全相同的 `The requested module './tide.js' does not provide an export named 'wave'`。只重試 `video.js` 仍失敗。
+- 現在包含入口、靜態相依和分鏡的 JS 內容共同決定版號，影片索引及片庫快取鍵同步更新。同一重現環境下已能開啟劇院，`verify_paper_whale.py` 加入保留舊檔的回歸情境。後續編輯同片 JS 後以 `python3 scripts/version_video.py 009-paper-whale` 同步。

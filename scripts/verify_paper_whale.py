@@ -86,6 +86,9 @@ def check_theater(browser, port):
         page = browser.new_page(viewport=VIEWPORT, device_scale_factor=1)
         errors = []
         page.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(content_type="text/css", body=""))
+        # 模擬曾載入第三階段試片的瀏覽器。無版號的舊 tide.js 沒有匯出 wave。
+        page.route("**/009-paper-whale/tide.js", lambda r: r.fulfill(
+            content_type="text/javascript", body="export function createTide() {}"))
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
         page.on("response", lambda r: errors.append(f"HTTP {r.status} {r.url}") if r.status >= 400 else None)

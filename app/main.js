@@ -3,11 +3,11 @@
  * 負責狀態持久化（主題 / 收藏 / 狀態覆寫）、載入片庫 manifest、Hash 路由與全域彈窗控制。
  */
 
-import { computeVideoCacheKey, fetchWithRetry } from '../engine/assets.js?v=20261130-1';
+import { computeVideoCacheKey, fetchWithRetry } from '../engine/assets.js?v=20261212-3';
 import { loadBgmCatalog } from '../engine/audio.js';
 import { BgmLibraryController } from './bgm-library.js';
-import { GalleryController, renderPromptModalContent } from './gallery.js?v=20261212-2';
-import { PlayerController } from './player.js?v=20261212-2';
+import { GalleryController, renderPromptModalContent } from './gallery.js?v=20261212-3';
+import { PlayerController } from './player.js?v=20261212-3';
 
 const STORAGE_KEYS = {
   theme: 'codereel:theme',

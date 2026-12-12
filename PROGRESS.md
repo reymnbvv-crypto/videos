@@ -14,6 +14,7 @@
 - `.gitignore` / `.nojekyll` / `PROGRESS.md`：忽略 Python 快取及 `renders/` 本機算圖成品、停用 GitHub Pages Jekyll 慢速建置與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
+- **網站載入修復**　重現 Win11 回報的 `./tide.js` 未匯出 `wave`。舊快取僅更新入口，現在 `scripts/version_video.py 009-paper-whale` 將同片靜態相依模組、分鏡和索引同步標記。修改同片 JS 後重跑，再用 `scripts/verify.py` 檢查版號。三種預覽都能在保留舊水面檔的情況下載入。
 - **第五階段里程碑《紙鯨・穿海》第二版**　15 秒獨立預映。尾尖 4.80 秒觸水，7.55 秒穿過水膜。近身跟拍、浪冠、GLSL 折射、魚群與翻轉運鏡。支援原創管弦樂、環境和動作音軌重製，`audio/orchestra.py` 核對 CC0 樂器取樣。完整分鏡仍可用 `--storyboard` 匯出 180 秒。
 - **Studio 2.0 第四階段**　《紙鯨》30 鏡動態分鏡完成。`scripts/render_mp4.py --storyboard` 採用同時間軸的 `storyboard.js`，無聲、無字幕，1280×720、12 fps、180 秒完整 2,160 格。既有選段、混音與中斷取消測試均通過。依觀片意見，第五階段重做 01:36–01:51 的表演、海面與聲音。
 - **Studio 2.0 第三階段完成**　`scripts/verify_paper_whale.py` 確認輕量、自動、原生檢視倒拖像素一致。15 秒試片實測 1080p60，900 格完整，算圖約 243 秒。十部影片與五首曲庫通過驗證。修正劇院時間碼偶爾少顯示 0.01 秒的問題。

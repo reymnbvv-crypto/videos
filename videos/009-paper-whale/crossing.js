@@ -1,9 +1,9 @@
 // 01:36–01:51。t 是這個段落的局部秒數，海面在翻轉前的鏡頭座標內求值。
 import { THREE, createCameraTrack } from '../../engine/three.js';
-import { rise, pulse, lerp, finish } from './art.js';
-import { createShoal } from './shoal.js';
-import { createOptics } from './optics.js';
-import { createTide, wave } from './tide.js';
+import { rise, pulse, lerp, finish } from './art.js?v=47a3895bfe57';
+import { createShoal } from './shoal.js?v=47a3895bfe57';
+import { createOptics } from './optics.js?v=47a3895bfe57';
+import { createTide, wave } from './tide.js?v=47a3895bfe57';
 
 const { sin, cos, PI, exp } = Math;
 const tracks = [

@@ -4,7 +4,7 @@
  * 真實 Canvas 縮圖封面渲染、滑鼠懸停動態預覽，以及 AI 創作提示詞範本視窗。
  */
 
-import { fetchWithRetry, importVideoModule, preloadVideoAssets } from '../engine/assets.js?v=20261130-1';
+import { fetchWithRetry, importVideoModule, preloadVideoAssets } from '../engine/assets.js?v=20261212-3';
 import { ASPECT_PRESETS, formatDuration, resolveVideoDimensions } from '../engine/core.js';
 import { createRenderSession } from '../engine/render-session.js';
 import { THEME_LIST } from '../engine/themes.js';

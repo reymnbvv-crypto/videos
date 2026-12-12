@@ -1,9 +1,9 @@
 // 全片共用一個 WebGL context。各場景擁有自己的群組，切鏡時從絕對時間還原可見性和燈光。
 import { THREE, createThreeLayer, addStudioLights } from '../../engine/three.js';
 import { getTheme, drawThemeBackground } from '../../engine/themes.js';
-import { createWhale } from './whale.js';
-import { createCity } from './city.js';
-import { canvas, makeGrain } from './art.js';
+import { createWhale } from './whale.js?v=47a3895bfe57';
+import { createCity } from './city.js?v=47a3895bfe57';
+import { canvas, makeGrain } from './art.js?v=47a3895bfe57';
 
 const { PI, tan } = Math;
 export function createStage(env) {

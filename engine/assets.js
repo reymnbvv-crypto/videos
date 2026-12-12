@@ -72,6 +72,7 @@ export function parseCSV(text) {
 export function computeVideoCacheKey(meta = {}, manifestUpdatedAt = '') {
   const seed = [
     manifestUpdatedAt || '',
+    ...(meta?.moduleVersion ? [meta.moduleVersion] : []),
     meta?.id || '',
     meta?.status || '',
     meta?.duration ?? '',

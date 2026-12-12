@@ -187,7 +187,7 @@ function mountains(c, rand, grove) {
 }
 
 // 屋面採斜投影。正面嵌窗，山牆另作背光暗面。
-function house(c, rand, x, y, w, floors, ornate = false) {
+export function house(c, rand, x, y, w, floors, ornate = false) {
   c.save();
   c.translate(x, y);
   const dir = rand() < 0.5 ? -1 : 1;

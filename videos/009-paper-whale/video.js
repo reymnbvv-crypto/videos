@@ -1,7 +1,7 @@
 // 《紙鯨》01:36–01:51 獨立預映，沿用正片的三維場景和分鏡時間。
-import { shots } from './shots.js';
-import { createStage } from './stage.js';
-import { crossing } from './crossing.js';
+import { shots } from './shots.js?v=47a3895bfe57';
+import { createStage } from './stage.js?v=47a3895bfe57';
+import { crossing } from './crossing.js?v=47a3895bfe57';
 
 export const chapters = shots.filter(s => s.start >= 96 && s.end <= 111)
   .map(s => ({ ...s, start: s.start - 96, end: s.end - 96 }));
