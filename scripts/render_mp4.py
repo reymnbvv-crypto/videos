@@ -25,13 +25,15 @@ from verify import CHROME_PATH, MANIFEST_PATH, REPO_ROOT, QuietHandler
 
 
 # 在站台根目錄的空白分頁執行，保留模組與曲庫的相對路徑。無須啟動劇院或播放時鐘。
-SETUP = """async ({baseUrl, meta, subtitles, width, height, start, frames, burn, sink, storyboard}) => {
+SETUP = """async ({baseUrl, meta, subtitles, width, height, start, frames, burn, sink, storyboard, sampleGrid}) => {
     const { preloadVideoAssets } = await import('./engine/assets.js');
     const { createRenderSession } = await import('./engine/render-session.js');
     const mod = await import(baseUrl + (storyboard ? '/storyboard.js' : '/video.js'));
+    if (sampleGrid && !mod.sampleGrids?.includes(sampleGrid))
+        throw new Error('這支影片不支援指定的超取樣倍率，請移除 --sample-grid');
     const assets = await preloadVideoAssets(meta, mod, baseUrl);
     if (assets.errors.length) throw new Error(assets.errors.join(', '));
-    const env = { meta, assets, baseUrl, subtitles, width: meta.width, height: meta.height,
+    const env = { meta, assets, baseUrl, subtitles, sampleGrid, width: meta.width, height: meta.height,
                   duration: meta.duration, fps: meta.fps };
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -272,6 +274,11 @@ def make_job(args):
     job = dict(baseUrl="./" + folder.relative_to(REPO_ROOT).as_posix(), meta=meta, subtitles=subtitles,
                width=width, height=height, start=start, frames=frames,
                storyboard=storyboard, burn=not (args.no_subtitles or storyboard))
+    grid = getattr(args, "sample_grid", None)
+    if grid:
+        if grid not in (2, 3, 4) or max(width, height) * grid > 8192:
+            raise ValueError("超取樣每軸限 2、3 或 4 倍，內部寬高最多 8192 像素")
+        job["sampleGrid"] = grid
     return job, duration
 
 
@@ -288,6 +295,9 @@ async def render(args):
     job, duration = make_job(args)
     print(f"{job['baseUrl']} · {job['width']}×{job['height']} · {job['meta']['fps']} fps · "
           f"{job['frames']} 格 · 從 {job['start']} 秒起算", flush=True)
+    if "sampleGrid" in job:
+        n = job["sampleGrid"]
+        print(f"  主場景 {job['width']*n}×{job['height']*n}，每個輸出像素取 {n*n} 個樣本", flush=True)
     output.parent.mkdir(parents=True, exist_ok=True)
     # 在目的地所在的檔案系統建立暫存檔，完整驗證後才原子取代成品。
     with TemporaryDirectory(prefix=".codereel-", dir=output.parent) as tmp:
@@ -327,6 +337,8 @@ def main():
     parser.add_argument("--start", type=float, default=0, help="起始秒數，預設 0")
     parser.add_argument("--duration", type=float, help="選段長度（秒），預設到片尾")
     parser.add_argument("--scale", type=float, default=1, help="輸出尺寸倍率，預設 1，寬高取最近偶數")
+    parser.add_argument("--sample-grid", type=int, choices=(2, 3, 4),
+                        help="支援超取樣的影片可指定主場景每軸取樣倍率，輸出尺寸不變")
     parser.add_argument("--frame-cache", type=Path, help="續算用的無損 PNG 資料夾，限 renders 下的子目錄")
     parser.add_argument("--crf", type=int, choices=range(52), default=16, metavar="0–51",
                         help="H.264 固定品質參數，愈小品質愈高，預設 16")

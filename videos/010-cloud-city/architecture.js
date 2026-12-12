@@ -1,6 +1,6 @@
 // 建築採公尺制。屋面沿歇山脊向四面放樣，底下另設瓦當、挑檐、柱列與廊道。
 import { THREE as T } from '../../engine/three.js';
-import { Block, value } from './masonry.js?v=9413a5367f1b';
+import { Block, value } from './masonry.js?v=b5144c09440d';
 import { createPRNG } from '../../engine/core.js';
 
 const pi=Math.PI;

@@ -1,11 +1,11 @@
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { fbm,noise } from './erosion.js?v=9413a5367f1b';
-import { air } from './daylight.js?v=9413a5367f1b';
-import { flight } from './flight.js?v=9413a5367f1b';
-import { roomForTree } from './karst.js?v=9413a5367f1b';
-import { tide } from './layout.js?v=9413a5367f1b';
-import { Block } from './masonry.js?v=9413a5367f1b';
+import { fbm,noise } from './erosion.js?v=b5144c09440d';
+import { air } from './daylight.js?v=b5144c09440d';
+import { flight } from './flight.js?v=b5144c09440d';
+import { roomForTree } from './karst.js?v=b5144c09440d';
+import { tide } from './layout.js?v=b5144c09440d';
+import { Block } from './masonry.js?v=b5144c09440d';
 
 const tau=2*Math.PI;
 const metreSamples=Array.from({length:217},(_,i)=>flight(i/4));
@@ -102,7 +102,7 @@ uniform sampler2D canopy;
 void main() {
   vec4 frag=texture(canopy,leafUV);
   float a=smoothstep(.18,.54,frag.a);
-  #ifdef FINE
+  #if defined(FINE) && !defined(SUPERSAMPLE)
     if(a<.05) discard;
   #else
     if(a<.46)discard;
@@ -178,10 +178,11 @@ function pine(trunks,grove,x,y,z,h,r) {
   }
 }
 
-export function forest(parcels,world,light,fine,gardens=[]) {
+export function forest(parcels,world,light,fine,gardens=[],grid=0) {
   const map=leafBook();
   const material=light.build(pineVertex,pineFragment,{uniforms:{...light.uniforms,canopy:{value:map}},vertexColors:true,
-    alphaToCoverage:true,side:T.DoubleSide});
+    defines:grid?{...light.defines,SUPERSAMPLE:1}:light.defines,
+    alphaToCoverage:fine&&!grid,side:T.DoubleSide});
   const trees=new T.Group(),wood=[];
   const pt=new T.Vector3(),tri=new T.Triangle(),normal=new T.Vector3();
   for(const {mesh,key,anchor} of parcels){

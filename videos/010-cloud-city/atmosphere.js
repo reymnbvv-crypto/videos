@@ -1,7 +1,7 @@
 // 從相機出發到真實表面為止，積分谷霧與陽光。每次由絕對秒數求前後光軸，不讀前一幀。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { pilot } from './flight.js?v=9413a5367f1b';
+import { pilot } from './flight.js?v=b5144c09440d';
 
 function weather() {
   const n=96, data=new Uint8Array(n*n*n), r=createPRNG(15937);
@@ -237,13 +237,38 @@ void main() {
 }
 `;
 
+// 直接從高解析主場景縮回影片尺寸。利用雙線性插值，四次讀取可覆蓋 3×3 或 4×4 樣本。
+// 僅混合同一時刻的顏色，景深、光暈和霧沿用原生畫格的像素半徑。
+const downsample=/* glsl */`
+varying vec2 tc;
+uniform highp sampler2D full;
+uniform vec2 delta;
+void main(){
+  #if GRID == 2
+    vec3 rgb=texture(full,tc).rgb;
+  #else
+    #if GRID == 3
+      vec2 d=delta*(2./9.);
+    #else
+      vec2 d=delta*.25;
+    #endif
+    vec2 q=vec2(d.x,-d.y);
+    vec3 rgb=(texture(full,tc+d)+texture(full,tc-d)+texture(full,tc+q)+texture(full,tc-q)).rgb*.25;
+  #endif
+  gl_FragColor=vec4(rgb,1.);
+}
+`;
+
 export function atmosphere(layer,light,env,fine){
   const depth=new T.DepthTexture(1,1,T.UnsignedIntType);
-  const base=new T.WebGLRenderTarget(1,1,{depthTexture:depth,samples:fine?4:0});
+  const grid=env.sampleGrid||1;
+  const max=Math.min(8192,layer.renderer.capabilities.maxTextureSize);
+  const base=new T.WebGLRenderTarget(1,1,{depthTexture:depth,samples:fine&&grid===1?4:0});
+  const resolved=grid>1?new T.WebGLRenderTarget(1,1,{depthBuffer:false}):base;
   const mist=new T.WebGLRenderTarget(1,1,{depthBuffer:false});
   const map=weather();
   const diffuse=Array.from({length:3},()=>new T.WebGLRenderTarget(1,1,{depthBuffer:false}));
-  const uniforms={...light.uniforms,zbuf:{value:depth},frame:{value:base.texture},
+  const uniforms={...light.uniforms,zbuf:{value:depth},frame:{value:resolved.texture},
     fog:{value:mist.texture},clouds:{value:map},unproject:{value:new T.Matrix4()},
     origin:{value:layer.camera.position},motionVP:{value:new T.Matrix4()},
     clipZ:{value:new T.Vector2()},delta:{value:new T.Vector2()},cell:{value:new T.Vector2()},
@@ -252,13 +277,17 @@ export function atmosphere(layer,light,env,fine){
   const material=(frag)=>new T.ShaderMaterial({vertexShader:vertex,fragmentShader:frag,uniforms,
     defines:{STEPS:fine?42:17},depthTest:false,depthWrite:false});
   const clouds=material(vapour),lens=material(finish),lamps=material(bright),diffusion=material(soften);
+  const resolve=grid>1?new T.ShaderMaterial({vertexShader:vertex,fragmentShader:downsample,defines:{GRID:grid},
+    uniforms:{full:{value:base.texture},delta:uniforms.delta},depthTest:false,depthWrite:false}):null;
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),clouds);
   const camera=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const old=layer.camera.clone(),rotation=new T.Matrix4(),diff=new T.Vector3();
   const stats={};
   quad.frustumCulled=false;
   function compose(renderer,scene,eye,w,h) {
-    base.setSize(w,h);
+    if(grid>1&&Math.max(w,h)*grid>max)throw Error('超取樣尺寸超過可用範圍，請降低每軸倍率。');
+    base.setSize(w*grid,h*grid);
+    if(resolve)resolved.setSize(w,h);
     const stride=fine?3:4;
     mist.setSize(Math.ceil(w/stride),Math.ceil(h/stride));
     uniforms.delta.value.set(1/w,1/h);
@@ -274,7 +303,12 @@ export function atmosphere(layer,light,env,fine){
     uniforms.glass.value=glass;
     renderer.setRenderTarget(base);
     renderer.render(scene,eye);
-    Object.assign(stats,renderer.info.render);
+    Object.assign(stats,renderer.info.render,{grid});
+    if(resolve){
+      renderer.setRenderTarget(resolved);
+      quad.material=resolve;
+      renderer.render(quad,camera);
+    }
     renderer.setRenderTarget(mist);
     quad.material=clouds;
     renderer.render(quad,camera);
@@ -297,6 +331,7 @@ export function atmosphere(layer,light,env,fine){
   }
   compose.stats=stats;
   env.onDispose(()=>{
+    if(resolve){resolve.dispose();resolved.dispose();}
     base.dispose();mist.dispose();map.dispose();quad.geometry.dispose();
     clouds.dispose();lens.dispose();lamps.dispose();diffusion.dispose();
     for(const buffer of diffuse)buffer.dispose();

@@ -32,6 +32,17 @@ def render(output, args, expected, audio):
     return subprocess.check_output(decode + ["-an", "-vf", "scale=96:54", "-pix_fmt", "gray", "-f", "rawvideo", "-"])
 
 
+def check_sample_grid(output):
+    # 超取樣由各片明示支援。拒絕不支援的影片或尺寸時，已完成的檔案須原封不動。
+    original = output.read_bytes()
+    for args, reason in [([], "不支援指定的超取樣倍率"), (["--scale", "3"], "最多 8192")]:
+        proc = subprocess.run([sys.executable, "scripts/render_mp4.py", "--fixture",
+                               "--output", str(output), "--duration", ".1", "--sample-grid", "4", *args],
+                              cwd=REPO_ROOT, capture_output=True, text=True, timeout=90)
+        assert proc.returncode and reason in proc.stderr, proc.stderr
+        assert output.read_bytes() == original
+
+
 def check_cancel(output):
     original = output.read_bytes()
     with subprocess.Popen([sys.executable, "scripts/render_mp4.py", "--output", str(output),
@@ -119,6 +130,8 @@ def main():
 
         check_resume(path, orbit)
         print("中止後從 PNG 續算、偵測截斷及錯置、補格不重畫、設定分離通過")
+        check_sample_grid(path)
+        print("不支援的場景和超限尺寸拒絕超取樣且保留原檔")
         check_cancel(path)
         print("取消算圖後保留原檔並清理暫存通過")
 

@@ -1,10 +1,10 @@
 // 峰後三處舊觀。上層以泉水養林，下層仍有緩慢轉動的銅環和垂錘。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG, smoothstep } from '../../engine/core.js';
-import { isles, spring } from './layout.js?v=9413a5367f1b';
-import { Shop, colors as C, roof, pavilion, pagoda, pinnacle, rail, lantern } from './architecture.js?v=9413a5367f1b';
-import { fbm } from './erosion.js?v=9413a5367f1b';
-import { Block, value } from './masonry.js?v=9413a5367f1b';
+import { isles, spring } from './layout.js?v=b5144c09440d';
+import { Shop, colors as C, roof, pavilion, pagoda, pinnacle, rail, lantern } from './architecture.js?v=b5144c09440d';
+import { fbm } from './erosion.js?v=b5144c09440d';
+import { Block, value } from './masonry.js?v=b5144c09440d';
 
 const tau=2*Math.PI, {sin,cos}=Math;
 const jade=0x296962,verdigris=0x4a8f7d,ochre=0xa96e34;

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from render_mp4 import render_page, REPO_ROOT
 
-SETUP = """async ({meta,width,board,mode})=>{
+SETUP = """async ({meta,width,board,mode,sampleGrid})=>{
  const baseUrl='./videos/010-cloud-city';
  const module=await import(baseUrl+(board?'/storyboard.js':'/video.js'));
  const {preloadVideoAssets}=await import('./engine/assets.js');
@@ -16,7 +16,8 @@ SETUP = """async ({meta,width,board,mode})=>{
  const height=Math.round(width*9/16),canvas=document.createElement('canvas');
  canvas.width=width;canvas.height=height;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});
- const env={meta,assets,baseUrl,width:meta.width,height:meta.height,duration:meta.duration,fps:meta.fps,subtitles:[]};
+ if(sampleGrid&&!module.sampleGrids?.includes(sampleGrid))throw Error('無法以這個倍率超取樣');
+ const env={meta,assets,baseUrl,sampleGrid,width:meta.width,height:meta.height,duration:meta.duration,fps:meta.fps,subtitles:[]};
  const start=performance.now();
  const session=await createRenderSession(module,env,{purpose:mode?'preview':'export',quality:'high',width,height});
  if(mode) session.env.study={mode,hidden:{},orbit:-52,split:.5};
@@ -40,7 +41,7 @@ async def frames(opts):
     meta = json.loads((REPO_ROOT/'videos/010-cloud-city/meta.json').read_text())
     async with render_page(gl_egl=opts.gl_egl) as (page, server):
         page.on('console', lambda msg:print(msg.text[:2500],flush=True) if msg.type in ('error','warning') else None)
-        setup = await page.evaluate(SETUP,dict(meta=meta,width=opts.width,board=opts.board,mode=opts.mode))
+        setup = await page.evaluate(SETUP,dict(meta=meta,width=opts.width,board=opts.board,mode=opts.mode,sampleGrid=opts.sample_grid))
         print(f'場景準備 {setup} ms',flush=True)
         for i,t in enumerate(opts.times):
             result=await page.evaluate('t=>window.frame(t)',t)
@@ -53,6 +54,7 @@ if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--width',type=int,default=960)
     parser.add_argument('--out',default='stills')
+    parser.add_argument('--sample-grid',type=int,choices=(2,3,4))
     parser.add_argument('--board',action='store_true')
     parser.add_argument('--gl-egl',action='store_true')
     parser.add_argument('--mode',default='')

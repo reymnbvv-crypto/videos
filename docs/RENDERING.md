@@ -92,6 +92,22 @@ blender -b -t 4 --factory-startup -P videos/010-cloud-city/models/watermill.py
 blender -b -t 4 --factory-startup -P videos/010-cloud-city/models/airship.py
 ```
 
+### 《雲山巨城》的精細取樣與動態複查
+
+劇院和瀏覽器匯出沿用原有畫質設定。本機命令可選用 `--sample-grid 2`、`3` 或 `4`。例如每軸四倍時，Three.js 把同一格的主場景算到 7680 × 4320，按 4 × 4 顏色樣本合成 1920 × 1080，然後做鏡頭效果。霧、投影和河面倒影維持各自的解析度。時間軸和輸出尺寸不變，沒有時間插格。每軸四倍的主場景色彩和深度緩衝約需 253 MiB，另須預留網格、貼圖、瀏覽器和後製的資源。顯示記憶體較少時可降低倍率，或省略該參數沿用四倍多重取樣。
+
+```bash
+python3 scripts/cloud_frames.py --gl-egl --sample-grid 4 --width 1920 --out fine 13.24 16.083 40.36 53.88
+python3 scripts/render_mp4.py --video 010-cloud-city --gl-egl --no-subtitles \
+  --sample-grid 4 --start 9.25 --duration 0.33333 --crf 14 --output renders/gridclip.mp4
+python3 scripts/cloud_motion.py renders/gridclip.mp4 --start 9.25 --duration 0.33333
+python3 scripts/cloud_flow.py renders/gridclip.mp4 --start 9.25 --width 1920 --csv renders/grid-flow.csv
+```
+
+最後一行需額外安裝 OpenCV Python，測試版本為 `opencv-python-headless==4.13.0.92`。程式從中間畫格抽取角點，跨前後各一格追蹤。以每秒的中位數檢視常見位移和前景較大的位移，用速度向量變化及對齊後的亮度差找出應回看的時刻。畫面運動受距離、轉向、動物和船體等影響，單位是分析寬度下的像素。相機的真實速度請看航線圖。
+
+其他影片要支援此選項，可在 `video.js` 匯出 `sampleGrids` 陣列列出支援的倍率，在 `setup(env)` 讀取 `env.sampleGrid`，由該片的繪圖程序負責合併樣本。算圖指令會拒絕未宣告支援的場景，以及任一軸超過 8192 的內部畫面。倍率會納入快取識別。
+
 ### 《雲山巨城》的幕後
 
 在劇院打開「幕後」後，選「航線與速度」或使用 [橋下的機位連結](https://reymnbvv-crypto.github.io/videos/#/video/010-cloud-city?tab=study&t=27.85&mode=camera)。金色取景框和右側畫面使用當格的相機姿態。左圖按配置圖簡化地形和地標。軌跡上的點相隔一秒，下方曲線是每秒飛過的公尺數。轉動觀察方向可以分辨俯衝和橫移，正片的運鏡維持原樣。
