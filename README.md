@@ -17,6 +17,7 @@ CodeReel Studio 以時間軸驅動 Canvas 2D、選用的 Three.js / WebGL 2 圖�
 1. 看[第 18 鏡的機位圖](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale?tab=study&t=103.55&mode=camera)。劇院「幕後」可逐鏡閱讀動作設計、拖曳分鏡對照、切換線框和圖層，再從對應函式看實作。
 2. 在[聲音章](https://reymnbvv-crypto.github.io/videos/#/guide/sound)比較兩版入水，進劇院單聽配樂、環境及動作。一般播放只載入混音。幕後的預覽設定不會寫進匯出檔。
 3. 用[五秒摺紙範例](docs/examples/FOLD.js)開始，或在企劃表下載 `PLAN.md` 和複製提示詞。完整做法見[程式動畫導演手冊](docs/CINEMATIC.md)和[《紙鯨》三十鏡實例](docs/examples/PAPER-WHALE.md)。
+4. 要在本機反覆練習，可[製作獨立練習包](docs/cinematics/MODELING.md#直接練習兩種摺角)，用兩段五秒動畫比較摺角，再於副本裡修改和匯出作品。
 
 ## 核心特色
 

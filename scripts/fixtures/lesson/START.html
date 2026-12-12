@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>摺一張河　｜　《紙鯨》五秒練習</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#f7f3e8;color:#102f33;font:16px/1.75 system-ui,"Microsoft JhengHei",sans-serif}
+main{width:min(1150px,90%);margin:auto} a{color:#006865;text-underline-offset:4px;font-weight:650} a:focus-visible,button:focus-visible{outline:3px solid #e86837;outline-offset:4px}
+header,nav,.row{display:flex;gap:1.2rem;align-items:center;justify-content:space-between;flex-wrap:wrap}header{padding:24px 0 20px;border-bottom:1px solid #c6ccbe}
+header b{display:flex;align-items:center;gap:.7em;letter-spacing:.04em} header svg{width:40px;height:34px}nav{font-size:15px}h1,h2,h3,p,figure{margin:0}
+h1,h2{font-family:Georgia,"Noto Serif TC","Songti TC","Noto Serif CJK TC",serif;line-height:1.26}h1{font-size:clamp(42px,4.7vw,72px);margin:12px 0 18px;letter-spacing:.05em}h2{font-size:clamp(27px,3vw,41px);margin:8px 0 24px}h3{font-size:19px;margin:0 0 7px}
+section{padding:48px 0;border-bottom:1px solid #c6ccbe} .hero,.guide{display:grid;grid-template-columns:1fr 1.7fr;align-items:center;gap:4.5%}
+.label{font-weight:750;letter-spacing:.13em;color:#a93c1e;font-size:14px}.lead{font-size:18px}p+p{margin-top:.8em}
+video,img{width:100%;display:block;border-radius:8px;}video{background:#0e2e3b;aspect-ratio:16/9}
+button{font:inherit;cursor:pointer;letter-spacing:.01em;padding:7px 16px;color:#164443;border:1px solid #7e9b91;border-radius:40px;background:transparent;font-weight:700}
+button[aria-pressed=true]{color:white;background:#0b5152;border-color:#0b5152}button:hover{border-color:#983a20} #choices{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 15px}
+code{font:15px/1.65 Consolas,monospace;overflow-wrap:anywhere} .eq{display:block;background:#ece8d9;padding:10px 13px;border-left:3px solid #c8431a;font-size:16px}
+mark{color:#aa3513;font-weight:bold;background:none}figcaption,footer,.note{color:#476260;font-size:14px}figcaption{margin-top:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.halves{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin:20px 0 12px}.halves p{margin:8px 0}.still{margin:0 0 13px}
+.guide{align-items:start;gap:6%}.guide div+div{min-width:0}.step{border-left:2px solid #b7c4b7;padding-left:22px;margin:0 0 24px}.step:last-child{margin:0}
+.cmd{display:block;color:#e8f7e8;background:#112f37;padding:12px 16px;border-radius:5px;margin:14px 0;white-space:pre-wrap}
+footer{padding:22px 0 48px} @media(max-width:850px){.hero,.guide{grid-template-columns:1fr;gap:24px}.hero{padding-top:28px}section{padding:34px 0}.halves{gap:13px}nav{font-size:14px}header{gap:10px}header b{font-size:15px}h1{margin:6px 0 12px}.step{padding-left:14px}button{font-size:15px} .lead{font-size:16px}}
+@media(max-width:560px){.halves{grid-template-columns:1fr}.label{font-size:13px}#choices{gap:6px;margin-top:17px}button{padding:7px 13px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<b><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M1 19 8 2l13 7L32 1l14 8-6 23-12-5-11 8-14-6Z" fill="#145e60"/><path d="m8 2 13 7-4 26L3 29Z" fill="#5b9490"/><path d="m21 9 11-8-4 26-11 8Z" fill="#c8ded0"/><path d="M4 21q5 3 13-2t14-2 12 1" fill="none" stroke="#fff" stroke-width="2"/><circle cx="36" cy="10" r="3" fill="#ff8855"/></svg> CodeReel Studio　/　紙鯨</b>
+<nav><a href="Studio/videos/009-paper-whale/media/screening.mp4">播放正片</a><a href="Studio/docs/cinematics/Paper-Whale.pdf">製作手記</a><a href="#edit">修改範例</a></nav>
+</header>
+<section class="hero">
+<div>
+<div class="label">五秒練習　01　／　紙面與摺痕</div>
+<h1>摺一張河</h1>
+<p class="lead">一張紙，八個平面。先聽三聲輕響，再看河流怎麼繞過每一道摺痕。把摺角調小，河流會變成什麼樣子？</p>
+<div id="choices" aria-label="選擇範例版本" role="group">
+<button type="button" aria-pressed="true" data-version="Fold">原作　53°</button>
+<button type="button" aria-pressed="false" data-version="Shallow">淺摺　28°</button>
+</div>
+<code class="eq" aria-label="紙面與水平面的夾角，單位為弧度">θ = ±<mark id="angle">0.92</mark> × k</code>
+</div>
+<figure>
+<video id="paper" playsinline controls preload="metadata" poster="Lab/Fold.jpg" aria-label="五秒摺紙示範" src="Lab/Fold.mp4"></video>
+<figcaption><span id="status" role="status">原作　·　5 秒　·　300 格</span><span><a href="Lab/Fold.mp4">原作 MP4</a>　<a href="Lab/Shallow.mp4">淺摺 MP4</a></span></figcaption>
+</figure>
+</section>
+<section>
+<div class="label">02　／　在同一格比較</div>
+<h2>停在第 2.90 秒，找出紅印</h2>
+<p>兩段用同一條運鏡路線，聲音和動作的時間也一樣。只改紙面向上或向下傾斜的角度。下圖都取第 174 格，從 0 起算。</p>
+<div class="halves">
+<figure><img class="still" src="Lab/Fold.jpg" alt="原作的紙面摺起，八個紙面交替受光。"><h3>原作　0.92 弧度</h3><p>每一面都摺得比較陡，整張紙從左右向中間收攏。注意紅印離中央有多近。</p></figure>
+<figure><img class="still" src="Lab/Shallow.jpg" alt="淺摺版本的紙面較寬，藍色河流的路徑攤開。"><h3>淺摺　0.48 弧度</h3><p>紙邊的長度沒變，攤開後占的寬度變大。沿著藍線找河道經過摺痕的地方。</p></figure>
+</div>
+</section>
+<section class="guide" id="edit">
+<div><div class="label">03　／　自己動手</div><h2>再摺一個角度</h2>
+<p>用文字編輯器打開 <code>Studio/videos/010-fold-river/video.js</code>。這份副本已經加入練習片庫。改動只留在解壓縮後的資料夾裡。</p>
+<p class="note">本頁播放預先產生的影片，毋須連網。要預覽自己修改的 3D 動作，電腦需有 Python 3 和支援 WebGL 2 的瀏覽器。</p>
+</div>
+<div>
+<div class="step"><h3>一　改最大摺角</h3><p>在 <code>render</code> 內尋找下面這一行。把 <code>.92</code> 換成 <code>.70</code>，約 40°，然後存檔。</p>
+<code class="cmd">const theta = (i % 2 ? -1 : 1) * .92 * k;</code>
+<p>正負號讓相鄰紙面朝相反方向轉。<code>k</code> 從 0 到 1，再回到 0。想恢復原始動作，可用 <code>Studio/docs/examples/FOLD.js</code> 的內容還原 <code>video.js</code>。</p></div>
+<div class="step"><h3>二　開啟自己的片庫</h3><p>在解壓後的 <code>Studio</code> 資料夾開啟終端機。Windows 可在檔案總管的空白處按右鍵，選「在終端機中開啟」。</p>
+<code class="cmd">py -m http.server 8010 --bind 127.0.0.1</code>
+<p>macOS 或 Linux 請用 <code>python3</code> 取代 <code>py</code>。啟動後開啟<a href="http://127.0.0.1:8010/#/video/010-fold-river?t=2.9">練習劇院</a>。每次存檔後，重新整理劇院看新的角度。結束時在終端機按 <kbd>Ctrl</kbd> + <kbd>C</kbd>。</p></div>
+<div class="step"><h3>三　用三格檢查動作</h3><p>在 0.00 秒確認起點平整，2.90 秒比較紅印的位置，4.90 秒確認河流已攤平。按「匯出影片」可保留這一次的聲音與畫面。網頁匯出格式取決於瀏覽器。</p></div>
+</div>
+</section>
+<section>
+<div class="label">04　／　從練習回到正片</div><h2>哪一條摺痕最先鬆開？</h2>
+<div class="halves">
+<img src="Studio/docs/cinematics/frames/modeling-b.webp" alt="展成地圖前的紙鯨">
+<div><p>打開<a href="Studio/videos/009-paper-whale/media/screening.mp4#t=119.35">正片的展紙段落</a>。從 1 分 59 秒看背脊、鰭和尾扇。再聽一次，找出紙響和河水交接的瞬間。</p>
+<p>本機片庫啟動後，可以開啟<a href="http://127.0.0.1:8010/#/video/009-paper-whale?tab=study&amp;t=119.35&amp;mode=wire">同一格的線框</a>，切換機位或單聽動作聲。接著從<a href="http://127.0.0.1:8010/#/guide">十章製作指南</a>開始設計你的五秒故事。</p>
+<p>如果裝置無法執行 3D，直接看<a href="Studio/docs/cinematics/Paper-Whale.pdf#page=14">手記第 14 頁</a>，用下一頁的五段練習畫出你想做的動作。</p></div>
+</div>
+</section>
+<footer>本練習包附《紙鯨》720p60、<a href="Paper-Whale.zh-Hant.srt">聲音字幕</a>、兩支練習影片、十章手冊與兩部作品的原始碼。選用的原始碼網站及手記中的線上連結需要網路。<a href="Studio/engine/vendor/three/LICENSE">Three.js 授權</a></footer>
+</main>
+<script>
+const movie = document.querySelector('#paper'), angle = document.querySelector('#angle'), statusLine = document.querySelector('#status');
+const buttons = [...document.querySelectorAll('#choices button')];
+let at = 0, playing = false, switching = false;
+for (const b of buttons) b.onclick = () => {
+  if (b.getAttribute('aria-pressed') === 'true') return;
+  if (!switching) {
+    at = movie.ended ? 0 : movie.currentTime;
+    playing = !movie.paused && !movie.ended;
+  }
+  switching = true;
+  const version = b.dataset.version;
+  buttons.forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  angle.textContent = version === 'Fold' ? '0.92' : '0.48';
+  statusLine.textContent = (version === 'Fold' ? '原作' : '淺摺') + '　·　5 秒　·　300 格';
+  movie.pause();
+  movie.onloadedmetadata = () => {
+    switching = false;
+    movie.currentTime = at;
+    if (playing) movie.play().catch(()=>{});
+  };
+  movie.poster = 'Lab/' + version + '.jpg';
+  movie.src = 'Lab/' + version + '.mp4';
+};
+</script>
+</body>
+</html>
