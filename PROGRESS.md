@@ -14,6 +14,7 @@
 - `.gitignore` / `.nojekyll` / `PROGRESS.md`：忽略 Python 快取雜檔、停用 GitHub Pages Jekyll 慢速建置與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
+- **Studio 2.0 效能量測工具**　`python3 scripts/benchmark.py` 量測實際劇院繪製間隔、跳轉前後像素、全片混音、兩種解析度的逐格編碼及 WebGL 2 合成。搭配 `--video 006-climate-hygiene --stress` 可核對三分鐘 MP4 的每格時間戳與音訊起訖。測試僅在獨立分頁執行。
 - **Studio 2.0 第一階段相容性盤點**　`scripts/verify.py` 可依序使用系統 Chrome、Chromium 或 Playwright 預設瀏覽器。九部舊片、五首曲庫、手機版面、播放同步、逐格與即時匯出測試均通過。完整網頁驗證需能載入 Google Fonts。
 - **手機劇院版面** 畫框依影片原始比例與可用高度縮放，手機控制列可分行，混音器可在螢幕底部捲動與關閉。播放時只捲動字幕清單。`scripts/verify_mobile.py` 檢查四種手機直向、兩種橫向、直式影片與全螢幕操作。
 - **播放器同步與倍速** 畫面、字幕和音效讀取旁白的實際播放位置，無旁白及片尾使用音訊時鐘。背景可持續播放，返回時立即更新畫面並略過已過時的音效。配樂解碼、拖曳及重播會淘汰舊請求。`scripts/verify_playback.py` 使用兩個 Chromium 分頁檢查返回首幀、字幕、倍速與片尾。
