@@ -1,6 +1,6 @@
 // 以公尺為單位的清晨日照。所有不透明表面先留在線性空間計算，再加山谷散射與高光肩部。
 import { THREE as T } from '../../engine/three.js';
-import { patina, bedrock } from './erosion.js?v=b5144c09440d';
+import { patina, bedrock } from './erosion.js?v=91ebc10f4c36';
 
 export const air = /* glsl */`
 uniform sampler2D grain;
@@ -177,20 +177,31 @@ void main(){
     float dry=smoothstep(.24,.85,climate.r+.37*run.g-.138);
     float stratum=smoothstep(.23,.78,climate.a+.137*vein.g-.071);
     float age=smoothstep(.13,.84,vein.b);
-    float power=(.24+1.171*vein.b)*(.52+.74*detail.b+.19*detail.a);
+    // 水從縱向裂隙往下流，沉積物在層面間留下細白邊，露苔由受潮和坡向共同決定。
+    vec2 sheetUV=vec2(st.x*.0087+.014*run.a,st.y*.021+.049*climate.g+.029*run.r);
+    vec4 sheet=texture(basalt,sheetUV);
+    float exposed=smoothstep(.289,.832,.66*sheet.b+.42*run.a+.22*climate.r);
+    float scale=.38+.62*sharp;
+    float seam=smoothstep(.27,.75,.72*sheet.b+.39*detail.a-.146);
+    float power=(.167+1.324*vein.b)*(.47+.81*detail.b+.228*detail.a);
+    power*=1.+scale*(.582*seam+.341*exposed-.435);
     power*=(.79+.36*dry+.137*stratum)*(1.07-.321*streak);
     float wet=sat(.16+.54*streak+vein.a*.47-.4*dry);
     float slope=n.y;
-    float moss=smoothstep(.658,.97,.38*slope+.77*climate.g+.32*vein.a+.22*run.r+.13*detail.g);
+    float moss=smoothstep(.642,1.026,.49*slope+.8*climate.g+.35*vein.a+.21*run.r+.18*detail.g-.083*seam);
+    float lichen=smoothstep(.649,.806,.29*run.r+.19*detail.a+.53*detail.b+.11*climate.g);
     vec3 green=mix(vec3(.013,.033,.021),vec3(.123,.151,.039),.21+.71*climate.r);
-    offset*=1.666-.22*moss;
-    offset+=grit*(.411+.52*sharp);
+    green=mix(green,vec3(.191,.205,.067),lichen*.59);
+    offset*=2.21-.249*moss;
+    offset+=grit*(.375+.714*sharp);
+    offset.y+=scale*(sheet.g-.5)*.728;
     n=normalize(n+offset-n*dot(offset,n));
     vec3 color0=mix(vec3(.59,.72,.81),vec3(1.18,1.01,.87),dry);
     col=col*color0*mix(vec3(1.),vec3(.59,.742,.783),wet);
+    col=mix(col,vec3(.241,.225,.179),.43*lichen);
     col=mix(col,green,moss)*power;
-    o=(.411+.599*age)*(1.-.19*moss);
-    rough=clamp(.86-.48*wet+.26*moss,.28,.96);
+    o=(.318+.722*age)*(1.-.16*moss);
+    rough=clamp(.72-.47*wet+.341*moss,.227,.94);
   #else
     // 材質號 0 灰泥，1 木，2 黃銅，3 鐵，4 瓦，5 窗燈，6 布，7 石砌，8 樹皮。
     // 9 明渠。10 到 13 的街屋立面依各自的公尺座標分間。

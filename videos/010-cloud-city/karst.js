@@ -1,7 +1,7 @@
 import { createPRNG, smoothstep } from '../../engine/core.js';
-import { Block, value } from './masonry.js?v=b5144c09440d';
-import { ridges, wards, mills, tide, cataracts } from './layout.js?v=b5144c09440d';
-import { fbm, noise } from './erosion.js?v=b5144c09440d';
+import { Block, value } from './masonry.js?v=91ebc10f4c36';
+import { ridges, wards, mills, tide, cataracts, fleet, voyage } from './layout.js?v=91ebc10f4c36';
+import { fbm, noise } from './erosion.js?v=91ebc10f4c36';
 
 const tau=2*Math.PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -107,7 +107,18 @@ function cliff(b,seed,anchor,slices,rows,base,ratio=1) {
 }
 
 const streams=cataracts.map(([x,y,z,w,a,v])=>({x,y,z,w,v,s:Math.sin(a),c:Math.cos(a)}));
+// 依各艇的出航位置和航向預留一條安全帶，包含艙底、尾翼及葉尖的伸展範圍。
+const routes=fleet.map(([,y,,a,speed,len],i)=>{
+  const [x,,z]=voyage(i,0);
+  return {x,y,z,c:Math.cos(a),s:Math.sin(a),k:len/150,d:speed*54};
+});
 export function roomForTree(x,y,z,size) {
+  for(const r of routes){
+    if(y+1.46*size<r.y-46*r.k||y-.83*size>r.y+41*r.k)continue;
+    if(Math.abs((x-r.x)*r.c+(z-r.z)*r.s)>41*r.k+1.23*size)continue;
+    const along=(z-r.z)*r.c-(x-r.x)*r.s;
+    if(along>=-75*r.k-r.d-1.23*size&&along<=79*r.k+1.23*size)return false;
+  }
   for(const q of streams){
     if(y>q.y+1.8||Math.abs(x-q.x)>153||Math.abs(z-q.z)>153)continue;
     const t=Math.sqrt(2*Math.max(0,q.y-y)/9.81);
@@ -123,6 +134,109 @@ export function roomForTree(x,y,z,size) {
   return true;
 }
 
+// 峽口的落水在岩壁留下凹槽。沿水流切出局部通道，不去除更遠的前景山頭。
+const ravines=new Map([[8,[[0,22,245]]],[13,[[1,17,145]]],[14,[[3,28,185]]],[19,[[11,19,175]]],[36,[[12,23,141]]]]);
+function erode(b,key){
+  if(!ravines.has(key))return;
+  for(const [id,start,end] of ravines.get(key)){
+    const q=streams[id];
+    for(let k=0;k<b.xyz.length;k+=3){
+      const x=b.xyz[k]-q.x,z=b.xyz[k+2]-q.z,d=q.y-b.xyz[k+1];
+      if(d<start-8||d>end+38)continue;
+      const t=Math.sqrt(2*d/9.81);
+      const dx=x*q.c-z*q.s,dz=x*q.s+z*q.c-q.v*t/(1+.052*t);
+      if(dz<-9||dz>56||Math.abs(dx)>1.62*q.w)continue;
+      const edge=.534*q.w+.066*d+1.42*noise(.19*x,.11*d);
+      const along=smoothstep(start-8,start+7,d)*(1-smoothstep(end,end+38,d));
+      const across=1-smoothstep(edge,edge+Math.max(14,q.w*.73),Math.abs(dx));
+      const deep=Math.max(0,dz+5.9+2.91*noise(dx*.154,d*.16));
+      const push=along*across*(1-smoothstep(36,56,dz))*deep;
+      b.xyz[k]-=q.s*push;b.xyz[k+2]-=q.c*push;
+    }
+  }
+}
+
+// 接水的崖唇上高下窄。出水口藏在裂縫裡，讓泉水離岸時能看見潮濕的岸邊。
+function lip(q,id,fine){
+  const b=new Block(),r=createPRNG(746219+id);
+  for(let j=-2;j<3;j++){
+    const k=Math.abs(j);
+    const dx=q.w*j*.319,span=q.w*(k===2?.398:.492);
+    const depth=(id===0?58:31)+(k===2?13:0);
+    const rise=5.47+k*k*2.31+1.09*r();
+    b.grid(fine?33:21,fine?18:10,(u,v)=>{
+      const sn=Math.sin(tau*u),cs=Math.cos(tau*u);
+      const grain=fbm(sn*2.2+j+v*.59,cs*2.1+v*.318);
+      const t=smoothstep(0,.72,v)*(1-smoothstep(.81,1.,v));
+      const factor=1+.14*grain+.09*fbm(cs*6+v,j+sn*7);
+      const across=dx+span*sn*t*factor;
+      const forward=-depth*.585+(depth*.749+2.*k)*cs*t*factor;
+      const py=rise+depth*(.66*(v-1)+.016*grain+.02*cs);
+      return [q.x+q.c*across+q.s*forward,q.y+py,q.z-q.s*across+q.c*forward];
+    },(u,v)=>value(v>.86?0x335134:0x505954,.86+.32*r()),false,true);
+  }
+  return b;
+}
+
+// 從可見的陡壁取樣。稜角靠跨越數層岩理的石肋和短岩棚形成，抽樣面本身仍留在背後。
+function crags(b,key,anchor,far) {
+  const [cx,cy,cz,rx,rz]=anchor,rand=createPRNG(3907+key);
+  const faces=b.index.length;
+  const remote=far||Math.hypot(cx,cz-Math.max(-1490,Math.min(396,cz)))>987;
+  const size=far?3.26:remote?2.11:Math.min(1.68,.46+Math.max(rx,rz)*.0041);
+  const spacing=size*size*(far?318:627);
+  const yLow=far?204:remote?99:34;
+  const yHigh=key===20?130:1140;
+  for(let i=0;i<faces;i+=3){
+    const j=3*b.index[i],k=3*b.index[i+1],l=3*b.index[i+2],a=b.xyz;
+    const x=a[j],y=a[j+1],z=a[j+2];
+    if(y<yLow||y>yHigh)continue;
+    const ax=a[k]-x,ay=a[k+1]-y,az=a[k+2]-z,bx=a[l]-x,by=a[l+1]-y,bz=a[l+2]-z;
+    const dx=ay*bz-az*by,dy=az*bx-ax*bz,dz=ax*by-ay*bx;
+    const length=Math.hypot(dx,dz);
+    if(length<.001||Math.abs(dy)>.964*length)continue;
+    const nx=dx/length,nz=dz/length;
+    if((x-cx)*nx+(z-cz)*nz<-.13*rx)continue;
+    if(x*nx+(z-Math.min(324,Math.max(-1592,z)))*nz>size*109)continue;
+    const threshold=(length*.5)/spacing;
+    if(rand()>threshold)continue;
+    const climate=fbm(.019*x+.012*y,.032*z+.002*x,3);
+    if(climate<-.247)continue;
+    const u=.125+.473*rand(),v=.15+.72*(1-u)*rand();
+    const px=x+ax*u+bx*v,py=y+ay*u+by*v,pz=z+az*u+bz*v;
+    const w=size*(1.65+rand()**1.21*6.73);
+    const ledge=rand()<.296;
+    const h=ledge?w*(.318+.29*rand()):w*(1.84+3.46*rand());
+    if(!roomForTree(px,py,pz,Math.max(1.09*w,h*.63)))continue;
+    const r=w*(.55+.54*rand()),shape=.49+rand()*.29;
+    const sn=x=>Math.sign(x)*Math.abs(x)**shape;
+    const lean=Math.max(-.22,Math.min(.22,-dy/length))+.131*(rand()-.5);
+    const yaw=.43*(rand()-.5),tilt=w*(.13+.49*rand());
+    const extent=.22+.27*rand(), drift=rand()-.5;
+    const floor=rand()*.36,lichens=climate>.327;
+    const n=far?9:7;
+    const pigment=b.rgb.slice(j,j+3);
+    const flanks=Array.from({length:n},(_,s)=>{
+      const a=tau*(s+rand()*.55)/n+yaw;
+      return [sn(Math.sin(a))*(.74+rand()*.46),sn(Math.cos(a))*(.79+rand()*.41),rand()-.52];
+    });
+    const facet=.59+rand()*.55;
+    b.grid(n,5,(u,v,i,j)=>{
+      const [a,c,p]=flanks[i],seam=p+.523*c-.29*a;
+      const level=[-1.,-.71-floor,-.146,.36,.85,1][j];
+      const high=h*level+(j>0&&j<5?seam*.091*h+tilt*a:0);
+      const width=[0,.61,1,.91,.711,0][j]*(1+rand()*.22);
+      const out=r*(width*c-extent-.447*level**2)+lean*high;
+      const side=w*(width*a+drift*level);
+      return [px+nx*out+nz*side,py+high,pz+nz*out-nx*side];
+    },(u,v,q,i,j)=>{
+      const side=flanks[i][1];
+      const tone=facet*(.541+.31*v+.25*side+.271*rand());
+      return value(j===5&&lichens?0x445837:pigment,tone);
+    },false,true);
+  }
+}
+
 export function stoneForest(root,lighting,fine) {
   const parcels=[];
   function add(anchor,key,minor=false) {
@@ -130,13 +244,14 @@ export function stoneForest(root,lighting,fine) {
     const [x,y,z,rx,rz,cap]=anchor;
     const near=key<15||key===17||key===18;
     const far=key>=39&&!minor;
-    const segments=minor?48:far?(key<75?39:22):near?126:69;
-    const rows=minor?25:far?(key<75?28:15):near?74:44;
+    const ranges=key>=62&&key<=68;
+    const segments=ranges?123:minor?48:far?(key<75?39:22):near?126:69;
+    const rows=ranges?73:minor?25:far?(key<75?28:15):near?74:44;
     const q=fine?1:.62;
     const rand=createPRNG(6431+key);
     cliff(b,key,anchor,Math.floor(segments*q),Math.floor(rows*q),-126);
-    if(!far){
-      const n=minor?4:near?10:7;
+    if(!far||ranges){
+      const n=ranges?11:minor?4:near?10:7;
       for(let j=0;j<n;j++){
         const a=tau*(j+rand()*.65)/n, k=.34+rand()*.43;
         const r=.13+.26*rand();
@@ -146,15 +261,23 @@ export function stoneForest(root,lighting,fine) {
           rx*r,rz*r,.27+.48*rand()],Math.floor(q*seg),Math.floor(q*seg*.87),-102,.62);
       }
     }
+    erode(b,key);
+    if(fine&&!minor&&(key>=6&&!far||ranges))crags(b,key,anchor,far);
     const mesh=b.mesh(lighting.rock);
     mesh.name='峰 '+key;
     root.add(mesh);
-    if(!far) parcels.push({mesh,key,anchor});
+    if(!far||ranges) parcels.push({mesh,key,anchor});
   }
   ridges.forEach((p,index)=>add(p,index));
   for (let i=0;i<wards.length;i++){
     const [x,z,h,rx,rz]=wards[i];
     add([x,h-8,z,rx*1.04,rz*1.04,.22],300+i,true);
+  }
+  for(const i of [0,6]){
+    const b=lip(streams[i],i,fine);
+    const mesh=b.mesh(lighting.rock);mesh.name='泉口 '+i;root.add(mesh);
+    const q=streams[i];
+    parcels.push({mesh,key:170+i,anchor:[q.x,q.y,q.z,q.w*1.5,q.w*2,1]});
   }
   return parcels;
 }

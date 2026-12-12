@@ -1,11 +1,11 @@
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { fbm,noise } from './erosion.js?v=b5144c09440d';
-import { air } from './daylight.js?v=b5144c09440d';
-import { flight } from './flight.js?v=b5144c09440d';
-import { roomForTree } from './karst.js?v=b5144c09440d';
-import { tide } from './layout.js?v=b5144c09440d';
-import { Block } from './masonry.js?v=b5144c09440d';
+import { fbm,noise } from './erosion.js?v=91ebc10f4c36';
+import { air } from './daylight.js?v=91ebc10f4c36';
+import { flight } from './flight.js?v=91ebc10f4c36';
+import { roomForTree } from './karst.js?v=91ebc10f4c36';
+import { tide } from './layout.js?v=91ebc10f4c36';
+import { Block } from './masonry.js?v=91ebc10f4c36';
 
 const tau=2*Math.PI;
 const metreSamples=Array.from({length:217},(_,i)=>flight(i/4));
@@ -15,10 +15,52 @@ function clearance(x,y,z) {
   return Math.sqrt(d);
 }
 
-// 一張圖譜內含五種迎風松、兩種闊葉樹與一簇矮松枝。葉層的亮度供日照和背光共用。
+// 松針簇從一節細枝向外扇形展開。四種疏密、長短和偏斜分開畫出，皆以方格中央接枝。
+function needles(ctx,size,slot) {
+  const r=createPRNG(76119+slot);
+  ctx.save();ctx.translate(size*(slot+.5),size*2.5);
+  ctx.scale(.89,.86);
+  const shift=slot===2?-.32:slot===1?.18:0;
+  const arch=[56,83,58,92][slot],length=[179,162,174,133][slot];
+  const needleBatch=(dark,bright)=>{
+    ctx.strokeStyle='rgb('+bright+','+bright+','+bright+')';
+    ctx.lineWidth=dark;ctx.lineCap='round';ctx.stroke();
+  };
+  for(let i=0;i<21;i++){
+    const a=2*i/20-1;
+    const x=(a+shift*.32)*length*(.74+.26*r()),y=(r()-.54)*arch*1.15-arch*(.89-.52*a*a);
+    const valve=.67+r()*.39;
+    const h=18+r()*19;
+    ctx.beginPath();ctx.moveTo(0,14);
+    ctx.quadraticCurveTo(x*.42,14+h,x,y);
+    needleBatch(4.4,50);
+    for(let j=0;j<12;j++){
+      const t=(j+r())/12*.78+.23;
+      const bx=x*(.84*t+.16*t*t),by=14+(y-14)*t*t+2*h*t*(1-t);
+      const angle=a*.71+shift+1.6*(r()-.5);
+      const w=(22+r()*26)*valve;
+      const tx=bx+w*Math.sin(angle),ty=by-w*Math.cos(angle);
+      ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(tx,ty);needleBatch(2.25,72);
+      const lum=24+52*r()+51*t-ty*.22;
+      for(let side=0;side<3;side++){
+        ctx.beginPath();
+        for(let k=0;k<14;k++){
+          const u=(side+r())/3;
+          const x0=bx*(1-u)+tx*u,y0=by*(1-u)+ty*u;
+          const sz=5+17*r(),phi=angle+(r()-.5)*2.49;
+          ctx.moveTo(x0,y0);ctx.lineTo(x0+sz*Math.sin(phi),y0-sz*Math.cos(phi));
+        }
+        needleBatch(2.84-.59*side,Math.min(253,lum+side*31));
+      }
+    }
+  }
+  ctx.restore();
+}
+
+// 圖譜裡有五種迎風松、兩種闊葉樹、一簇矮松與四種近景松針。
 function leafBook(){
   const canvas=document.createElement('canvas'),size=448;
-  canvas.width=size*4;canvas.height=size*2;
+  canvas.width=size*4;canvas.height=size*3;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   const r=createPRNG(7654);
   const line=(x,y,x1,y1,w,c)=>{
@@ -47,13 +89,28 @@ function leafBook(){
     const broad=i>=5;
     // 預留針葉末端與邊角，過濾後的相鄰圖塊亦不會切平樹冠。
     ctx.translate(224,443);
-    ctx.scale(i===7?.946:broad?.712:.768,i===7?.978:broad?.805:.88);
+    ctx.scale(i===7?.824:broad?.712:.768,i===7?.966:broad?.805:.88);
     ctx.translate(-224,-443);
     const drift=i<3?(r()-.5)*81:(r()-.5)*26;
     const height=i===7?67:392;
     const mid=(t)=>221+drift*t+4*Math.sin(i+t*11);
     if (i===7) {
-      for(let j=0;j<94;j++) fan(80+r()*295,230+(r()-.5)*74,24+r()*38,20+r()*23,53+r()*85,true);
+      // 藤蔓懸在側壁，下面留些穿透光的小葉。灌叢中央押住石頭的生長點。
+      for(let j=0;j<23;j++){
+        const a=r()-.5;
+        let x=224+a*297,y=198+.56*a*a*245;
+        const n=4+Math.floor(12*r()*(1-1.51*a*a));
+        for(let k=0;k<n;k++){
+          const next=x+4.61*Math.sin(k*.74+j)+6.22*(r()-.5),h=6+4*r();
+          line(x,y,next,y+h,2.67,'#77694a');
+          x=next;y+=h;
+          if(r()>.17)fan(x,y,8+r()*12,6+r()*13,19+r()*58,true);
+        }
+      }
+      for(let j=0;j<91;j++){
+        const a=r()*2-1;
+        fan(224+a*171,178+(r()-.47)*128+43*a*a,24+r()*43,21+r()*42,52+r()*103,true);
+      }
     }else{
       for(let j=0;j<35;j++){
         const u=j/35,y=443-height*u,x=mid(u);
@@ -79,6 +136,7 @@ function leafBook(){
     }
     ctx.restore();
   }
+  for(let i=0;i<4;i++)needles(ctx,size,i);
   const map=new T.CanvasTexture(canvas);
   map.anisotropy=2;
   return map;
@@ -101,7 +159,9 @@ varying vec2 leafUV;
 uniform sampler2D canopy;
 void main() {
   vec4 frag=texture(canopy,leafUV);
-  float a=smoothstep(.18,.54,frag.a);
+  vec2 tile=fract(leafUV*vec2(4.,3.));
+  vec2 margin=min(tile,1.-tile);
+  float a=smoothstep(.16,.515,frag.a)*smoothstep(.003,.046,min(margin.x,margin.y));
   #if defined(FINE) && !defined(SUPERSAMPLE)
     if(a<.05) discard;
   #else
@@ -123,12 +183,12 @@ void main() {
 `;
 class Grove {
   constructor() {this.b=new Block();this.uv=[];}
-  card(x,y,z,w,h,a,index,col,tilt=0) {
+  card(x,y,z,w,h,a,index,col,tilt=0,sag=0) {
     const s=Math.sin(a)*w*.5,c=Math.cos(a)*w*.5;
     const b=this.b;
-    b.quad([x-c,y,z+s],[x+c,y,z-s],[x+c+tilt,y+h,z-s],[x-c+tilt,y+h,z+s],col);
-    const u=(index%4)*.25,v=1-Math.floor(index/4)*.5;
-    this.uv.push(u,v-.5,u+.25,v-.5,u+.25,v,u,v);
+    b.quad([x-c,y-sag,z+s],[x+c,y+sag,z-s],[x+c+tilt,y+h+sag,z-s],[x-c+tilt,y+h-sag,z+s],col);
+    const u=(index%4)*.25,v=1-Math.floor(index/4)/3;
+    this.uv.push(u,v-1/3,u+.25,v-1/3,u+.25,v,u,v);
   }
   plant(x,y,z,h,r,detail) {
     const species=r(),index=species<.65?Math.floor(r()*5):5+Math.floor(2*r());
@@ -147,35 +207,79 @@ class Grove {
   }
 }
 
-// 靠近機位處再加實體樹幹和分層斜生枝。樹冠之間保留空隙，飛過時可以透視林下。
-function pine(trunks,grove,x,y,z,h,r) {
-  const dir=tau*r(),lean=.084+r()*.259;
-  const f=.66+r()*.52,bend=.3+r()*.92;
-  const axis=u=>[x+h*lean*(u*Math.sin(dir+u*bend)+.032*Math.sin(u*12)),y+(u-.103)*h,
-    z+h*lean*(u*Math.cos(dir+u*bend)+.043*Math.cos(u*13))];
+// 每個斷面的正交軸由前一個斷面沿枝條傳遞，轉彎時不會突然翻面。末梢逐段變細。
+function bough(b,path,thickness,segments,tone){
+  const poles=path.map(p=>new T.Vector3(...p));
+  let right=new T.Vector3(1,0,0);
+  const radii=poles.map((p,j)=>{
+    const d=poles[Math.min(poles.length-1,j+1)].clone().sub(poles[Math.max(0,j-1)]).normalize();
+    if(Math.abs(d.dot(right))>.98)right.set(0,0,1);
+    const forward=right.clone().cross(d).normalize();
+    right=d.clone().cross(forward).normalize();
+    return [right,forward];
+  });
+  b.grid(segments,path.length-1,(u,v,i,j)=>{
+    const [a,c]=radii[j],k=thickness[j],theta=tau*u;
+    return poles[j].clone().addScaledVector(a,k*Math.sin(theta)).addScaledVector(c,k*Math.cos(theta)).toArray();
+  },tone,false,true);
+}
+
+// 樹幹先向背風側傾斜再回正，枝梢沿崖邊展開。近處用帶狀針葉，遠處再換整株輪廓。
+function pine(trunks,grove,x,y,z,h,r,close) {
+  const dir=tau*r(),lean=.13+r()*.28;
+  const dye=.76+r()*.47,bend=.79+r()*1.19;
+  const crooked=(r()-.5)*.12;
+  const axis=u=>{
+    const a=dir+u*bend+.28*Math.sin(u*9);
+    const drift=lean*(u+.059*Math.sin(u*11))+.03*Math.sin(5.2*u);
+    return [x+h*(drift*Math.sin(a)+crooked*Math.sin(u*7)),y+(u-.119)*h,
+      z+h*drift*Math.cos(a)];
+  };
   trunks.mode=8;
-  const cell=(a,b,w,c=0x604632)=>trunks.beam(a,b,h*w,h*w*1.2,c);
-  for(let i=0;i<11;i++)cell(axis(i/11),axis((i+1)/11),.041-.0033*i,0x49382b);
-  // 主枝向遠處探出再上挑。末梢分叉成錯落的扁平葉盤，空隙露出細枝。
-  const side=r()>.47?-1:1,n=11+Math.floor(5*r());
-  for(let i=0;i<n;i++) {
-    const u=.31+.689*(i+.37*r())/n,angle=dir+side*i*2.394+r()*.49;
-    const w=h*(.61+.38*r())*(.105+.326*(1-u));
-    const base=axis(u),drop=(r()-.73)*.126*h;
-    const p=(s,a,dh)=>[base[0]+w*Math.cos(a)*s,base[1]+drop*s+dh,base[2]+w*Math.sin(a)*s];
-    const join=p(.506,angle,-.029*h),tip=p(.971,angle+.137,.074*h);
-    cell(base,join,.018-.007*u);
-    cell(join,tip,.0097);
-    for(let j=0;j<4;j++){
-      const a=angle+(j-1.5)*.35,L=.553+.42*r();
-      const q=p(L,a,(.02+.109*r())*h);
-      const length=w*(.59+.38*r());
-      if(j<3)cell(join,q,.0054);
-      const k=f*(.74+.34*u)*(.77+.37*r());
-      const col=[.063*k,.151*k,.058*k];
-      for(let l=0;l<2;l++)grove.card(q[0],q[1]-length*.403,q[2],length*1.22,length*.91,a+l*1.52,7,col,.073*length);
+  const root=Array.from({length:15},(_,i)=>axis(i/14));
+  const girth=h*(.011+.006*r());
+  bough(trunks,root,root.map((_,j)=>girth*(.11+(1-j/14)**.96+(j<3?.41:0))),close?8:5,0x624837);
+  const fan=(q,L,phi,k)=>{
+    const col=[.082*k,.147*k,.054*k];
+    const a=phi+r()*.84,ratio=.85+r()*.41;
+    const idx=8+Math.floor(r()*4);
+    const sag=L*(r()-.61)*.339;
+    for(let l=0;l<2;l++){
+      const angle=a+l*1.47;
+      grove.card(q[0],q[1]-L*.449,q[2],L*ratio,L,angle,idx,col,.057*L,sag*(1-1.4*l));
     }
+  };
+  const side=r()>.47?-1:1,n=(close?15:10)+Math.floor(4*r());
+  const phi0=dir+r()*3;
+  const long=1+r()*.27;
+  for(let i=0;i<n;i++) {
+    const u=.325+.641*(i+.44*r())/n;
+    const a=phi0+side*i*2.397+r()*.35;
+    const wave=(r()-.48)*.54;
+    const span=h*(.56+.49*r())*(.093+.381*(1-u))*(Math.sin(a-dir)>.4?long:1);
+    const joint=axis(u),drop=h*(r()-.731)*(.126*(1-u)+.039);
+    const arc=(s,off=0,dy=0)=>{
+      const b=a+s*wave+off;
+      return [joint[0]+span*s*Math.cos(b),joint[1]+s*drop+(.19*s**3-.10*Math.sin(Math.PI*s))*span+dy,
+        joint[2]+span*s*Math.sin(b)];
+    };
+    const w=girth*(.52-.34*u)*(.77+.45*r());
+    const path=[joint,arc(.31),arc(.63),arc(.83),arc(1)];
+    bough(trunks,path,[w,w*.86,w*.56,w*.28,0],close?5:3,0x644835);
+    const strength=dye*(.62+.48*u)*(.83+r()*.34);
+    const spread=(.063*h+span*.437)*(.81+r()*.39);
+    for(let j=0;j<(close?5:3);j++){
+      const side=j%2?-1:1;
+      const stem=j<2?1:2;
+      const reach=(stem===1?.63:.82)+.13*r();
+      const q=arc(reach,side*(.17+.37*r()),span*(.04+.22*r()));
+      const fork=arc(reach*.83,side*.146,span*(.01+.12*r()));
+      bough(trunks,[path[stem],fork,q],[w*.52,w*.241,0],3,0x785039);
+      fan(q,spread*(.58+.64*r()),a+side*.56,strength*(.69+.57*r()));
+    }
+    fan(path[4],spread,a,strength*1.15);
   }
+  for(let i=0;i<5;i++)fan(axis(.94+i*.015),h*(.11+r()*.136),dir+i*2.61,1.23*dye);
 }
 
 export function forest(parcels,world,light,fine,gardens=[],grid=0) {
@@ -213,15 +317,16 @@ export function forest(parcels,world,light,fine,gardens=[],grid=0) {
         const h=(4.9+13.8*r()**2+1.4*noise(.25*x,.25*z))*(.491+.648*slope)*(1+.19*moisture);
         const d=close<Math.max(rx,rz)*1.25+190 && Math.abs(x)<340?clearance(x,y,z):close;
         if(d<h+7||!roomForTree(x,y,z,h))continue;
-        if(d<122&&h>8.21&&fine&&r()<.55)pine(trunks,grove,x,y,z,h,r);
+        if(d<122&&h>8.21&&fine&&r()<.55)pine(trunks,grove,x,y,z,h,r,d<74);
         else if(slope<.287){
           const hue=r();
           const col=[.057+hue*.097,.173+hue*.041,.056];
           for(let k=0;k<3;k++){
-            const spread=h*(1.391-.163*k);
-            const rise=h*(.73+r()*.674);
-            const ux=x+h*.147*k*normal.x,uz=z+h*.139*k*normal.z;
-            grove.card(ux,y-h*(.278+.105*k),uz,spread,rise,1.047*k+moisture,7,col,h*.297*normal.x);
+            const spread=h*(1.247-.167*k);
+            const rise=h*(.93+r()*.64);
+            const ux=x+h*.067*normal.x,uz=z+h*.067*normal.z;
+            const yaw=Math.atan2(normal.x,normal.z)+1.08*k+.17*moisture;
+            grove.card(ux,y-rise*.544,uz,spread,rise,yaw,7,col,.09*h*normal.x,.13*h*moisture);
           }
         }else grove.plant(x,y,z,h,r,d<620?1:0);
       }

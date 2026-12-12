@@ -1,8 +1,8 @@
 // 從水源到浪花的同一拋物線。v 是水離開邊緣後經過的秒數比例，等時條紋會隨落差加速。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { air } from './daylight.js?v=b5144c09440d';
-import { tide, mills, isles, spring, cataracts } from './layout.js?v=b5144c09440d';
+import { air } from './daylight.js?v=91ebc10f4c36';
+import { tide, mills, isles, spring, cataracts } from './layout.js?v=91ebc10f4c36';
 
 const curtainVert=/* glsl */`
 varying vec3 land;
@@ -12,15 +12,21 @@ uniform float clock;
 uniform sampler2D grain;
 uniform vec4 fall;
 uniform float salt;
+uniform float wild;
 void main(){
   float drop=uv.y*fall.y;
   float age=clock-drop;
-  float stretch=1.+.16*uv.y+.37*uv.y*uv.y;
-  vec2 wiggle=textureLod(grain,vec2(uv.x*.72+salt,age*.144),.1).ra-.5;
-  float strand=textureLod(grain,vec2(uv.x*.92,salt),.7).r;
-  float u=(uv.x-.5)*fall.x*stretch+wiggle.r*uv.y*4.6;
-  u+=.23*uv.y*fall.x*textureLod(grain,vec2(uv.y*.47+age*.017,salt),1.).g;
-  float w=fall.z*drop/(1.+.052*drop)+uv.y*wiggle.g*3.7+(strand-.48)*fall.x*.21;
+  vec4 bed=textureLod(grain,vec2(uv.x*.983+salt,.294),1.);
+  vec2 wiggle=textureLod(grain,vec2(uv.x*.716+salt,age*.147),.3).ra-.5;
+  float jet=bed.r+.23*bed.a-.617;
+  float spread=uv.y*uv.y;
+  float stretch=1.+.186*uv.y+.32*spread;
+  float breadth=fall.x*stretch;
+  float u=(uv.x-.5)*breadth+wiggle.r*uv.y*4.82;
+  u+=.216*uv.y*fall.x*textureLod(grain,vec2(uv.y*.47+age*.017,salt),1.).g;
+  // 流速沿崖口寬度起伏，細束依各自的離岸速度拋出。下游被空氣帶開。
+  float speed=fall.z*(1.+wild*(jet*.39+wiggle.r*.073));
+  float w=speed*drop/(1.+.052*drop)+uv.y*wiggle.g*3.7+jet*fall.x*.237;
   float y=-4.905*drop*drop-fall.w*drop;
   vec4 point=modelMatrix*vec4(u,y,w,1.);
   st=uv;travel=drop;
@@ -33,23 +39,30 @@ varying vec2 st;
 varying float travel;
 uniform vec4 fall;
 uniform float salt;
+uniform float wild;
 void main(){
   float age=clock-travel;
-  vec2 g=vec2(st.x*fall.x*.088+salt,age*.241);
-  vec4 slow=texture(grain,g*vec2(.47,.85));
-  vec2 fineUV=g*vec2(6.,2.41)+slow.r*.1;
-  vec4 band=texture(grain,fineUV);
-  vec4 fine=texture(grain,g*vec2(14.,5.24)+.05*band.r);
-  float ridge=texture(grain,vec2(st.x*1.6+salt,.014*age)).a;
-  float body=smoothstep(0.,.12,.5-abs(st.x-.5)-.062*slow.r);
-  float waves=.49*slow.r+.28*band.a+.23*fine.r;
-  float density=body*(.48*ridge+.54*waves+st.y*.46*(band.r-.6));
-  float alpha=smoothstep(.11,.61,density)*(.8-.31*st.y);
-  if(alpha<.013)discard;
-  float white=sat((waves-.26)*1.85+.11*ridge);
-  vec3 foam=mix(vec3(.119,.29,.25),vec3(.89,.975,.94),white+.1*st.y);
+  vec2 g=vec2(st.x*fall.x*.092+salt,age*.314);
+  vec4 slow=texture(grain,g*vec2(.53,.64));
+  vec4 band=texture(grain,g*vec2(5.6,2.14)+slow.ra*.194);
+  vec4 fine=texture(grain,g*vec2(15.9,4.29)+.077*band.ra);
+  vec4 drops=texture(grain,g*vec2(36.22,13.14)+.159*fine.ar);
+  float ridge=texture(grain,vec2(st.x*1.93+salt,.018*age)).a;
+  float distanceToEdge=.5-abs(st.x-.5)-.16*(slow.r-.338)-.107*(band.r-.27)-.053*fine.r;
+  float body=smoothstep(-.046,.104,distanceToEdge);
+  float waves=.33*slow.r+.346*band.a+.21*fine.r+.114*drops.a;
+  float lace=.37*ridge+.64*waves+.46*st.y*(band.r-.611);
+  float density=smoothstep(.185,.681,lace);
+  float wind=smoothstep(.44,.95,st.y);
+  float alpha=body*density*(.844-.294*st.y);
+  alpha*=1.-wild*wind*.383;
+  if(alpha<.008)discard;
+  float white=sat((waves-.211)*2.28+.1*ridge+.06*drops.g+.14*st.y);
+  vec3 foam=mix(vec3(.068,.228,.206),vec3(.93,.982,1.),white);
   float sc=shadow(land,vec3(0.,1.,0.))*cloudShade(land);
-  vec3 c=foam*(vec3(.464,.698,.87)+sc*vec3(1.56,1.34,.91))*(.61+.44*fine.g);
+  vec3 c=foam*(vec3(.437,.596,.71)+sc*vec3(1.52,1.39,1.14))*(.364+.954*fine.g+.162*drops.a);
+  float shine=smoothstep(.713,.93,band.a*.31+fine.g*.18+drops.r*.65)*sc;
+  c+=vec3(.863,.737,.396)*shine;
   gl_FragColor=vec4(film(scatter(c,land)),alpha);
 }
 `;
@@ -109,7 +122,7 @@ export function spray(light) {
       g.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(values),n));
     }
     g.instanceCount=count;
-    g.boundingSphere=new T.Sphere(new T.Vector3(x,y,z),r*2+Math.hypot(dx,dy,dz));
+    g.boundingSphere=new T.Sphere(new T.Vector3(x,y,z),r*2.98+Math.hypot(dx,dy,dz));
     const mesh=new T.Mesh(g,material);
     mesh.renderOrder=8;
     parent.add(mesh);
@@ -208,6 +221,64 @@ void main() {
 }
 `;
 
+// 每條弧線有獨立壽命。離開水口的水霧與撞到中段露岩後的反濺共用受力公式。
+const mistVert=/* glsl */`
+uniform float clock;
+attribute vec4 source;
+attribute vec4 launch;
+varying vec2 local;
+varying vec3 land;
+varying float alpha;
+void main(){
+  float age=fract(clock*launch.w+source.w);
+  float t=age/launch.w;
+  float drag=1.+.052*t;
+  vec3 v=launch.xyz;
+  vec3 p=source.xyz+v*t;
+  p.xz=source.xz+v.xz*t/drag;
+  p.y-=4.905*t*t;
+  v.xz/=(drag*drag);
+  v.y-=9.81*t;
+  vec3 center=(modelMatrix*vec4(p,1.)).xyz;
+  float d=length(center-cameraPosition);
+  vec3 velocity=mat3(modelMatrix)*v;
+  vec3 side=normalize(cross(velocity,cameraPosition-center));
+  float radius=(.043+source.w*source.w*.186)*(.7+.65*age);
+  float size=sqrt(radius*radius+d*d*.00000049);
+  float lengthOfJet=size*2.16+length(velocity)*.016;
+  land=center+side*position.x*size*2.+position.y*normalize(velocity)*lengthOfJet;
+  local=uv*2.-1.;
+  alpha=.64*radius/size*smoothstep(0.,.067,age)*(1.-smoothstep(.67,1.,age))*(1.-smoothstep(260.,650.,d));
+  gl_Position=projectionMatrix*viewMatrix*vec4(land,1.);
+}
+`;
+function shower(parent,light,fine,stream,seed,bounce=false){
+  const [x,y,z,w,a,speed,,floor=tide]=stream;
+  const airTime=bounce?1.62:Math.sqrt(2*(y-floor)/9.81);
+  const r=createPRNG(8751+seed);
+  const count=Math.ceil((bounce?168:416)*w*(fine?1:.12));
+  const geo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
+  const points=new Float32Array(count*4),jets=new Float32Array(count*4);
+  for(let j=0;j<count;j++){
+    const u=r()-.5;
+    const flow=1+.137*Math.sin(17*u+seed)+.126*Math.cos(31*u);
+    const t=airTime*(.54+.51*r());
+    points.set([u*w,(r()-.5)*1.37,(r()-.39)*w*.2,r()],j*4);
+    if(bounce)jets.set([14*(r()-.5),1.4+9.82*r(),(r()+.21)*speed,1/t],j*4);
+    else jets.set([u*3.9+(r()-.5)*2.77,(r()-.5)*3.47,speed*(flow+.264*(r()-.27)),1/t],j*4);
+  }
+  geo.setAttribute('source',new T.InstancedBufferAttribute(points,4));
+  geo.setAttribute('launch',new T.InstancedBufferAttribute(jets,4));
+  geo.instanceCount=count;
+  // 取最長壽命與初速的上下界，也容納從岩棚濺起的水滴。
+  geo.boundingSphere=new T.Sphere(new T.Vector3(0,bounce?0:-(y-floor)*.5,speed*airTime*.5),
+    Math.hypot(w*.5+airTime*(bounce?8:4)+2,bounce?36:(y-floor)*.61+2*airTime+3,speed*airTime*1.11+w*.13+3));
+  const sheet=new T.Mesh(geo,light.build(mistVert,sprayFrag,{transparent:true,depthWrite:false,
+    side:T.DoubleSide,forceSinglePass:true}));
+  sheet.position.set(x,y,z);sheet.rotation.y=a;sheet.renderOrder=10;
+  parent.add(sheet);
+}
+
 function wetWheel(parent,light,fine,data,i,rnd){
   const [x,y,z,r,a,omega]=data;
   const group=new T.Group();group.position.set(x,y,z);group.rotation.y=a;
@@ -228,7 +299,7 @@ function wetWheel(parent,light,fine,data,i,rnd){
     g.setAttribute('roll',new T.InstancedBufferAttribute(new Float32Array(roll),4));
     g.setAttribute('kick',new T.InstancedBufferAttribute(new Float32Array(kick),4));
     g.instanceCount=count;
-    g.boundingSphere=new T.Sphere(new T.Vector3(-Math.sign(omega)*r*.87,-.2*r,0),r*1.58);
+    g.boundingSphere=new T.Sphere(new T.Vector3(-Math.sign(omega)*r*.87,-.2*r,0),r*1.6+51);
     const m=new T.Mesh(g,light.build(sprayVert,sprayFrag,options));
     m.renderOrder=11;group.add(m);
   }
@@ -328,16 +399,16 @@ export function river(env,scene,light,fine) {
   lake.position.y=tide;lake.rotation.x=-Math.PI/2;
   lake.renderOrder=10;all.add(lake);
   const rnd=createPRNG(330);
-  function pour(x,y,z,width,a,speed,down=0,bottom=tide,layers=2) {
+  function pour(x,y,z,width,a,speed,down=0,bottom=tide,layers=2,wild=0) {
     const duration=(Math.sqrt(down*down+19.62*(y-bottom))-down)/9.81;
     const range=speed*duration/(1+.052*duration);
     for(let i=0;i<layers;i++){
-      const g=new T.PlaneGeometry(1,1,fine?37:16,36);
-      const uniforms={...light.uniforms,fall:{value:new T.Vector4(width*(1-.18*i),duration,speed*(1-.057*i),down)},salt:{value:rnd()*17}};
+      const g=new T.PlaneGeometry(1,1,fine?(wild?79:37):18,wild?62:36);
+      const uniforms={...light.uniforms,fall:{value:new T.Vector4(width*(1-.18*i),duration,speed*(1-.057*i),down)},wild:{value:wild},salt:{value:rnd()*17}};
       const m=new T.Mesh(g,light.build(curtainVert,curtainFrag,{uniforms,transparent:true,side:T.DoubleSide,depthWrite:false,forceSinglePass:true}));
       m.position.set(x-i*Math.sin(a),y,z-i*Math.cos(a));
       m.rotation.y=a;
-      g.boundingSphere=new T.Sphere(new T.Vector3(0,(bottom-y)/2,range/2),Math.hypot(width,(y-bottom)*.55,range*.64));
+      g.boundingSphere=new T.Sphere(new T.Vector3(0,(bottom-y)/2,range/2),Math.hypot(width*1.04+6,(y-bottom)*.5,range*.89+width*.159+5));
       m.renderOrder=3;
       all.add(m);
     }
@@ -346,8 +417,11 @@ export function river(env,scene,light,fine) {
     if(bottom===tide)vent(all,px,bottom+2,pz,width*3.9,28,width*.8,4,9,.23);
   }
   // 自然水源設在岩層內。上方的山泉先集中，再沿斷壁散開。
-  for(const source of cataracts)pour(...source);
-  for(const i of isles.keys())pour(...spring(i));
+  for(const source of cataracts){
+    const [x,y,z,w,a,v,fall,floor,layers]=source;
+    pour(x,y,z,w,a,v,fall,floor,layers,1);
+  }
+  for(const i of isles.keys())pour(...spring(i),2,.74);
   for(const [i,data] of mills.entries()){
     const [x,y,z,r,a,omega]=data;
     const side=Math.sign(omega);
@@ -364,6 +438,22 @@ export function river(env,scene,light,fine) {
       const q=-r*side*Math.sin(angle);
       vent(all,x+q*Math.cos(a),y+r*Math.cos(angle),z-q*Math.sin(a),r*(.25+(j%3)*.06),-5*side,-4,3,11,.25);
     }
+  }
+  // 斷崖將左側水流隔成三段。中段的水被岩棚截住，從外緣再次落下。
+  pour(-124,252,9,15,.368,13.66,3.1,210,2,.97);
+  for(const i of [1,2,3,4,5,6,7,8,11]){
+    const stream=cataracts[i];
+    shower(all,light,fine,stream,i);
+    const [x,y,z,w,a,v]=stream;
+    const run=1.71*v;
+    vent(all,x+Math.sin(a)*run,y-16,z+Math.cos(a)*run,w,3,-24,2,11,.17);
+  }
+  for(const [i,p] of [[-124,253,10,17,.4,10],[-113,214,43,21,1.28,11],
+      [-137.6,173,45.9,30,.53,7]].entries()){
+    const [x,y,z,w,a]=p;
+    shower(all,light,fine,p,i+19,true);
+    vent(all,x,y,z,w*1.26,7*Math.sin(a),13,7*Math.cos(a),19,.37);
+    vent(all,x,y-1,z,w*1.81,9*Math.sin(a),-17,9*Math.cos(a),14,.214);
   }
   return {all,vent,pour,reflect(t,layer){mirror.update(t,layer.renderer,scene,layer.camera,all);}};
 }

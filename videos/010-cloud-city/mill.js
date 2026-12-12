@@ -1,8 +1,8 @@
 import { THREE as T } from '../../engine/three.js';
-import { mills, tide } from './layout.js?v=b5144c09440d';
-import { foundry } from './model.js?v=b5144c09440d';
-import { Shop, colors as C, roof, lantern, pavilion } from './architecture.js?v=b5144c09440d';
-import { worker, crate } from './trade.js?v=b5144c09440d';
+import { mills, tide } from './layout.js?v=91ebc10f4c36';
+import { foundry } from './model.js?v=91ebc10f4c36';
+import { Shop, colors as C, roof, lantern, pavilion } from './architecture.js?v=91ebc10f4c36';
+import { worker, crate } from './trade.js?v=91ebc10f4c36';
 
 // 主軸穿過兩道牌架。前架用較瘦的鐵肋，以免遮住正面的副齒輪。
 function buildFrame(world,root,light,i,omega,bottom,fine) {
