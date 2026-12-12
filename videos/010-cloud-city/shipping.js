@@ -1,8 +1,8 @@
 // 河上是小型帆船和運礦駁船，船行方向正好交代水面到橋面的距離。
 import { THREE as T } from '../../engine/three.js';
-import { Shop, colors as C, roof, lantern } from './architecture.js?v=a88a839bd3c8';
-import { tide } from './layout.js?v=a88a839bd3c8';
-import { air } from './daylight.js?v=a88a839bd3c8';
+import { Shop, colors as C, roof, lantern } from './architecture.js?v=cdc22981e638';
+import { tide } from './layout.js?v=cdc22981e638';
+import { air } from './daylight.js?v=cdc22981e638';
 
 const wakeVert=/* glsl */`
 varying vec2 coord;
@@ -90,12 +90,16 @@ function barge(i,sail){
   return b;
 }
 
-const traffic=[
-  [86,-610,.072,3.48,31,true], [39,-503,3.18,2.49,20,false],
-  [71,-711,3.26,2.38,27,true],[195,-538,-.112,3.59,24,false],
+export const traffic=[
+  [109,-610,.006,3.48,31,true], [63,-503,3.207,2.49,20,false],
+  [84,-711,3.144,2.38,27,true], [191,-538,.014,3.59,24,false],
   [122,-393,-.092,2.78,29,true],[103,-766,.02,1.96,15,false],
   [54,-350,3.05,3.71,21,true],[172,-367,3.23,3.22,18,false]
 ];
+export function riverPosition([x,z,a,speed],t){
+  const d=(t-26)*speed;
+  return [x-d*Math.sin(a),z-d*Math.cos(a)];
+}
 export function shipping(water,light) {
   const trail=light.build(wakeVert,wakeFrag,{transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true});
   const g=new T.PlaneGeometry(1.14,2.69).rotateX(-Math.PI/2);
@@ -109,13 +113,12 @@ export function shipping(water,light) {
     wake.renderOrder=2;
     wake.scale.setScalar(l);
     water.all.add(wake);
-    return {deck,wake,x,z,a,speed,l};
+    return {deck,wake,a,l};
   });
-  return t=>boats.forEach(({deck,wake,x,z,a,speed,l},i)=>{
-    const d=(t-26)*speed;
-    const s=Math.sin(a),c=Math.cos(a);
-    deck.position.set(x-d*s,tide+.108*Math.sin(i+2.2*t),z-d*c);
+  return t=>boats.forEach(({deck,wake,a,l},i)=>{
+    const [x,z]=riverPosition(traffic[i],t);
+    deck.position.set(x,tide+.108*Math.sin(i+2.2*t),z);
     deck.rotation.set(.019*Math.cos(i+1.3*t),a,.031*Math.sin(i+t),'YXZ');
-    wake.position.set(x+(l*.856-d)*s,tide+.18,z+(l*.856-d)*c);
+    wake.position.set(x+l*.856*Math.sin(a),tide+.18,z+l*.856*Math.cos(a));
   });
 }

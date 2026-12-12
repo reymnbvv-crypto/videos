@@ -36,12 +36,41 @@ CHECK = """async ()=>{
  const fps=60,limit=32,checks=[];
  const {chapters}=await import('./videos/010-cloud-city/shots.js');
  const table=chapters.map(c=>({shot:c.title,metres:limit,when:null,part:null}));
+ // 旗面的日輪在布格 (9,8)。量測相機至其中心的視線是否被同一艘船或貨廂擋住。
+ const ray=new T.Raycaster(),p0=new T.Vector3(),p1=new T.Vector3();
+ const crew=[['貨廂報信',32.25,33.25],['船艉接旗',41.25,43.5]].map(([name,lo,hi])=>{
+   const actor=scene.getObjectByName(name);
+   const position=actor.geometry.attributes.position,occluders=[];
+   actor.parent.traverseVisible(q=>{if(q.isMesh&&q!==actor&&!q.material.transparent)occluders.push(q)});
+   const last=new Float32Array(position.array.length);
+   const record={name,visible:0,frames:0,continuous:0,speed:0};
+   let sequence=0;
+   function sample(t){
+     for(let i=0;i<position.count;i++){
+       p0.fromBufferAttribute(position,i);
+       if(!actor.geometry.boundingSphere.containsPoint(p0))throw Error(name+' 離開繪製範圍');
+       if(t>0)record.speed=Math.max(record.speed,fps*p0.distanceTo(p1.fromArray(last,i*3)));
+     }
+     last.set(position.array);
+     if(t<lo||t>hi)return;
+     record.frames++;
+     p0.fromBufferAttribute(position,position.count-25*17+8*25+9).applyMatrix4(actor.matrixWorld);
+     ray.far=p0.distanceTo(camera.position)-.005;
+     p0.project(camera);
+     ray.setFromCamera(p0,camera);
+     if(Math.max(Math.abs(p0.x),Math.abs(p0.y),Math.abs(p0.z))<1&&ray.intersectObjects(occluders,false).length===0){
+       record.visible++;record.continuous=Math.max(record.continuous,++sequence);
+     }else sequence=0;
+   }
+   return {sample,record};
+ });
  const sphere=new T.Sphere(),solution=new T.Vector3();
  let min=limit;
  for(let frame=0;frame<=54*fps;frame++){
    const t=frame/fps;
    advance(t);
    scene.updateMatrixWorld(true);
+   for(const person of crew)person.sample(t);
    const pos=camera.position;
    let d=limit,tag=null;
    function test(m,M){
@@ -81,7 +110,7 @@ CHECK = """async ()=>{
    min=Math.min(min,d);
    if(d<2 && checks.length<5)checks.push({t,d,tag});
  }
- return {table,checks,min,groups:groups.length}
+ return {table,checks,min,groups:groups.length,signals:crew.map(c=>c.record)}
 }"""
 
 
@@ -97,6 +126,11 @@ async def verify(gl):
             const {world,grove}=window.valley;
             return drainCheck([world,grove.trees]);
         }""")
+        barges = await page.evaluate("""async () => {
+            const {riverCheck,obstacles}=await import('./scripts/river_clearance.js');
+            const {world,grove,light,water}=window.valley;
+            return riverCheck(obstacles([world,grove.trees]),water.pours,light.moving);
+        }""")
         report = await page.evaluate(CHECK)
         await page.evaluate('window.dispose()')
     print(f"實景檢查 {report['groups']} 組不透明幾何，超過 32 公尺不記距離")
@@ -110,6 +144,16 @@ async def verify(gl):
         raise ValueError(f"檢查溢洪道 {streams}")
     print(f"{len(streams['hits'])} 處溢洪道主水流無交集，距鏡頭最近 "
           f"{streams['distance']:.2f} m 在 {streams['time']:.3f} s 第 {streams['index']} 閘")
+    space = min(x['water'] for x in barges['checks'])
+    if any(x['hits'] for x in barges['checks']) or space < 3 or barges['distance'] < 3:
+        raise ValueError(f"檢查河船航道 {barges}")
+    print(f"{len(barges['checks'])} 條河道的外廓兩側和首尾各多留 6 m 後仍未碰到岸邊或橋墩，"
+          f"離主水流範圍最少 {space:.2f} m，船間最少 {barges['distance']:.2f} m 在 {barges['time']:.3f} s")
+    for m in report['signals']:
+        if m['continuous'] < 24 or not 0 < m['speed'] < 6:
+            raise ValueError(f"檢查信號工 {m}")
+        print(f"{m['name']} 旗心在 {m['visible']} / {m['frames']} 格未受本體遮擋，"
+              f"最長連續 {m['continuous']} 格，局部頂點最高速度 {m['speed']:.2f} m/s")
     rotors = wheels['records']
     print('主輪含外覆件', ' '.join(f"{m['radius']:.3f}m/{m['triangles']}面" for m in wheels['stats']))
     if any(rotors):

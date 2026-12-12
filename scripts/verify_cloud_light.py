@@ -14,10 +14,10 @@ CROSSINGS = """async () => {
  const {THREE:T}=await import('./engine/three.js');
  const {flight}=await import('./videos/010-cloud-city/flight.js');
  const {light}=window.valley, sun=light.sun;
- // 載入貼圖被略過時，畫面仍能用預設晴空顯示。複驗時必須真的用到烘焙的三組資料。
+ // 載入貼圖被略過時，畫面仍能用預設晴空顯示。複驗時必須真的用到烘焙的四組資料。
  const sky=light.sky.material;
- if(!light.defines.SKY_FIELD||!light.defines.CLOUD_SHADE||!sky.defines.CLOUD_DECK) {
-   throw Error('檢查 skylight、sunfall、cloudband 是否實際載入');
+ if(!light.defines.SKY_FIELD||!light.defines.CLOUD_SHADE||!sky.defines.CLOUD_DECK||!light.defines.POLISH) {
+   throw Error('檢查 skylight、sunfall、cloudband、reflections 是否實際載入');
  }
  const u=new T.Vector3(0,0,-1).cross(sun).normalize();
  const v=sun.clone().cross(u);

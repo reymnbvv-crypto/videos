@@ -1,9 +1,9 @@
 // 向上運貨，向下配重。上游輪機沿山壁帶動兩部絞索，底層面向渡槽，頂層通往艇庫。
 import { THREE as T } from '../../engine/three.js';
-import { crate, worker, pennants } from './trade.js?v=a88a839bd3c8';
-import { Shop, colors as C, lantern, rail, pavilion, roof, pinnacle } from './architecture.js?v=a88a839bd3c8';
-import { dial } from './aqueduct.js?v=a88a839bd3c8';
-import { lift, cageHeight, tide } from './layout.js?v=a88a839bd3c8';
+import { crate, worker, pennants, signalman } from './trade.js?v=cdc22981e638';
+import { Shop, colors as C, lantern, rail, pavilion, roof, pinnacle } from './architecture.js?v=cdc22981e638';
+import { dial } from './aqueduct.js?v=cdc22981e638';
+import { lift, cageHeight, tide } from './layout.js?v=cdc22981e638';
 import { createPRNG } from '../../engine/core.js';
 
 const sides=[-1,1], pi=Math.PI;
@@ -160,11 +160,11 @@ function freightCar(b,fine){
           const x0=(j-1)*4.09;
           b.block(1,x0,3.472,d*3.73,.42,6.76,.442,C.red);
         }
-        rail(b,0,.24,4.169*d,12.99,1.16,2);
+        rail(b,0,.24,4.169*d,12.99,1,2);
         grate(b,0,5.75,d*3.75,12,1.01,22,.134,C.red);
       }
-      lantern(b,x*.809,5.81,4.17*d,1.19);
-      lantern(b,x*.86,-1.91,4.36*d,1.227);
+      lantern(b,x*.809,5.81,4.17*d,1.19,fine);
+      lantern(b,x*.86,-1.91,4.36*d,1.227,fine);
       b.beamOf(1,[x,-2.26,d*2.88],[0,-1.16,d*2.87],.48,C.red,.56);
     }
     b.block(3,s*6.15,-1.65,0,1.42,1.44,9.362,C.iron);
@@ -192,7 +192,11 @@ function freightCar(b,fine){
   crate(b,-1.38,.195,1.81,2.77,2.184,2.318);
   crate(b,-4.32,.195,1.834,2.78,3.281,2.334,true,0x3a655e);
   worker(b,4.918,.19,2.663,-.62,C.chalk,1);
-  worker(b,2.48,.19,3.338,.237,C.scarlet);
+  // 前廂報信台。腳凳讓舉高的旗面能越過扶手，正面仍保留腰高的欄杆。
+  b.block(1,2.18,.352,3.21,1.87,.336,1.387,C.cedar);
+  b.block(1,2.18,.554,3.21,1.965,.068,1.401,C.oiled);
+  for(const s of sides)b.block(2,2.18+s*.753,.388,3.21,.102,.399,1.42,C.bronze);
+  if(!fine)worker(b,1.92,.59,3.48,.154,C.chalk);
   worker(b,.566,.19,2.203,.712,C.turquoise,2);
 }
 
@@ -233,6 +237,7 @@ function updraft(world,light,fine){
   const carrier=car.mesh(interior);
   carrier.name='上行貨廂';
   carrier.position.z=13.68;
+  const signal=fine?signalman(carrier,interior,1.92,.59,3.48,.154):null;
   const rope=new Shop(),weight=new Shop();
   for(const s of sides){
     const x=s*4.77;
@@ -258,6 +263,7 @@ function updraft(world,light,fine){
   mount.add(carrier,pulley,ballast,going,back);
   return t=>{
     const y=cageHeight(t);
+    signal?.(t);
     carrier.position.y=y;
     ballast.position.y=245-y;
     going.scale.y=going.position.y-(y+12.43);

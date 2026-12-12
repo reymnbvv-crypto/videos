@@ -1,6 +1,6 @@
 // 建築採公尺制。屋面沿歇山脊向四面放樣，底下另設瓦當、挑檐、柱列與廊道。
 import { THREE as T } from '../../engine/three.js';
-import { Block, value } from './masonry.js?v=a88a839bd3c8';
+import { Block, value } from './masonry.js?v=cdc22981e638';
 import { createPRNG } from '../../engine/core.js';
 
 const pi=Math.PI;
@@ -31,9 +31,9 @@ export class Shop extends Block {
 }
 
 function point(a,b,t) {return [mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)];}
-export function lantern(b,x,y,z,k=1) {
+export function lantern(b,x,y,z,k=1,framed=k>=1.8) {
   // 大燈的光透過薄紗，外面另有八條壓骨、上蓋和銅托。遠街小燈只保留外形。
-  if(k>=1.8){
+  if(framed){
     const point=(a,r,h)=>[x+k*r*Math.sin(a),y+k*h,z+k*r*Math.cos(a)];
     const shell=(m,pr,c)=>b.column(m,x,y,z,pr.map(([r,h])=>[r*k,h*k]),16,c);
     shell(14,[[.252,-.527],[.397,-.36],[.442,-.07],[.424,.15],[.328,.359],[.245,.449]],0xff9634);

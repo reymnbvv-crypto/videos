@@ -1,9 +1,9 @@
 // 航程和船艏方向共用 layout。每一葉槳從船身座標旋轉，懸吊的尾旗由風相位驅動。
 import { THREE as T } from '../../engine/three.js';
-import { fleet, voyage } from './layout.js?v=a88a839bd3c8';
-import { Shop, colors as C } from './architecture.js?v=a88a839bd3c8';
-import { worker, pennants } from './trade.js?v=a88a839bd3c8';
-import { foundry } from './model.js?v=a88a839bd3c8';
+import { fleet, voyage } from './layout.js?v=cdc22981e638';
+import { Shop, colors as C } from './architecture.js?v=cdc22981e638';
+import { worker, pennants, signalman } from './trade.js?v=cdc22981e638';
+import { foundry } from './model.js?v=cdc22981e638';
 
 export async function airships(env,water,light,fine) {
   const hangar=await foundry(env,'airship.glb?v=2');
@@ -19,15 +19,19 @@ export async function airships(env,water,light,fine) {
     root.name='第 '+(i+1)+' 號艇';
     root.scale.setScalar(ship[5]/150);
     root.add(deck);
-    let flags;
+    let flags,answer;
     if(i===0){
       const watch=new Shop();
       for(const [x,z,a,c,task] of [[-6.51,22.39,-1.86,C.turquoise,1],[-7.57,10.1,-1.3,C.chalk,0],
           [-6.3,-22.6,-2.1,C.scarlet,0],[-7.22,-2.1,2.97,C.oiled,2],[2.18,39.16,.07,C.turquoise,0],
-          [-2.35,41.21,.76,C.scarlet,1],[7.61,16,.01,C.red,2]]){
+          [7.61,16,.01,C.red,2]]){
         const f=z/49;
         worker(watch,x,-31.61+3.21*f*f+.86*f**4,z,a,c,task);
       }
+      const station=41.21/49;
+      const deckY=-31.61+3.21*station*station+.86*station**4;
+      if(fine)answer=signalman(root,light.solid,-2.35,deckY,41.21,-.714,true);
+      else worker(watch,-2.35,deckY,41.21,-.714,C.turquoise,1);
       const crew=watch.mesh(light.solid);
       crew.name='值班船員';root.add(crew);
       flags=pennants(root,light,[
@@ -47,13 +51,13 @@ export async function airships(env,water,light,fine) {
       }
     }
     fleetRoot.add(root);trails.add(puff);
-    return {root,puff,deck,rotors,flags};
+    return {root,puff,deck,rotors,flags,answer};
   });
   hangar.done();
   light.moving.add(fleetRoot);water.all.add(trails);
   function update(t) {
-    rigs.forEach(({root,puff,rotors,flags},i)=>{
-      flags?.(t);
+    rigs.forEach(({root,puff,rotors,flags,answer},i)=>{
+      flags?.(t);answer?.(t);
       const [x,y,z,yaw]=voyage(i,t);
       root.position.set(x,y,z);
       root.rotation.set(.013*Math.sin(.47*t+.76*i),yaw,.019*Math.sin(.53*t+1.31*i),'YXZ');

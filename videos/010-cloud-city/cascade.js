@@ -1,8 +1,8 @@
 // 從水源到浪花的同一拋物線。v 是水離開邊緣後經過的秒數比例，等時條紋會隨落差加速。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { air } from './daylight.js?v=a88a839bd3c8';
-import { tide, mills, isles, spring, cataracts } from './layout.js?v=a88a839bd3c8';
+import { air } from './daylight.js?v=cdc22981e638';
+import { tide, mills, isles, spring, cataracts } from './layout.js?v=cdc22981e638';
 
 // 不透明幾何先在主緩衝區寫入 1。透明層各自將剩餘能看見牆面的比例乘到 A。
 // 這樣最後的接觸陰影才不會隔著厚實的水簾勾出背後的窗戶和欄杆。
@@ -74,13 +74,22 @@ void main(){
   alpha=mix(alpha,.968-.097*st.y-.13*airIn*sat(1.-1.4*lace),core*.955);
   alpha*=1.-gate*breakup*(.232+.621*sat(.89-.69*slow.a-.51*ridge-.31*band.r));
   if(alpha<.008)discard;
+  // 主流背後是帶入空氣的混濁水層。末端逐漸碎裂，逆光邊緣保留薄水舌。
+  vec4 eddy=texture(grain,g*vec2(1.46,2.67)+.272*slow.ra);
+  vec4 crumple=texture(grain,g*vec2(7.16,7.71)+.21*band.gr+.35*eddy.ag);
+  float diffuse=.74*pearl+.17*eddy.b+.21*crumple.g;
   float white=sat((waves-.211)*2.28+.1*ridge+.06*drops.g+.14*st.y);
-  vec3 foam=mix(vec3(.068,.228,.206),vec3(.93,.982,1.),white);
-  white=mix(white,.261+.61*sat(pearl)+.14*ridge,.64*core);
+  white=mix(white,.114+.782*sat(diffuse)+.155*ridge,.77*core);
+  float vein=(.34*eddy.r+.28*crumple.a+.33*band.r+.26*fine.g-.52);
+  float filament=smoothstep(.36,.81,eddy.g*.44+band.g*.39+crumple.a*.26+.16*ridge);
+  white=sat(white+.582*vein+.35*(filament-.57));
+  vec3 foam=mix(vec3(.054,.181,.176),vec3(.966,.992,1.),white);
   float sc=shadow(land,vec3(0.,1.,0.))*cloudShade(land);
-  vec3 c=foam*(vec3(.437,.596,.71)+sc*vec3(1.52,1.39,1.14))*(.364+.954*fine.g+.162*drops.a);
-  float shine=smoothstep(.713,.93,band.a*.31+fine.g*.18+drops.r*.65)*sc;
-  c+=vec3(.863,.737,.396)*shine+core*vec3(.147,.173,.194)*pearl;
+  float n=.584+.741*fine.g+.21*drops.a;
+  vec3 c=foam*(vec3(.447,.599,.714)+sc*vec3(1.52,1.39,1.14))*n*(.914+.95*vein);
+  float shine=smoothstep(.681,.926,crumple.r*.36+fine.g*.18+drops.r*.65)*(.26+.81*sc);
+  c+=vec3(.863,.737,.396)*shine+core*vec3(.119,.149,.162)*pearl;
+  alpha*=.792+.208*smoothstep(.29,.68,eddy.a*.62+crumple.a*.47+.162*ridge);
   gl_FragColor=vec4(film(scatter(c,land)),alpha);
 }
 `;
@@ -521,6 +530,84 @@ void main() {
 }
 `;
 
+// 水舌落點下方的湧浪。按出水寬度和落速定出長軸，橫截面向兩端收圓。
+// 兩圈不同波長的重力波離開落點後逐漸衰減，白沫順水流向外捲開。
+const poolVert=/* glsl */`
+uniform float clock;
+uniform sampler2D grain;
+uniform vec3 impact;
+varying vec3 land;
+varying vec2 span;
+varying float ripple;
+float distanceToJet(vec2 p){
+  return length(vec2(max(0.,abs(p.x)-.357*impact.x),p.y*.98));
+}
+void main(){
+  vec2 halfSize=vec2(impact.x*.52+impact.y,impact.y*1.09);
+  vec2 p=(uv*2.-1.)*halfSize;
+  float r=distanceToJet(p);
+  float f=r/impact.y;
+  vec4 disturbance=textureLod(grain,.0371*p+vec2(.002*impact.z,clock*.071),1.);
+  float k=1.17;
+  float a=sin(k*r-sqrt(9.81*k)*clock+4.73*disturbance.r+1.78*disturbance.a);
+  float b=sin(.55*r-2.323*clock+2.72*disturbance.b);
+  ripple=.63*a+.37*b;
+  float edge=1.-smoothstep(.02,1.,f);
+  float swell=.27+.185*ripple+.24*disturbance.b;
+  float column=(1.-smoothstep(.0,.42,f))*(.31+.814*disturbance.a);
+  float height=.083+impact.z*edge*(swell+column);
+  span=p;
+  land=(modelMatrix*vec4(p.x,height,p.y,1.)).xyz;
+  gl_Position=projectionMatrix*viewMatrix*vec4(land,1.);
+}
+`;
+const poolFrag=air+/* glsl */`
+uniform vec3 impact;
+varying vec2 span;
+varying float ripple;
+void main(){
+  vec2 lateral=span-vec2(clamp(span.x,-.357*impact.x,.357*impact.x),0.);
+  float r=length(lateral);
+  float f=r/impact.y;
+  if(f>1.)discard;
+  vec2 dir=normalize(lateral+.001);
+  vec2 p=span*.0367;
+  // 讓泡沫向外平流。交疊兩段相差半個週期的短路徑，以免長時間模擬把紋路扯細。
+  float u=fract(.443*clock),v=fract(u+.5);
+  vec2 sweep=(dir+vec2(.08,.21))*.582;
+  vec4 a=texture(grain,p-(u-.5)*sweep);
+  vec4 b=texture(grain,p-(v-.5)*sweep);
+  vec4 cell=mix(a,b,abs(u*2.-1.));
+  vec4 foam=texture(grain,p*4.31+cell.ag*.814+vec2(.0,clock*.105));
+  vec4 bits=texture(grain,p*11.07+vec2(clock*.236,.0)+foam.rg*.53);
+  float noise=.54*cell.a+.286*foam.g+.21*bits.r;
+  float distance=f+.74*(cell.g-.5)+.319*(foam.r-.5);
+  float lake=1.-smoothstep(.019,.863,distance);
+  float froth=smoothstep(.58,.99,noise+.39*lake+.214*ripple);
+  float opacity=(.153+.318*lake+.731*froth)*(1.-smoothstep(.50,1.,f));
+  if(opacity<.013)discard;
+  vec3 n=normalize(cross(dFdx(land),dFdy(land)));
+  float sh=shadow(land,vec3(0.,1.,0.))*cloudShade(land);
+  float slope=dot(n,sun);
+  vec3 white=vec3(.417,.617,.714)+sh*vec3(1.77,1.53,1.26)*(.19+.94*abs(slope));
+  vec3 c=mix(vec3(.046,.139,.142),white,sat(.81*froth+.36*lake));
+  c*=.472+1.061*bits.a;
+  gl_FragColor=vec4(film(scatter(c,land)),min(.954,opacity));
+}
+`;
+function pool(parent,light,x,z,width,angle,drop){
+  const spread=Math.min(39.,6.18+.49*width+.184*drop);
+  const height=Math.max(.295,Math.min(1.36,drop*.0173));
+  const g=new T.PlaneGeometry(1,1,54,42);
+  const uniforms={...light.uniforms,impact:{value:new T.Vector3(width,spread,height)}};
+  const wave=new T.Mesh(g,light.build(poolVert,poolFrag,{...waterBlend,side:T.DoubleSide,forceSinglePass:true,uniforms}));
+  wave.name='落水湧浪';
+  wave.position.set(x,tide,z);wave.rotation.y=angle;
+  wave.renderOrder=1;
+  g.boundingSphere=new T.Sphere(new T.Vector3(),Math.hypot(width*.62+spread,spread*1.1,3.));
+  parent.add(wave);
+}
+
 export function river(env,scene,light,fine) {
   const all=new T.Group();all.name='瀑布與河道';scene.add(all);
   const vent=spray(light),drift=spray(light,29198);
@@ -529,7 +616,9 @@ export function river(env,scene,light,fine) {
   lake.position.y=tide;lake.rotation.x=-Math.PI/2;
   lake.renderOrder=10;all.add(lake);
   const rnd=createPRNG(330);
+  const pours=[];
   function pour(x,y,z,width,a,speed,down=0,bottom=tide,layers=2,wild=0,gate=0) {
+    pours.push({x,y,z,width,a,speed,down,bottom,layers,wild,gate});
     const duration=(Math.sqrt(down*down+19.62*(y-bottom))-down)/9.81;
     const range=speed*duration/(1+.052*duration);
     if(gate){
@@ -552,6 +641,7 @@ export function river(env,scene,light,fine) {
       all.add(m);
     }
     const px=x+Math.sin(a)*range,pz=z+Math.cos(a)*range;
+    if(fine&&bottom===tide)pool(all,light,px,pz,width,a,down+9.81*duration);
     vent(all,px,bottom+1,pz,width*1.73,9,width*.8,4,12,.27);
     if(bottom===tide)vent(all,px,bottom+2,pz,width*3.9,28,width*.8,4,9,.23);
   }
@@ -594,5 +684,5 @@ export function river(env,scene,light,fine) {
     vent(all,x,y,z,w*1.26,7*Math.sin(a),13,7*Math.cos(a),19,.37);
     vent(all,x,y-1,z,w*1.81,9*Math.sin(a),-17,9*Math.cos(a),14,.214);
   }
-  return {all,vent,pour,reflect(t,layer){mirror.update(t,layer.renderer,scene,layer.camera,all);}};
+  return {all,vent,pour,pours,reflect(t,layer){mirror.update(t,layer.renderer,scene,layer.camera,all);}};
 }

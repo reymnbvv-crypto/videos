@@ -1,6 +1,6 @@
 // 以公尺為單位的清晨日照。所有不透明表面先留在線性空間計算，再加山谷散射與高光肩部。
 import { THREE as T } from '../../engine/three.js';
-import { patina, bedrock } from './erosion.js?v=a88a839bd3c8';
+import { patina, bedrock } from './erosion.js?v=cdc22981e638';
 
 export const air = /* glsl */`
 uniform sampler2D grain;
@@ -144,6 +144,33 @@ float cloudShade(vec3 p) {
   #endif
   return mix(1.,light,lightOn);
 }
+#ifdef POLISH
+uniform sampler2D reflections;
+uniform float polish;
+// 山壁和雲天在銅箍、鐵件、濕木與石面上的反光。球面折成八面體，
+// 先沿粗糙度混合相鄰兩欄，再按南北位置混合兩列，保留完整的上下半球。
+vec3 radiance(vec2 q, vec2 cell) {
+  vec3 value=textureLod(reflections,(cell+q)/vec2(4.,12.),0.).rgb;
+  return value*value*3.5;
+}
+vec3 environment(vec3 env,vec3 p,vec3 ref,float rough,float metal) {
+  float weight=polish*lightOn*(1.-smoothstep(168.,510.,distance(p,cameraPosition)));
+  weight*=1.-smoothstep(752.,1110.,abs(p.z+655.));
+  weight*=1.-smoothstep(.56,.791,rough);
+  weight*=mix(.592,1.,smoothstep(.27,.76,metal));
+  if(weight<.002)return env;
+  vec2 q=ref.xy/dot(abs(ref),vec3(1.));
+  if(ref.z<0.)q=(1.-abs(q.yx))*mix(vec2(-1.),vec2(1.),step(vec2(0.),q));
+  q=(q*.5+.5)*(191./192.)+.5/192.;
+  vec2 uv=clamp(vec2((rough-.17)*5.,(170.-p.z)/150.),vec2(0.),vec2(3.,11.));
+  vec2 cell=min(floor(uv),vec2(2.,10.));
+  vec2 w=uv-cell;
+  vec3 nearSide=mix(radiance(q,cell),radiance(q,cell+vec2(1.,0.)),w.x);
+  vec3 farSide=mix(radiance(q,cell+vec2(0.,1.)),radiance(q,cell+1.),w.x);
+  vec3 valley=mix(nearSide,farSide,w.y);
+  return mix(env,.193*env+1.141*valley,weight);
+}
+#endif
 vec3 surface(vec3 col, vec3 p,vec3 n,float rough,float metal,float openness,float leaf) {
   vec3 v=normalize(cameraPosition-p);
   float ndl=dot(n,sun);
@@ -173,6 +200,9 @@ vec3 surface(vec3 col, vec3 p,vec3 n,float rough,float metal,float openness,floa
   vec3 S=mix(F,vec3(1.),pow(1.-max(.0,dot(h,v)),5.));
   vec3 ref=reflect(-v,n);
   vec3 env=mix(vec3(.12,.1,.082),vec3(.51,.69,.83),smoothstep(-.28,.35,ref.y));
+  #ifdef POLISH
+    env=environment(env,p,ref,rough,metal);
+  #endif
   vec3 skyR=mix(F,vec3(1.),pow(1.-facing,5.))*openness*env*reflected*(1.-rough*.86);
   vec3 spec=min(vec3(4.),vis*D*S*bright*sunRGB*sh)+skyR;
   vec3 result=col*(1.-metal*.69)*(indirect+direct)+spec;
@@ -260,6 +290,54 @@ varying vec3 objN;
 #endif
 #if defined(HYDRAULIC) || defined(RIGGING)
   uniform vec3 paint;
+#endif
+#ifdef RIGGING
+  uniform mat4 modelMatrix;
+  // 三座艙樓用各自的窗格編號決定內光。玻璃映向天際，簾幕在窗框裡再退後一段。
+  vec4 cabin(float z){
+    return z< -11.?vec4(-29.2,9.46,12.76,5.22):
+      z>16.?vec4(27.41,10.54,15.48,6.78):vec4(3.21,9.21,13.61,4.89);
+  }
+  vec3 salon(vec3 q,vec3 n,vec3 p,vec3 color){
+    if(q.y< -31.2){
+      float arc=.81+.19*sin(1.17*q.z+.4);
+      return color*vec3(2.27,1.81,1.29)*arc;
+    }
+    vec4 loc=cabin(q.z);
+    float u=loc.x/49.;
+    vec3 pane=q-vec3(0.,-31.98+3.21*u*u+.86*sq(u*u)+loc.w*.53,loc.x);
+    if(abs(pane.x)>.5*loc.y+.16||abs(pane.y)>.158*loc.w||abs(pane.z)>.5*loc.z+.16) {
+      // 艙外的風燈較紅。背光側留下暖色亮芯，兩端可見收口。
+      float facing=max(.0,dot(normalize(cameraPosition-p),n));
+      float ribs=.94+.06*cos(42.*q.y);
+      return vec3(2.71,1.05,.235)*(.34+.79*facing)*ribs;
+    }
+    bool side=abs(objN.x)>abs(objN.z);
+    vec3 ray=normalize(cameraPosition-p);
+    vec3 local=ray*mat3(modelMatrix);
+    float parallax=dot(normalize(local),side?vec3(0,0,1):vec3(1,0,0));
+    float x=side?(pane.z/loc.z+.5)*floor(loc.z/1.03):(pane.x/loc.y+.5)*floor(loc.y);
+    float y=.5+pane.y/(loc.w*.295);
+    vec3 r=fract(vec3(floor(x),loc.x,side?sign(q.x):sign(pane.z))*vec3(.673,.319,.213));
+    r+=dot(r,r.yzx+17.81);
+    float k=fract((r.x+r.y)*r.z);
+    float slide=fract(x)-.285*parallax;
+    float blind=mix(.12,.97,smoothstep(.16,.319,k));
+    float gauze=smoothstep(.08,.31,slide+.19*k)*(1.-smoothstep(.75,1.06,slide));
+    float shade=smoothstep(.16,.89,k)*.822+.318;
+    float wood=1.-smoothstep(.298,.496,abs(y-.5));
+    float wick=1./(1.+3.27*sq(slide-.5)+4.27*sq(y-.37));
+    float pattern=.33+.252*wood+.327*gauze+.335*wick;
+    float edge=clamp(.41*fwidth(x),.022,.27);
+    float bars=smoothstep(.443-edge,.443+edge,abs(fract(3.*x)-.5));
+    float dim=shade*pattern*(1.-.35*bars);
+    float resolve=1.-smoothstep(.127,.81,fwidth(x));
+    float glow=mix(.548,blind*dim,resolve);
+    float reflection=1.-abs(dot(n,ray));
+    vec3 sky=vec3(.039,.069,.071)*(.53+2.34*reflection*reflection);
+    vec3 filterColor=mix(vec3(2.22,.51,.055),vec3(2.04,.976,.248),k);
+    return sky+glow*filterColor*(.931+.128*texture(grain,pane.zy*.153).r);
+  }
 #endif
 void main(){
   vec3 face=gl_FrontFacing?N:-N;
@@ -459,13 +537,34 @@ void main(){
         vec4 nap=texture(grain,cloth*vec2(.31,.94));
         vec4 stain=texture(grain,cloth*vec2(.083,.021)+.064*nap.ar);
         vec2 turn=cloth*vec2(.165,.182);
-        vec2 seam=abs(fract(turn+.5)-.5);
-        float resolve=1.-smoothstep(.023,.118,length(fwidth(turn)));
-        float hem=1.-smoothstep(.002,.017,min(seam.x,seam.y));
+        vec2 axis=vec2(objP.x,(objP.y+.56-.87*objP.z/71.)/.96);
+        float radius=length(axis);
+        float profile=pow(max(.0001,1.-sq(objP.z/71.)),.553)*(22.32-3.26*objP.z/71.);
+        bool body=abs(objP.z)<65.6&&abs(radius-profile)<.61;
+        // 船身由二十四瓣縫成。回到 Blender 壓力囊的角度及長度座標，讓褶線貼著繫索走。
+        if(body)turn=vec2(objP.z/12.,atan(axis.y,axis.x)*3.8197186);
+        vec2 dart=fract(turn+.5)-.5;
+        vec2 seam=abs(dart);
+        float resolve=1.-smoothstep(.021,.149,length(fwidth(turn)));
+        float hem=1.-smoothstep(.003,.019,min(seam.x,seam.y));
         float band=.19*smoothstep(.44,.76,stain.a+nap.g*.16);
         col=mix(col,vec3(.284,.155,.073),band);
         weather=(.534+.226*nap.a+.147*fine.b+.191*(dirt.r-.5)+.31*(stain.r-.5));
         weather*=(.66+.36*smoothstep(-18.,21.,objP.y))*(1.-resolve*hem*.29);
+        if(body){
+          vec3 around=normalize(mat3(modelMatrix)*vec3(-axis.y,axis.x*.96,0.));
+          vec3 along=normalize(mat3(modelMatrix)[2]);
+          // 接近束帶處的布褶較深。雙針腳的亮暗在遠處依像素範圍淡出。
+          vec2 tension=exp(-seam*vec2(18.,12.));
+          float crease=sin(94.*turn.x+1.36*nap.a+13.*dart.y)*tension.y;
+          float pleat=sin(62.83185*turn.y+1.78*nap.g+17.*dart.x)*tension.x;
+          vec2 stitch=1.-smoothstep(vec2(.0006),vec2(.004,.009),abs(seam-vec2(.011,.028)));
+          float grainEdge=(.6+.4*nap.r)*max(stitch.x,stitch.y);
+          n=normalize(n+resolve*(around*(.132*pleat+.076*crease)+along*(.095*crease-.06*pleat)));
+          weather*=1.+resolve*(.042*crease+.071*pleat-.12*max(tension.x,tension.y)+.228*grainEdge);
+          float head=clamp((objP.y+14.)/36.,.0,1.);
+          weather*=.943+.079*head+.028*sin(6.283185*turn.y+.89);
+        }
         leaf=.12;
         rough=.89;
       }
@@ -473,8 +572,14 @@ void main(){
         col*=vec3(.76,.708,.61);
         rough+=.131;
       }
-      if(id>4.5&&id<5.5){
-        col*=vec3(.88,.51,.47);
+      // 燈映在艙壁和窗框，甲板上的身影仍能擋住它。
+      if(objP.y< -21.&&objP.y> -34.&&abs(objP.z)<37.){
+        vec4 loc=cabin(objP.z);
+        vec2 dist=abs(objP.xz-vec2(0.,loc.x))-.5*loc.yz;
+        float ratio=loc.x/49.;
+        float alt=-31.98+3.21*sq(ratio)+.86*sq(sq(ratio))+.53*loc.w;
+        float glow=1./(1.+2.41*dot(max(dist,vec2(0.)),max(dist,vec2(0.)))+.73*sq(objP.y-alt));
+        lamps+=vec3(.436,.163,.043)*(col+.077)*glow;
       }
     #endif
     #ifdef HYDRAULIC
@@ -503,7 +608,13 @@ void main(){
     vec3 silk=mix(vec3(.48,.066,.008),vec3(3.38,1.09,.224),wick)*fold;
     lit=mix(silk,lit,clay);
   }
-  if(id>4.5&&id<5.5) lit=mix(col*vec3(3.1,2.3,1.45),lit,clay);
+  if(id>4.5&&id<5.5){
+    #ifdef RIGGING
+      lit=mix(salon(objP,n,p,col),lit,clay);
+    #else
+      lit=mix(col*vec3(3.1,2.3,1.45),lit,clay);
+    #endif
+  }
   gl_FragColor=vec4(film(scatter(lit,p)),1.);
 }
 `;
@@ -703,6 +814,19 @@ export function sunlight(layer, env, fine) {
     uniforms.probes={value:volume};
     uniforms.skyStrength={value:1};
     env.onDispose(()=>volume.dispose());
+  }
+  const reflections=env.assets?.getImage?.('reflections');
+  if(fine&&reflections?.img&&reflections.width===768&&reflections.height===2304&&renderer.capabilities.maxTextureSize>=2304){
+    const cube=new T.Texture(reflections.img);
+    cube.flipY=false;
+    cube.colorSpace=T.NoColorSpace;
+    cube.minFilter=cube.magFilter=T.LinearFilter;
+    cube.generateMipmaps=false;
+    cube.needsUpdate=true;
+    defines.POLISH=1;
+    uniforms.reflections={value:cube};
+    uniforms.polish={value:1};
+    env.onDispose(()=>cube.dispose());
   }
   const build=(vertexShader,fragmentShader,extra={})=>new T.ShaderMaterial({
     uniforms,defines,vertexShader,fragmentShader,...extra
