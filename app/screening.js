@@ -34,6 +34,7 @@ export function mountScreening(container, app, meta, start, signal) {
       </div>
       <div class="screening-tools">
         <select class="filter-select hidden" aria-label="跳至分鏡" id="screening-scene"></select>
+        <select class="filter-select hidden" aria-label="影片畫質" title="切換畫質，保留播放位置" id="screening-quality"></select>
         <button class="btn hidden" id="screening-cc" type="button" aria-pressed="false" title="切換繁體中文字幕 (C)">繁中字幕</button>
         <a class="btn" id="screening-theater">回到劇院</a>
         <a class="btn btn-primary" id="screening-study">看這一鏡的幕後</a>
@@ -47,20 +48,47 @@ export function mountScreening(container, app, meta, start, signal) {
   const video = q('video');
   const cc = q('#screening-cc');
   const select = q('#screening-scene');
+  const quality = q('#screening-quality');
   const theater = q('#screening-theater');
   const study = q('#screening-study');
   const error = q('#screening-error');
   const status = q('#screening-status');
   const save = q('#screening-save');
   const link = q('#screening-subs');
-  const file = `${meta.id}-${film.height}p${film.fps}`;
+  const versions = film.hd ? [film.hd, film] : [film];
+  const label = version => Math.min(version.width, version.height) + 'p' + version.fps;
+  const small = matchMedia('(max-width: 680px), (pointer: coarse) and (max-height: 540px)').matches;
+  const network = navigator.connection;
+  const limited = network?.saveData || ['slow-2g', '2g', '3g'].includes(network?.effectiveType);
+  let current = small || limited ? film : versions[0];
   q('#screening-title').textContent = meta.title;
-  q('.player-title-meta').textContent = `流暢播放 · ${formatDuration(duration)} · ${film.height}p${film.fps}`;
-  save.href = asset(film.src);
-  save.download = file + '.mp4';
-  save.textContent += ` · ${(film.bytes / 1e6).toFixed(1)} MB`;
-  video.width = film.width;
-  video.height = film.height;
+  if (versions.length > 1) {
+    quality.replaceChildren(...versions.map(v => new Option(label(v), label(v))));
+    quality.classList.remove('hidden');
+    q('#screening-error span').textContent = '暫時無法播放。可以切換畫質、重試、下載 MP4 或切回劇院。';
+  }
+  // 手記只在按下連結時下載，不參與場景預載和畫質切換。
+  if (meta.booklet) {
+    const { file, title, version } = meta.booklet;
+    const book = document.createElement('a');
+    book.id = 'screening-book';
+    book.href = './docs/cinematics/' + encodeURIComponent(file) + '?v=' + encodeURIComponent(version);
+    book.download = meta.title + '-' + title + '.pdf';
+    book.textContent = '下載' + title + ' PDF';
+    q('.screening-note').append(book);
+  }
+  function describe() {
+    const size = label(current), file = meta.id + '-' + size;
+    quality.value = size;
+    q('.player-title-meta').textContent = `流暢播放 · ${formatDuration(duration)} · ${size}`;
+    save.href = asset(current.src);
+    save.download = file + '.mp4';
+    save.textContent = `下載 MP4 · ${(current.bytes / 1e6).toFixed(1)} MB`;
+    link.download = file + '.zh-Hant.vtt';
+    video.width = current.width;
+    video.height = current.height;
+  }
+  describe();
   video.setAttribute('aria-label', meta.title);
   q('.screening').style.setProperty('--screen-ratio', film.width / film.height);
   if (meta.posterSrc && !start) video.poster = base + meta.posterSrc + '?v=' + app.getVideoCacheKey(meta);
@@ -121,7 +149,6 @@ export function mountScreening(container, app, meta, start, signal) {
   if (film.captions) {
     let track = addTrack('captions', film.captions, '繁體中文');
     link.href = track.src;
-    link.download = file + '.zh-Hant.vtt';
     cc.classList.remove('hidden');
     link.classList.remove('hidden');
     const syncCC = () => cc.setAttribute('aria-pressed', String(track.track.mode === 'showing'));
@@ -155,47 +182,71 @@ export function mountScreening(container, app, meta, start, signal) {
   }
   // 先試取一個位元組。若伺服器忽略 Range（例如 python -m http.server），
   // 原生播放器的 seekable 可能永遠是 0。沿用這次回應建立本機播放網址，避免再抓整份。
-  let localUrl;
+  let localUrl, request, resume = false;
+  function releaseSource() {
+    request?.abort();
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    if (localUrl) URL.revokeObjectURL(localUrl);
+    localUrl = null;
+  }
   function failed() {
     status.classList.add('hidden');
     error.classList.remove('hidden');
   }
   async function open(src) {
+    request = new AbortController();
+    const loading = request.signal;
     error.classList.add('hidden');
     status.classList.remove('hidden');
     status.textContent = '正在開啟影片…';
     try {
-      const response = await fetch(src, { headers: { Range: 'bytes=0-0' }, signal });
-      if (signal.aborted) return;
+      const response = await fetch(src, { headers: { Range: 'bytes=0-0' }, signal: loading });
+      if (loading.aborted) return;
       if (response.status === 200) {
-        status.textContent = `這台伺服器需要先載入整部影片（${(film.bytes / 1e6).toFixed(1)} MB），完成後就能跳到指定鏡頭。`;
+        status.textContent = `這台伺服器需要先載入整部影片（${(current.bytes / 1e6).toFixed(1)} MB），完成後就能跳到指定鏡頭。`;
         const body = await response.blob();
-        if (signal.aborted) return;
-        if (localUrl) URL.revokeObjectURL(localUrl);
+        if (loading.aborted) return;
         localUrl = URL.createObjectURL(body);
         video.src = localUrl;
       } else {
         await response.body?.cancel();
-        if (signal.aborted) return;
+        if (loading.aborted) return;
         if (!response.ok && response.status !== 416) return failed();
         video.src = src;
       }
       status.classList.add('hidden');
+      if (resume) {
+        resume = false;
+        video.play().catch(e => {
+          if (!loading.aborted && e.name === 'NotAllowedError') app.showToast('畫質已切換，請按播放繼續。');
+        });
+      }
     } catch {
-      if (!signal.aborted) failed();
+      if (!loading.aborted) failed();
     }
   }
   video.addEventListener('error', failed, { signal });
-  q('#screening-retry').onclick = () => {
+  // 共用同一個 video 和字幕軌。重載前保存時間與倍速，快速切換時只接受最新請求。
+  function change(next, retry = false) {
     pending = time();
-    open(save.href + '&retry=' + Date.now());
+    resume ||= !video.paused && !video.ended && !video.error;
+    video.defaultPlaybackRate = video.playbackRate;
+    if (pending) video.removeAttribute('poster');
+    releaseSource();
+    current = next;
+    describe();
+    open(save.href + (retry ? '&retry=' + Date.now() : ''));
+  }
+  quality.onchange = () => {
+    const next = versions.find(v => label(v) === quality.value);
+    if (next && next !== current) change(next);
   };
+  q('#screening-retry').onclick = () => change(current, true);
   signal.addEventListener('abort', () => {
-    video.pause();
+    releaseSource();
     video.replaceChildren();
-    video.removeAttribute('src');
-    video.load();
-    if (localUrl) URL.revokeObjectURL(localUrl);
     container.replaceChildren();
   }, { once: true });
   sync();

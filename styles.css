@@ -2180,6 +2180,7 @@ code, pre {
 .card-head-row:has(.card-screening) { align-items: center; flex-wrap: wrap; }
 .card-head-row:has(.card-screening) .card-title { margin-right: auto; }
 .screening {
+  container: screening / inline-size;
   width: min(100%, 1450px, max(690px, (100svh - 260px) * var(--screen-ratio)));
   margin-inline: auto;
 }
@@ -2236,6 +2237,42 @@ code, pre {
   }
   #screening-theater { margin-left: 0; }
 }
+/* 雙畫質選單跟著畫框寬度換行。短螢幕也能把分鏡和兩個劇院入口排好。 */
+@container screening (max-width: 740px) {
+  .screening-tools:has(#screening-quality:not(.hidden)) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .screening-tools:has(#screening-quality:not(.hidden)) :is(#screening-scene, #screening-theater, #screening-study) {
+    grid-column: span 2;
+    margin-left: 0;
+  }
+}
+@container screening (max-width: 545px) {
+  .screening-tools:has(#screening-quality:not(.hidden)) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .screening-tools:has(#screening-quality:not(.hidden)) :is(#screening-theater, #screening-study) {
+    grid-column: auto;
+  }
+}
+/* 有手記的影片，把兩個下載連結放在一起，留出觸控範圍。 */
+.screening-note:has(#screening-book) { justify-content: flex-start; gap: 0 24px; }
+.screening-note:has(#screening-book) span { margin-right: auto; }
+.screening-note:has(#screening-book) a { display: inline-flex; align-items: center; min-height: 36px; }
+@container screening (max-width: 495px) {
+  .screening-note:has(#screening-book) span { flex-basis: 100%; }
+  .screening-note:has(#screening-book) a { min-height: 44px; }
+}
 @media (max-height: 520px) and (orientation: landscape) {
-  .screening { width: min(100%, 88svh * var(--screen-ratio)); }
+  /* 先讓整幅影片和原生控制列落在導覽列下方。標題與工具仍可捲動使用。 */
+  .main-content:has(.screening) { padding-top: 4px; }
+  .screening { display: flex; flex-direction: column; width: min(100%, 890px); }
+  #screening-video:not(:fullscreen) {
+    order: -2;
+    align-self: center;
+    width: min(100%, (100svh - 80px - env(safe-area-inset-bottom)) * var(--screen-ratio));
+    margin-bottom: 14px;
+  }
+  #screening-error, #screening-status { order: -1; margin-block: 0 14px; }
 }

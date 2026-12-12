@@ -13,7 +13,7 @@ import { createRenderSession } from '../engine/render-session.js';
 import { FONT_FAMILIES } from '../engine/components.js';
 import { exportToSRT, getActiveSubtitle } from '../engine/subtitles.js';
 import { StudyPanel } from './study.js?v=20261213-1';
-import { mountScreening, screeningPath } from './screening.js?v=20261212-7';
+import { mountScreening, screeningPath } from './screening.js?v=20261213-2';
 import { getTheme } from '../engine/themes.js';
 
 const STATUS_LABELS = {

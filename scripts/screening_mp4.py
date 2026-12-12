@@ -65,18 +65,31 @@ def inspect(path, meta, scale):
     return stats
 
 
-def transcode(source, output, size, bitrate):
+def transcode(source, output, size, bitrate, *, detailed=False):
     # 分析整部片的動作，把更多位元分給雨絲與泡沫。每兩秒至少有一格可供跳轉。
     # animation 預設會倍增參考影格數。在 720p60 下限制為五格，避免要求 H.264 Level 5。
+    full = max(size) > 1280
+    opts = ["-preset", "veryslow" if detailed else "slow", "-tune", "animation"]
+    if detailed:
+        opts += ["-x264-params", "rc-lookahead=96:merange=32"]
+    maxrate, bufsize = bitrate*4, bitrate*6
+    if full:
+        # 1920 × 1080、60 fps 每秒最多用到 489,600 個巨集區塊。高階規格 4.2 下留四個參考畫面。
+        maxrate, bufsize = min(maxrate, 40000), min(bufsize, 48000)
+        opts += ["-level:v", "4.2"]
+    elif detailed:
+        maxrate, bufsize = min(maxrate, 24000), min(bufsize, 30000)
     for n in (1, 2):
-        print(f"網站播放檔　第 {n} 遍", flush=True)
+        print(f"{size[0]} × {size[1]} 網站播放檔　第 {n} 遍", flush=True)
         command = [
             "ffmpeg", "-nostdin", "-loglevel", "error", "-xerror", "-i", str(source),
             "-map", "0:v:0", "-map_metadata", "-1", "-map_chapters", "-1",
-            "-vf", f"scale={size[0]}:{size[1]}:flags=lanczos", "-c:v", "libx264",
-            "-preset", "slow", "-tune", "animation", "-refs", "5", "-bf", "4",
-            "-b:v", f"{bitrate}k", "-maxrate", f"{bitrate*4}k",
-            "-bufsize", f"{bitrate*6}k", "-force_key_frames", "expr:gte(t,n_forced*2)",
+            "-vf", f"scale={size[0]}:{size[1]}:flags=lanczos,"
+                   "setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709",
+            "-c:v", "libx264",
+            *opts, "-refs", "4" if full else "5", "-bf", "4",
+            "-b:v", f"{bitrate}k", "-maxrate", f"{maxrate}k",
+            "-bufsize", f"{bufsize}k", "-force_key_frames", "expr:gte(t,n_forced*2)",
             "-pass", str(n), "-passlogfile", str(output.with_suffix(".pass")),
             "-fps_mode", "passthrough", "-pix_fmt", "yuv420p",
             "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
@@ -117,7 +130,13 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--bitrate", type=int, default=3600, help="網站版全片平均視訊位元率，單位 kb/s")
     mode.add_argument("--offline", type=Path, help="只製作原畫質離線 MP4，指定新檔名，不更改網站")
+    parser.add_argument("--hd-bitrate", type=int, help="另做 1080p 網站版，指定平均視訊位元率 kb/s")
+    parser.add_argument("--detailed", action="store_true", help="網站版加長動作搜尋和預讀，適合密集材質與長鏡頭")
     args = parser.parse_args()
+    if args.offline and (args.hd_bitrate is not None or args.detailed):
+        parser.error("--hd-bitrate 和 --detailed 僅供網站版使用")
+    if args.hd_bitrate is not None and not (args.bitrate < args.hd_bitrate <= 40000):
+        parser.error("請將 1080p 平均位元率設為高於 720p 且不超過 40000 kb/s")
     source = (REPO_ROOT / args.input).resolve()
     if not (source.is_relative_to(REPO_ROOT) and source.is_file() and source.suffix.lower() == ".mp4"):
         parser.error("請指定儲存庫中的 MP4")
@@ -129,7 +148,9 @@ def main():
     media = root / "media"
     if not media.resolve().is_relative_to(root.resolve()):
         parser.error("請將播放檔保留在影片目錄內")
-    if meta["id"] != args.video or source == (media / "screening.mp4").resolve():
+    if args.hd_bitrate and (sorted([meta["width"], meta["height"]]) != [1080, 1920] or meta["fps"] > 60):
+        parser.error("雙畫質請使用 1920 × 1080 或 1080 × 1920 的原生影片，每秒至多 60 格")
+    if meta["id"] != args.video or source in {(media / f).resolve() for f in ("screening.mp4", "screening-1080.mp4")}:
         parser.error("無效的影片或與輸出重名")
     scale = min(1, 1280 / max(meta["width"], meta["height"]))
     size = [math.floor(meta[key] * scale / 2 + 0.5) * 2 for key in ("width", "height")]
@@ -165,13 +186,24 @@ def main():
                 files.append(Path(tmp, filename))
                 files[-1].write_text(webvtt(rows, meta["duration"], field), encoding="utf-8")
                 info[name] = "media/" + filename
-        transcode(source, movie, size, args.bitrate)
-        stats = inspect(movie, meta, scale)
-        if stream_hash(source, audio_only=True) != stream_hash(movie, audio_only=True):
-            raise ValueError("輸出音軌與原生檔不同")
-        if stats["bytes"] >= 100 * 1024 * 1024:
-            raise ValueError("超過 GitHub 單檔大小限制，請降低位元率")
-        info.update(bytes=stats["bytes"], version=media_version(files))
+        original = stream_hash(source, audio_only=True)
+
+        def encode(path, track, factor, bitrate):
+            transcode(source, path, [track["width"], track["height"]], bitrate, detailed=args.detailed)
+            stats = inspect(path, meta, factor)
+            if original != stream_hash(path, audio_only=True):
+                raise ValueError(f"{path.name} 音軌與原生檔不同")
+            if stats["bytes"] >= 100 * 1024 * 1024:
+                raise ValueError(f"{path.name} 超過 GitHub 單檔大小限制，請降低位元率")
+            track["bytes"] = stats["bytes"]
+
+        encode(movie, info, scale, args.bitrate)
+        if args.hd_bitrate:
+            hd = Path(tmp, "screening-1080.mp4")
+            info["hd"] = dict(src="media/" + hd.name, width=meta["width"], height=meta["height"], fps=meta["fps"])
+            encode(hd, info["hd"], 1, args.hd_bitrate)
+            files.append(hd)
+        info["version"] = media_version(files)
         edits = {p: registration(p, args.video, info) for p in [meta_path, MANIFEST_PATH]}
         for file in files:
             file.replace(media / file.name)

@@ -155,6 +155,15 @@ python3 scripts/verify_cloud_study.py --gl-egl
 python3 scripts/cloud_frames.py --mode camera --width 1280 --out chart 6.85 13.667 27.85 40.75 50.4
 ```
 
+**從同一機位取 4K 劇照。** 設定長邊 3840，主場景每軸取兩倍樣本。第一行保留飛行時的快門效果，第二行用劇院的圖層開關，方便看清快速掠過的機件。每張覆蓋整個畫框，都是獨立的 PNG。影片仍以自己的 1080p60 設定輸出。
+
+```bash
+python3 scripts/cloud_frames.py --gl-egl --width 3840 --sample-grid 2 --out stills-4k 16.08333333333 42.3
+python3 scripts/cloud_frames.py --gl-egl --width 3840 --sample-grid 2 --out details-4k --hide glass 12.08333333333 33.08333333333 42.3
+```
+
+`--hide` 接受 [behind.js](../videos/010-cloud-city/behind.js) 的圖層代號，可重複指定。例如 `--hide town --hide shadows` 可以看城牆下方的原始山形。使用這個選項時，圖片會沿用劇院的幕後模式。
+
 ### 《雲山巨城》的混音與試片
 
 片中原創配樂《引水入雲》共 24 小節。重製會用到 Node.js、NumPy、SciPy 和 FFmpeg。沿用《紙鯨》的取樣讀取器與 [VSCO 2 CE 的 CC0 樂器索引](../videos/009-paper-whale/audio/instruments.json)，只使用單音和打擊取樣。錄音為 Sam Gossner、Simon Dalzell，取樣剪輯為 Elan Hickler / Soundemote。詳見[來源與授權](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e)。
@@ -221,9 +230,25 @@ python3 scripts/verify_screening.py --full
 
 `--bitrate` 指整部片的目標視訊位元率，單位 kb/s。FFmpeg 先分析每一格，再按畫面複雜度分配位元。長邊最多 1280 像素，每兩秒設一個跳轉點，保留原幀率，直接複製 AAC 音軌。重製後以 ffprobe 實際解碼，核對時間戳、影格、尺寸與音軌起訖。若接近 GitHub 單檔大小限制，可在保留原生檔的情況下調低位元率再試。
 
-- `screening` 欄位同時登錄於 `meta.json`、`videos/manifest.json`。`src`、`captions`、`chapters` 都以該片目錄為基準。三檔內容決定同一個媒體版號。字幕來自 `subtitles.json`，鏡次來自 `video.js` 的 `chapters`，沒有對應資料時省略該軌。畫面或混音有變時，先重算原生檔。
+- `screening` 欄位同時登錄於 `meta.json`、`videos/manifest.json`。`src`、`captions`、`chapters` 都以該片目錄為基準。所有登錄的播放檔與字幕共用同一個媒體版號。字幕來自 `subtitles.json`，鏡次來自 `video.js` 的 `chapters`，沒有對應資料時省略該軌。畫面或混音有變時，先重算原生檔。
 - `#/video/009-paper-whale?watch=1&t=103.55` 可直接停在穿海瞬間。「複製此刻連結」保留秒數。切去即時劇院後即可檢查機位與分軌。
 - 支援 HTTP Range 的伺服器可按播放位置回傳片段。若本機靜態伺服器只給完整檔案，播放器會沿用這次回應建立暫時的本機位址。載入完成再跳轉，離開頁面時釋放。請等「正在開啟影片」提示消失後再試播。
+
+### 同時提供 720p 與 1080p
+
+當原片為 1920 × 1080 或 1080 × 1920、每秒至多 60 格，可以加上 `--hd-bitrate` 另做一份原尺寸的播放檔。以《雲山巨城》的 54 秒航拍為例，畫面裡的簷瓦、纜索和逆光水花很細，適合讓編碼器多花時間追蹤移動中的邊線。兩種尺寸各跑兩遍，音軌均沿用原生檔。
+
+```bash
+python3 scripts/screening_mp4.py --video 010-cloud-city --input renders/010-cloud-city.mp4 \
+  --bitrate 6700 --hd-bitrate 14100 --detailed
+python3 scripts/verify_cloud_screening.py --gl-egl --full
+```
+
+- `--detailed` 會採用較慢的 x264 預設值，把動態搜尋範圍擴到 32 像素，預讀 96 格。1080p60 用 H.264 Level 4.2，上限四個參考影格。網站檔採 BT.709、4:2:0、一般電視範圍。各檔要小於 100 MiB。估算檔案大小時，把視訊和音訊的 kb/s 相加，乘以秒數再除以 8,000，得到約略的 MB，另留封裝及編碼誤差空間。
+- `screening.src` 指向基本版，`screening.hd.src` 指向 `media/screening-1080.mp4`。索引、下載檔名、尺寸和大小跟著選擇的畫質變動。分鏡與字幕共用，兩個 MP4 和兩份 WebVTT 一起決定媒體版號。
+- 桌機優先載入 1080p。窄螢幕、橫拿的小型觸控裝置、開啟節省流量或瀏覽器回報慢速連線時，優先用 720p。只會請求選定的畫質。切換時保留秒數、音量、字幕與倍速。若裝置要求手動啟播，按播放繼續。
+- 若有離線製作手記，可在影片的兩處索引加上 `booklet` 物件。`file` 填 `docs/cinematics/` 下的 PDF 檔名，`title` 填連結名稱，`version` 使用檔案 SHA-256 的前 12 個十六進位字元。放映頁會在觀眾按下下載時才取檔。
+- `verify_cloud_screening.py` 先核對 10 段、21 句字幕、時間戳、色彩及 AAC 封包。接著檢查切換、下載、行動排版、慢速連線、載入中斷和回到幕後的位置。加上 `--full` 會把兩個版本各播放一次。若預覽環境不使用 EGL，可省略 `--gl-egl`。
 
 ## 為影片加入 3D
 

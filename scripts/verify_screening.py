@@ -107,6 +107,7 @@ def check_playback(browser, base, ranges):
         !window.__CODEREEL_APP__.player.renderSession && film.paused && film.playsInline &&
         film.videoWidth===1280 && film.videoHeight===720 && Math.abs(film.duration-180)<.05""")
     assert page.locator("#screening-scene").input_value() == "17"
+    assert not page.is_visible("#screening-quality")
     assert not any("/vendor/three/" in r or "/engine/three.js" in r or ".mp3" in r or
                    re.search(r"/009-paper-whale/.*\.js(?:\?|$)", r) for r in reqs), reqs
     assert len({r for r in reqs if "/engine/audio.js" in r}) <= 1, "載入了多個版號的音訊引擎"
@@ -192,7 +193,7 @@ def check_retry(browser, base):
 def check_touch(browser, base):
     page, errors = setup(browser, mobile=True)
     page.goto(base + "#/", wait_until="domcontentloaded")
-    page.tap(".card-screening")
+    page.tap(f'.card-screening[href="{ROUTE}?watch=1"]')
     ready(page, 0)
     page.tap("#screening-cc")
     page.select_option("#screening-scene", "18")
@@ -224,8 +225,13 @@ def check_full(browser, base):
     page, errors = setup(browser)
     page.goto(base + ROUTE + "?watch=1", wait_until="domcontentloaded")
     ready(page, 0)
+    play_through(page, errors, 30, 41)
+    page.close()
+
+
+def play_through(page, errors, chapters, cues):
     page.click("#screening-cc")
-    page.wait_for_function("() => [...film.textTracks].some(t => t.mode==='showing' && t.cues?.length===41)")
+    page.wait_for_function("n => [...film.textTracks].some(t => t.mode==='showing' && t.cues?.length===n)", arg=cues)
     page.evaluate("""async () => {
         window.seen = { chapters:new Set(), captions:new Set(), stalls:0 };
         for (const track of film.textTracks) {
@@ -247,10 +253,10 @@ def check_full(browser, base):
                 q.totalVideoFrames, q.droppedVideoFrames, seen.stalls];
     }""")
     ended, scenes, captions, seconds, frames, dropped, stalls = stats
-    assert ended and scenes == 30 and captions == 41 and not errors, (stats, errors)
-    print(f"完整播放 {seconds:.2f} 秒，30 鏡、41 句字幕依次出現。瀏覽器回報 {frames} 格，"
+    assert ended and scenes == chapters and captions == cues and not errors, (stats, errors)
+    print(f"完整播放 {seconds:.2f} 秒，{scenes} 鏡、{captions} 句字幕依次出現。瀏覽器回報 {frames} 格，"
           f"掉 {dropped} 格，等候資料 {stalls} 次", flush=True)
-    page.close()
+    return stats
 
 
 def main():

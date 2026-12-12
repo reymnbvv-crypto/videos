@@ -18,6 +18,7 @@ import hashlib
 import http.server
 import io
 import json
+import re
 import shutil
 import socketserver
 import sys
@@ -99,6 +100,20 @@ def validate_screening(vdir, meta, entry):
         elif path.suffix != ".vtt" or not path.read_text(encoding="utf-8").startswith("WEBVTT\n"):
             raise RuntimeError(f"{vdir.name} 的播放檔缺少有效的 WebVTT")
         paths.append(path)
+    if "hd" in info:
+        hd = info["hd"]
+        if (not isinstance(hd, dict) or not isinstance(hd.get("src"), str)
+                or hd.get("fps") != info["fps"]
+                or [hd.get("width"), hd.get("height")] != [meta["width"], meta["height"]]
+                or sorted([hd["width"], hd["height"]]) != [1080, 1920]
+                or hd["width"] <= info["width"] or hd["height"] <= info["height"]):
+            raise RuntimeError(f"{vdir.name} 的 1080p 播放檔尺寸或幀率不符")
+        path = (vdir / hd["src"]).resolve()
+        if (not path.is_relative_to(vdir.resolve()) or not path.is_file() or path in paths
+                or path.suffix != ".mp4" or path.stat().st_size != hd.get("bytes")
+                or not 0 < hd["bytes"] < 100 * 1024 * 1024):
+            raise RuntimeError(f"{vdir.name} 的 1080p 播放檔路徑或大小不符")
+        paths.append(path)
     if info.get("version") != media_version(paths):
         raise RuntimeError(f"{vdir.name} 的網站播放檔版號過期，請重跑 scripts/screening_mp4.py")
 
@@ -159,6 +174,21 @@ def validate_manifest_and_files(target_video_id=None, bgm_map=None):
         if "moduleVersion" in meta or "moduleVersion" in entry:
             update_versions(vid, check=True)
         validate_screening(vdir, meta, entry)
+        booklet = meta.get("booklet")
+        if booklet != entry.get("booklet"):
+            raise RuntimeError(f"{vid} 的製作手記與索引不同步")
+        if booklet is not None:
+            if (not isinstance(booklet, dict) or not isinstance(booklet.get("title"), str)
+                    or not booklet["title"].strip() or not isinstance(booklet.get("file"), str)
+                    or not re.fullmatch(r"[A-Za-z0-9_-]+\.pdf", booklet["file"])):
+                raise RuntimeError(f"{vid} 的製作手記需要標題與 PDF 檔名")
+            docs = REPO_ROOT / "docs/cinematics"
+            file = (docs / booklet["file"]).resolve()
+            if not file.is_relative_to(docs.resolve()) or not file.is_file() or media_version([file]) != booklet.get("version"):
+                raise RuntimeError(f"{vid} 的製作手記遺失或版號不符")
+            with file.open("rb") as data:
+                if data.read(5) != b"%PDF-":
+                    raise RuntimeError(f"{vid} 的製作手記格式錯誤")
         poster = meta.get("posterSrc")
         if poster != entry.get("posterSrc"):
             raise RuntimeError(f"{vid} 的片庫封面路徑與 meta.json 不一致")

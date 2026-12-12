@@ -7,7 +7,7 @@ import { computeVideoCacheKey, fetchWithRetry } from '../engine/assets.js?v=2026
 import { loadBgmCatalog } from '../engine/audio.js?v=20261212-7';
 import { BgmLibraryController } from './bgm-library.js?v=20261212-7';
 import { GalleryController, renderPromptModalContent } from './gallery.js?v=20261212-7';
-import { PlayerController } from './player.js?v=20261213-1';
+import { PlayerController } from './player.js?v=20261213-2';
 
 const STORAGE_KEYS = {
   theme: 'codereel:theme',
