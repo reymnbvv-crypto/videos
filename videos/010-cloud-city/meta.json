@@ -1,9 +1,9 @@
 {
   "id": "010-cloud-city",
-  "moduleVersion": "983165a27168",
+  "moduleVersion": "1ad9f0be2a08",
   "title": "雲山巨城",
   "subtitle": "飛過松林與瀑布，山的另一面藏著一座靠水力運轉的城。",
-  "description": "製作中，無聲航拍沿水輪進入山城，穿越蒸汽貨車下方的拱橋。飛艇港與原創聲音製作中。",
+  "description": "掠過谷口的水輪，穿過渡槽，追著貨廂爬上雲港，再與百米飛艇並行。製作中的無聲預覽。",
   "status": "draft",
   "featured": false,
   "category": "動畫短片",
@@ -20,7 +20,7 @@
   "renderer": "three",
   "fps": 60,
   "duration": 54,
-  "posterTime": 17.8,
+  "posterTime": 16.67,
   "posterSrc": "media/poster.webp",
   "theme": "cinema-dark",
   "hasVoiceover": false,
@@ -34,6 +34,6 @@
   "generation": {
     "model": "Codex",
     "prompt": "以《紙鯨》為製作基準，第一視角航拍穿行於山水仙境中隱藏的東方工業巨城。Three.js 渲染，電影寫實，注意速度過渡與成片的細節。",
-    "notes": "21 個臨水街區、八座水輪、渡槽和山線貨車。Blender 水輪與程序建築在 Three.js 裡共用光影，以第二個水下機位計算倒影。"
+    "notes": "21 個山城街區、八座水輪和八艘飛艇。Blender 模型和程序建築在 Three.js 裡共用光影，航程 2.26 公里。"
   }
 }

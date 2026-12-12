@@ -64,14 +64,17 @@ python3 scripts/cloud_frames.py --width 1920 --out look 4 12.8 16 27.5 33 42.1 5
 
 每次改機位或實景後，另跑下列檢查。它在瀏覽器中建立原生模型，使用正式算圖的 `advance(t)` 和動畫。全長每 1/60 秒量測鏡頭中心至 32 公尺內不透明三角面的距離。樹葉採完整卡片計，遇到水幕、粒子和頂點著色器位移還要人工看抽格。另由 `scripts/rotor_clearance.js` 將實景三角形轉到各主輪局部座標，先用輪寬裁切，再測試剩餘多邊形與轉動圓盤是否相交。這項檢查涵蓋山體、植被和固定建築，機架的動力銜接及齒輪則要看近拍。
 
+`scripts/dock_clearance.js` 在同一次檢查中以氣囊、引擎、艙底、水平翼和尾舵五個矩形範圍掃過各自航道，與實景三角面比對。兩船接近時再以包圍球逐格檢查。這項預檢適用於目前的直線航道，若改為彎道或調整船體尺寸，須同步改動掃掠方式。引風旗、蒸汽和船身陰影另以成片畫面核對。
+
 ```bash
 python3 scripts/verify_valley.py --gl-egl
 ```
 
-`videos/010-cloud-city/models` 內有 Blender 4.3.2 可編輯的場景，網頁僅使用自包含 GLB。要依程式重建才執行下列指令，會重寫同名的 .blend 和 .glb。主軸、副齒輪各用一個原點，在 Blender 編輯時請保留名稱與軸心。材質名稱以數字與底線開頭，對應 `daylight.js` 的材質號。木紋、銅綠、石紋和水痕由 Three.js 著色器加上。若更新模型也要更新載入網址的版本號，再執行 `python3 scripts/version_video.py 010-cloud-city`。
+`videos/010-cloud-city/models` 內有 Blender 4.3.2 可編輯的場景，網頁僅使用自包含 GLB。要依程式重建才執行下列指令，會重寫同名的 .blend 和 .glb。主軸、副齒輪、每部螺旋槳各用一個原點，在 Blender 編輯時請保留名稱與軸心。材質名稱以數字與底線開頭，對應 `daylight.js` 的材質號。木紋、銅綠、石紋和水痕由 Three.js 著色器加上。若更新模型也要更新載入網址的版本號，再執行 `python3 scripts/version_video.py 010-cloud-city`。
 
 ```bash
 blender -b -t 4 --factory-startup -P videos/010-cloud-city/models/watermill.py
+blender -b -t 4 --factory-startup -P videos/010-cloud-city/models/airship.py
 ```
 
 ## 交付有章節的原畫質 MP4

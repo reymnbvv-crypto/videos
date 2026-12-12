@@ -1,6 +1,6 @@
 // 以公尺為單位的清晨日照。所有不透明表面先留在線性空間計算，再加山谷散射與高光肩部。
 import { THREE as T } from '../../engine/three.js';
-import { patina } from './erosion.js?v=983165a27168';
+import { patina } from './erosion.js?v=1ad9f0be2a08';
 
 export const air = /* glsl */`
 uniform sampler2D grain;
@@ -143,7 +143,7 @@ varying vec3 N;
 varying float id;
 varying vec3 objP;
 varying vec3 objN;
-#ifdef HYDRAULIC
+#if defined(HYDRAULIC) || defined(RIGGING)
   uniform vec3 paint;
 #endif
 void main(){
@@ -254,6 +254,40 @@ void main(){
       lamps=vec3(1.35,.502,.111)*lit*inside*max(.0,1.-bars)*(.61+.57*dirt.g)*fade;
       o*=mix(.89,.33,inside*shutter*.96);
     }
+    #ifdef HATCH
+      // 貨廂內兩列暖色檢修燈。投在木箱和衣料上，也要保留朱漆下面的反光。
+      vec3 v=vec3(abs(objP.x),objP.y,objP.z);
+      vec3 L=vec3(4.34,5.84,4.47)-v;
+      float f=1./(1.+dot(L,L)*.206);
+      float inside=smoothstep(-1.9,1.,v.y)*(1.-smoothstep(6.61,8.3,v.y));
+      lamps+=vec3(1.42,.81,.39)*col*(.22+f*1.617)*(.21+.79*inside);
+      lamps+=vec3(.048,.021,.009)*inside*f;
+    #endif
+    #ifdef RIGGING
+      if(id>5.5&&id<6.5) {
+        if(col.r>col.g*4.3&&col.b<.096)col=paint*mix(.64,1.31,sat(col.r*1.36));
+        vec2 cloth=vec2(objP.z,objP.y+.42*objP.x);
+        vec4 nap=texture(grain,cloth*vec2(.31,.94));
+        vec4 stain=texture(grain,cloth*vec2(.083,.021)+.064*nap.ar);
+        vec2 turn=cloth*vec2(.165,.182);
+        vec2 seam=abs(fract(turn+.5)-.5);
+        float resolve=1.-smoothstep(.023,.118,length(fwidth(turn)));
+        float hem=1.-smoothstep(.002,.017,min(seam.x,seam.y));
+        float band=.19*smoothstep(.44,.76,stain.a+nap.g*.16);
+        col=mix(col,vec3(.284,.155,.073),band);
+        weather=(.534+.226*nap.a+.147*fine.b+.191*(dirt.r-.5)+.31*(stain.r-.5));
+        weather*=(.66+.36*smoothstep(-18.,21.,objP.y))*(1.-resolve*hem*.29);
+        leaf=.12;
+        rough=.89;
+      }
+      if(id>1.5&&id<2.5) {
+        col*=vec3(.76,.708,.61);
+        rough+=.131;
+      }
+      if(id>4.5&&id<5.5){
+        col*=vec3(.88,.51,.47);
+      }
+    #endif
     #ifdef HYDRAULIC
       float rim=smoothstep(54.,66.,length(objP.xy));
       float damp=sat(.21+.55*rim+(.19-dirt.r*.48));
@@ -339,6 +373,8 @@ export function sunlight(layer, env, fine) {
   const solid=build(solidVert,solidFrag,{vertexColors:true,side:T.DoubleSide});
   const hydraulic=(color)=>build(solidVert,solidFrag,{vertexColors:true,defines:{...defines,HYDRAULIC:1},
     uniforms:{...uniforms,paint:{value:new T.Color(color)}},side:T.DoubleSide});
+  const fabric=(color)=>build(solidVert,solidFrag,{vertexColors:true,defines:{...defines,RIGGING:1},
+    uniforms:{...uniforms,paint:{value:new T.Color(color)}},side:T.DoubleSide});
   const sky=new T.Mesh(new T.BoxGeometry(2,2,2),build(skyVert,skyFrag,{side:T.BackSide,depthWrite:false}));
   sky.frustumCulled=false;sky.renderOrder=500;scene.add(sky);
   const shadow=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false});
@@ -391,5 +427,5 @@ export function sunlight(layer, env, fine) {
     detail.dispose();
     target.dispose();shadow.dispose();maps.noise.dispose();maps.rock.dispose();
   });
-  return {uniforms,defines,build,rock,solid,hydraulic,sky,bake,sun,moving,update};
+  return {uniforms,defines,build,rock,solid,hydraulic,fabric,sky,bake,sun,moving,update};
 }

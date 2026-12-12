@@ -1,7 +1,7 @@
 import { THREE as T } from '../../engine/three.js';
-import { mills, tide } from './layout.js?v=983165a27168';
-import { foundry } from './model.js?v=983165a27168';
-import { Block } from './masonry.js?v=983165a27168';
+import { mills, tide } from './layout.js?v=1ad9f0be2a08';
+import { foundry } from './model.js?v=1ad9f0be2a08';
+import { Block } from './masonry.js?v=1ad9f0be2a08';
 
 // 主軸穿過兩道牌架。前架用較瘦的鐵肋，以免遮住正面的副齒輪。
 function buildFrame(world,root,light,i,omega,bottom,fine) {

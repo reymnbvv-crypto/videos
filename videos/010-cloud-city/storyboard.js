@@ -1,9 +1,9 @@
 // 比例分鏡也用實際的透視相機。刻意省略細部，先讀輪廓、遠近、遮擋與飛行方向。
 import { THREE as T, createThreeLayer } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { Block, value } from './masonry.js?v=983165a27168';
-import { pilot } from './flight.js?v=983165a27168';
-import { ridges, wards, mills, lift, viaduct, isles, fleet, voyage, tide, cataracts } from './layout.js?v=983165a27168';
+import { Block, value } from './masonry.js?v=1ad9f0be2a08';
+import { pilot } from './flight.js?v=1ad9f0be2a08';
+import { ridges, wards, mills, lift, cageHeight, viaduct, isles, fleet, voyage, tide, cataracts } from './layout.js?v=1ad9f0be2a08';
 
 const red=0xca5832, ink=0x21404a, copper=0xc3945e, stone=0x977e6b;
 const tau=Math.PI*2;
@@ -82,7 +82,7 @@ export function blockout(root) {
     const z=-1257-48*k;
     terrain.box(334,112,z,14,331,16,ink);
     terrain.box(318,310,z,6,52,6,red);
-    terrain.beam([318,331,z],[301,342,z],3,3,copper);
+    terrain.beam([318,331,z],[303,342,z],3,3,copper);
   }
   const [lx,lz,lh]=lift;
   terrain.box(lx,(lh+tide)/2,lz,14,lh-tide,13,red);
@@ -113,9 +113,9 @@ export function blockout(root) {
   const cage=new Block();
   cage.box(0,0,0,11,14,10,copper);
   cage.box(0,6,0,13,2,12,ink);
-  const hoist=add(cage,lx-13,215,lz+6);
+  const hoist=add(cage,lx-8,215,lz+9,lift[3]);
   return t=>{
-    hoist.position.y=136+(t-29)*5;
+    hoist.position.y=cageHeight(t)+6;
     wheels.forEach((w,i)=>w.rotation.z=t*mills[i][5]);
     ships.forEach((ship,i)=>{
       const [x,y,z,a]=voyage(i,t);
