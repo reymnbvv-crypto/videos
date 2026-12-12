@@ -98,19 +98,49 @@ def gores(b, fine):
             gore(angle, .062, 'fringe', .156)
             gore(angle, .027, 'oldgold', .214)
     for sign in (-1, 1):
-        # 首尾的承力帽。
-        b.turn(O, [(7.63, sign*66.04), (6.71, sign*68.41), (5.22, sign*70.1),
-                   (4.28, sign*70.92), (4.08, sign*71.68), (1.9, sign*72.19), (.12, sign*72.44)],
-               36, 'bronze')
-        b.rod(Z*(sign*70.95), Z*(sign*71.53), 4.63, 'gold', 32)
-        b.rod(Z*(sign*71.7), Z*(sign*72.61), 2.76, 'iron', 18, 1.56)
-        b.rod(Z*(sign*72.57), Z*(sign*74.69), 1.29, 'gold', 12, .119)
-        if fine:
-            for i in range(16):
-                a = tau*i/16
-                b.cable([shape(a, sign*62, .71), shape(a, sign*66, .84),
-                         radial(a)*5+Z*(69.92*sign), radial(a)*3.71+Z*(71.89*sign)],
-                        .184, 'oldgold', 5)
+        pressure_head(b, sign, fine)
+
+
+def pressure_head(b, sign, fine):
+    # 首尾的承力帽以分瓣銅板包住繫索。退火的底板、鉚釘、密封圈與風向錐分件車製。
+    axis = Z*sign
+    n = 96 if fine else 28
+    profile = [(7.63, 66.04), (7.46, 66.8), (7.12, 67.74), (6.71, 68.41),
+               (6.21, 69.11), (5.56, 69.87), (4.97, 70.43), (4.31, 70.96),
+               (4.08, 71.34), (3.81, 71.62), (1.86, 72.22), (.12, 72.44)]
+    b.turn(O, profile, n, 'bronze', axis=axis, smooth=True)
+    b.turn(O, [(4.34, 70.96), (4.66, 71.04), (4.73, 71.24), (4.65, 71.43),
+               (4.29, 71.56), (4.13, 71.59), (2.69, 72.06)], n, 'abalone', axis=axis, smooth=True)
+    b.turn(O, [(2.76, 71.87), (2.84, 72.1), (2.53, 72.34), (1.89, 72.62),
+               (1.21, 72.73), (.34, 72.76)], n//2, 'iron', axis=axis, smooth=True)
+    b.turn(O, [(1.27, 72.51), (1.25, 72.81), (.94, 73.41), (.41, 74.21),
+               (.15, 74.66), (.019, 74.71)], n//2, 'oldgold', axis=axis, smooth=True)
+    if not fine:
+        b.rim(4.11, 4.79, 71.4, .31, 'gold', segments=n, axis=axis)
+        return
+    for inner, outer, z, width, metal in [
+        (7.19, 7.68, 66.66, .48, 'copper'), (7.46, 7.79, 66.75, .12, 'gold'),
+        (6.53, 6.95, 68.31, .27, 'oldgold'), (5.76, 6.16, 69.51, .18, 'copper'),
+        (4.59, 4.83, 71.03, .17, 'gold'), (4.28, 4.72, 71.5, .17, 'gold'),
+        (3.82, 4.07, 71.74, .12, 'oldgold'), (2.5, 2.87, 72.1, .24, 'oldgold'),
+        (1.38, 1.89, 72.63, .18, 'bronze'), (1.02, 1.28, 72.91, .14, 'gold')]:
+        b.rim(inner, outer, z, width, metal, .038, n if outer>4 else n//2, axis=axis)
+    for i in range(16):
+        a = tau*i/16
+        d = radial(a)
+        b.cable([shape(a, sign*62, .71), shape(a, sign*66, .84),
+                 d*7.82+axis*66.59, d*7.14+axis*68.31, d*6.06+axis*69.57,
+                 d*4.91+axis*70.71, d*4.59+axis*70.98], .097, 'oldgold', 6)
+        p = d*4.72+axis*71.26
+        b.rod(p-d*.087,p+d*.23,.116,'iron',6)
+        p = radial(a+pi/16)*3.38+axis*71.96
+        b.rod(p-axis*.27, p+axis*.12, .166, 'gold', 6)
+        b.beam(axis*72.12+d*2.79,axis*71.72+d*4.18,.147,.147,'copper',side=axis)
+        for rr, zz in [(7.64,66.53),(6.92,68.32),(5.96,69.53)]:
+            p = rr*d+zz*axis
+            b.rod(p-d*.19,p+d*.21,.132,'bronze',6)
+        p = d*2.35+axis*72.43
+        b.beam(p+d*.18-axis*.09,p-d*.32+axis*.16,.14,.13,'oldgold',side=axis)
 
 
 def crest(b, sign, fine):

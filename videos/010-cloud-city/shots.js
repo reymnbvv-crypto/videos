@@ -8,7 +8,7 @@ export const chapters=[
   [27,'arch','橋下','高速穿越','穿過陰影後，前方的天空重新出現。','穿越時留下明亮的出口當作視線參照。','aqueduct.js','arch'],
   [30,'lift','往上走的貨','仰角爬升','沿著水輪和升降機向上攀升，追上運送木箱的朱紅貨廂。','在最低點前就開始仰望，讓上升與前進連成一道弧線。','harbour.js','updraft'],
   [37,'hull','並飛','空中跟拍','越過飛艇港，巨大的船腹遮住一角天空。','用纜繩、船艙和後方移動的山壁交代船身長度。','fleet.js','airships'],
-  [45,'isles','雲上還有山','廣角轉向','離開空港，山脈間多出幾座底部透光的島。遠方還有一座城。','收尾時仍向前滑行，前景讓開才看清雲中的島。','flight.js','pilot'],
+  [45,'isles','雲上還有山','廣角轉向','離開空港，浮島上的道觀從山霧間現身。岩根下銅環轉動，遠處還有一座城。','收尾時仍向前滑行，前景讓開才看清雲中的島。','islands.js','sanctuaries'],
 ].map(([start,id,title,lens,action,lesson,file,symbol],i,list)=>({
   id,title,start,end:list[i+1]?.[0]??54,lens,action,lesson,file,symbol
 }));

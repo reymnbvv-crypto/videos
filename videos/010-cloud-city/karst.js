@@ -1,7 +1,7 @@
 import { createPRNG, smoothstep } from '../../engine/core.js';
-import { Block, value } from './masonry.js?v=34975a2c6745';
-import { ridges, isles, wards, mills, tide, cataracts } from './layout.js?v=34975a2c6745';
-import { fbm, noise } from './erosion.js?v=34975a2c6745';
+import { Block, value } from './masonry.js?v=9413a5367f1b';
+import { ridges, wards, mills, tide, cataracts } from './layout.js?v=9413a5367f1b';
+import { fbm, noise } from './erosion.js?v=9413a5367f1b';
 
 const tau=2*Math.PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -155,26 +155,6 @@ export function stoneForest(root,lighting,fine) {
   for (let i=0;i<wards.length;i++){
     const [x,z,h,rx,rz]=wards[i];
     add([x,h-8,z,rx*1.04,rz*1.04,.22],300+i,true);
-  }
-  for (let i=0;i<isles.length;i++) {
-    const [x,y,z,r,h]=isles[i];
-    const b=new Block();
-    const rand=createPRNG(770+i);
-    // 風蝕之後的錐形岩根，朝下逐漸分岔。
-    for(let j=0;j<11;j++){
-      const a=tau*j/11;
-      const d=j===0?0:r*(.36+rand()*.58), len=j===0?h:h*(.21+rand()*.58);
-      const radius=j===0?r:r*(.17+rand()*.28);
-      const cx=x+d*Math.sin(a),cz=z+d*Math.cos(a);
-      b.grid(33,22,(u,v)=>{
-        const edge=Math.max(0,1-Math.max(0,(v-.85)/.15)**2);
-        const sn=Math.sin(tau*u),cs=Math.cos(tau*u);
-        const rr=radius*(.03+v**1.38)*edge*(1+.22*fbm(sn*2.81+v,cs*2+.5*v));
-        return [cx+rr*sn, y+len*(v-1)+radius*.11*fbm(sn*3,cs*4),cz+rr*cs];
-      },(u,v)=>value(v>.93?0x465630:0x686e6a,.39+.45*v+.21*rand()),false,true);
-    }
-    const mesh=b.mesh(lighting.rock);
-    root.add(mesh);parcels.push({mesh,key:400+i,anchor:[x,y,z,r,r,1]});
   }
   return parcels;
 }

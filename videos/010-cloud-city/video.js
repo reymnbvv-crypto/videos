@@ -1,21 +1,22 @@
 import { THREE as T, createThreeLayer } from '../../engine/three.js?v=20261213-1';
-import { showStudy } from './behind.js?v=34975a2c6745';
-export { study } from './behind.js?v=34975a2c6745';
-import { atmosphere } from './atmosphere.js?v=34975a2c6745';
-import { forest } from './pines.js?v=34975a2c6745';
-import { skeins } from './cranes.js?v=34975a2c6745';
-import { pilot } from './flight.js?v=34975a2c6745';
-import { sunlight } from './daylight.js?v=34975a2c6745';
-import { stoneForest } from './karst.js?v=34975a2c6745';
-import { harbour } from './harbour.js?v=34975a2c6745';
-import { airships } from './fleet.js?v=34975a2c6745';
-import { shipping } from './shipping.js?v=34975a2c6745';
-import { aqueduct, freight } from './aqueduct.js?v=34975a2c6745';
-import { workshops, skyroads } from './workshops.js?v=34975a2c6745';
-import { metropolis } from './city.js?v=34975a2c6745';
-import { waterworks } from './mill.js?v=34975a2c6745';
-import { river } from './cascade.js?v=34975a2c6745';
-export { chapters } from './shots.js?v=34975a2c6745';
+import { showStudy } from './behind.js?v=9413a5367f1b';
+export { study } from './behind.js?v=9413a5367f1b';
+import { atmosphere } from './atmosphere.js?v=9413a5367f1b';
+import { forest } from './pines.js?v=9413a5367f1b';
+import { sanctuaries } from './islands.js?v=9413a5367f1b';
+import { skeins } from './cranes.js?v=9413a5367f1b';
+import { pilot } from './flight.js?v=9413a5367f1b';
+import { sunlight } from './daylight.js?v=9413a5367f1b';
+import { stoneForest } from './karst.js?v=9413a5367f1b';
+import { harbour } from './harbour.js?v=9413a5367f1b';
+import { airships } from './fleet.js?v=9413a5367f1b';
+import { shipping } from './shipping.js?v=9413a5367f1b';
+import { aqueduct, freight } from './aqueduct.js?v=9413a5367f1b';
+import { workshops, skyroads } from './workshops.js?v=9413a5367f1b';
+import { metropolis } from './city.js?v=9413a5367f1b';
+import { waterworks } from './mill.js?v=9413a5367f1b';
+import { river } from './cascade.js?v=9413a5367f1b';
+export { chapters } from './shots.js?v=9413a5367f1b';
 // 極近的棘爪、窗鈴和水珠另留給播放器。距離、長尾與都卜勒聲已隨三條分軌輸出。
 export const audioCues=[
   {at:9.968,sfx:'pop',gain:.024,pitch:1.41},
@@ -50,7 +51,8 @@ export async function setup(env){
   const plants=workshops(world,water,town,light,fine);
   const port=harbour(world,water,light,fine);
   const boats=shipping(water,light);
-  const grove=forest(mountains,world,light,fine,town.trees);
+  const islands=sanctuaries(town.city,world,light,fine);
+  const grove=forest([...mountains,...islands.parcels],world,light,fine,town.trees.concat(islands.trees));
   const birds=skeins(light,fine);
   light.bake(world,grove);
   const advance=t=>{
@@ -59,11 +61,12 @@ export async function setup(env){
     birds.advance(t);
     mills.update(t);
     ships.update(t);
+    islands.update(t);
     port(t);
     boats(t);
     train(t);
   };
-  return {layer,light,world,mills,ships,water,grove,birds,town,bridge,roads,plants,advance,post:atmosphere(layer,light,env,fine)};
+  return {layer,light,world,islands,mills,ships,water,grove,birds,town,bridge,roads,plants,advance,post:atmosphere(layer,light,env,fine)};
 }
 
 function paint(ctx,t,{layer,light,water,advance,post}){

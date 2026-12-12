@@ -1,11 +1,11 @@
 // 山城沿等高線生長。每個街坊保留下層的擋土牆、外廊、街屋與上層的殿堂，並讓出轉輪的機坑。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { flight } from './flight.js?v=34975a2c6745';
-import { fbm, noise } from './erosion.js?v=34975a2c6745';
-import { mills, tide, wards, isles, viaduct, lift } from './layout.js?v=34975a2c6745';
-import { Shop, colors as C, roof, pavilion, dwellings, pagoda, pinnacle, rail, lantern } from './architecture.js?v=34975a2c6745';
-import { value } from './masonry.js?v=34975a2c6745';
+import { flight } from './flight.js?v=9413a5367f1b';
+import { fbm, noise } from './erosion.js?v=9413a5367f1b';
+import { mills, tide, wards, viaduct, lift } from './layout.js?v=9413a5367f1b';
+import { Shop, colors as C, roof, pavilion, dwellings, pagoda, pinnacle, rail, lantern } from './architecture.js?v=9413a5367f1b';
+import { value } from './masonry.js?v=9413a5367f1b';
 
 const tau=Math.PI*2,pi=Math.PI;
 const path=Array.from({length:109},(_,i)=>flight(i*.5));
@@ -441,13 +441,6 @@ export function metropolis(world,light,fine) {
     watch(b,id,cx,h,cz,ht,apex<594||id===4,fine,toward);
     const mesh=b.mesh(light.solid);
     mesh.name='街坊 '+id;
-    city.add(mesh);
-  }
-  for(const [i,[x,y,z,r]] of isles.entries()){
-    const b=new Shop();
-    b.column(7,x,y,z,[[r*.62,-r*.34],[r*.54,1],[0,1]],10,C.stone);
-    b.place(x,y,z,.3,()=>pagoda(b,0,1,0,r*(i?.95:1.24),i===1?6:4,2,i+2));
-    const mesh=b.mesh(light.solid);mesh.name='浮島 '+i;
     city.add(mesh);
   }
   return {city,count:houses.finish(),places,trees,chimneys};

@@ -1,8 +1,8 @@
 // 從水源到浪花的同一拋物線。v 是水離開邊緣後經過的秒數比例，等時條紋會隨落差加速。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { air } from './daylight.js?v=34975a2c6745';
-import { tide, mills, isles, cataracts } from './layout.js?v=34975a2c6745';
+import { air } from './daylight.js?v=9413a5367f1b';
+import { tide, mills, isles, spring, cataracts } from './layout.js?v=9413a5367f1b';
 
 const curtainVert=/* glsl */`
 varying vec3 land;
@@ -347,7 +347,7 @@ export function river(env,scene,light,fine) {
   }
   // 自然水源設在岩層內。上方的山泉先集中，再沿斷壁散開。
   for(const source of cataracts)pour(...source);
-  for(const [x,y,z,r] of isles) pour(x,y-6,z+r*.64,r*.23,.35,r*.094,0,16);
+  for(const i of isles.keys())pour(...spring(i));
   for(const [i,data] of mills.entries()){
     const [x,y,z,r,a,omega]=data;
     const side=Math.sign(omega);

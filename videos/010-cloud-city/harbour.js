@@ -1,9 +1,9 @@
 // 向上運貨，向下配重。上游輪機沿山壁帶動兩部絞索，底層面向渡槽，頂層通往艇庫。
 import { THREE as T } from '../../engine/three.js';
-import { crate, worker, pennants } from './trade.js?v=34975a2c6745';
-import { Shop, colors as C, lantern, rail, pavilion, roof, pinnacle } from './architecture.js?v=34975a2c6745';
-import { dial } from './aqueduct.js?v=34975a2c6745';
-import { lift, cageHeight, tide } from './layout.js?v=34975a2c6745';
+import { crate, worker, pennants } from './trade.js?v=9413a5367f1b';
+import { Shop, colors as C, lantern, rail, pavilion, roof, pinnacle } from './architecture.js?v=9413a5367f1b';
+import { dial } from './aqueduct.js?v=9413a5367f1b';
+import { lift, cageHeight, tide } from './layout.js?v=9413a5367f1b';
 import { createPRNG } from '../../engine/core.js';
 
 const sides=[-1,1], pi=Math.PI;

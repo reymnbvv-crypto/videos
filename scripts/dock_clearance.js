@@ -1,7 +1,7 @@
 async () => {
   const {THREE:T}=await import('./engine/three.js');
   const {fleet,voyage}=await import('./videos/010-cloud-city/layout.js');
-  const {layer,world,grove}=window.valley;
+  const {layer,world,grove,islands}=window.valley;
   const pt=new T.Vector3(),item=new T.Matrix4(),m=new T.Matrix4(),local=new T.Matrix4();
   const s=new T.Sphere(),tri=new T.Triangle();
   const records=fleet.map(()=>({}));
@@ -50,6 +50,37 @@ async () => {
   }
   layer.scene.updateMatrixWorld(true);
   world.traverseVisible(check);grove.trees.traverseVisible(check);
+  // 齒環繞 Y 軸旋轉。用涵蓋全週期的包圍球測航道，用最內半徑檢查岩根淨空。
+  if(islands)for(const [j,belt] of islands.rings.children.entries()){
+    const bp=belt.geometry.attributes.position;
+    let inner=Infinity,radius=0,low=Infinity,high=-Infinity;
+    for(let k=0;k<bp.count;k++){
+      pt.fromBufferAttribute(bp,k);
+      inner=Math.min(inner,Math.hypot(pt.x,pt.z));
+      radius=Math.max(radius,pt.length());
+      low=Math.min(low,pt.y);high=Math.max(high,pt.y);
+    }
+    for(const {i,hull,transform} of lanes){
+      s.center.copy(belt.position).applyMatrix4(transform);
+      s.radius=radius;
+      if(hull.some(box=>box.intersectsSphere(s)))records[i][belt.name]='進入銅環範圍';
+    }
+    const g=islands.parcels[j].mesh.geometry,pos=g.attributes.position;
+    for(let k=0;k<g.index.count;k+=3){
+      const poly=[tri.a,tri.b,tri.c];
+      for(let l=0;l<3;l++)poly[l].fromBufferAttribute(pos,g.index.array[k+l]).sub(belt.position);
+      if(poly.every(p=>p.y>high)||poly.every(p=>p.y<low))continue;
+      // 裁到齒環上下緣以內才檢查半徑，否則島上寬大的平台會誤報。
+      const edge=poly.filter(p=>p.y>=low&&p.y<=high);
+      for(let n=0;n<3;n++){
+        const a=poly[n],b=poly[(n+1)%3];
+        for(const y of [low,high]){
+          if((a.y-y)*(b.y-y)<0)edge.push(a.clone().lerp(b,(y-a.y)/(b.y-a.y)));
+        }
+      }
+      if(edge.some(p=>Math.hypot(p.x,p.z)>inner-.3))throw Error(belt.name+' 可能碰及岩根');
+    }
+  }
   // 船與船以包圍球在 60 fps 下逐格量距。
   for(let n=0;n<=54*60;n++) {
     const pos=lanes.map(({i})=>new T.Vector3().fromArray(voyage(i,n/60)));
