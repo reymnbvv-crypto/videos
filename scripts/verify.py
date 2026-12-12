@@ -273,7 +273,7 @@ def build_contact_sheet(frames, out_path: Path, title: str):
     sheet.save(out_path, format="PNG")
 
 
-def verify_gallery_and_videos(videos, bgm_map, screenshot_dir: Path, check_gallery: bool):
+def verify_gallery_and_videos(videos, bgm_map, screenshot_dir: Path, check_gallery: bool, *, gl_egl=False):
     httpd, port = start_temp_server(REPO_ROOT)
     base_url = f"http://127.0.0.1:{port}/index.html"
     errors = []
@@ -281,7 +281,8 @@ def verify_gallery_and_videos(videos, bgm_map, screenshot_dir: Path, check_galle
 
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(executable_path=CHROME_PATH)
+            graphics = ["--use-gl=angle", "--use-angle=gl-egl", "--ignore-gpu-blocklist"] if gl_egl else []
+            browser = p.chromium.launch(executable_path=CHROME_PATH, args=graphics)
             page = browser.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=2)
 
             page.on("console", lambda m: errors.append(f"[console.{m.type}] {m.text}") if m.type == "error" else None)
@@ -434,6 +435,7 @@ def main():
     parser = argparse.ArgumentParser(description="CodeReel Studio 自動化驗證與視覺自檢工具")
     parser.add_argument("--video", help="只驗證指定影片 ID（例如 001-quantum-superposition）")
     parser.add_argument("--all", action="store_true", help="驗證片庫首頁、BGM 曲庫與所有註冊影片")
+    parser.add_argument("--gl-egl", action="store_true", help="比照本機算圖，透過 ANGLE 使用已知相容的 EGL 驅動")
     parser.add_argument("--screenshot-dir", default="/tmp/codereel-qa", help="截圖與 Contact Sheet 輸出目錄")
     args = parser.parse_args()
 
@@ -449,7 +451,7 @@ def main():
     videos = validate_manifest_and_files(target_id, bgm_map)
     print(f"  ✓ 影片結構驗證通過（共 {len(videos)} 部目標影片）")
 
-    verify_gallery_and_videos(videos, bgm_map, screenshot_dir, check_gallery)
+    verify_gallery_and_videos(videos, bgm_map, screenshot_dir, check_gallery, gl_egl=args.gl_egl)
     print("\n✅ 全部自動化驗證通過（0 Console/Page/HTTP 錯誤）！")
 
 

@@ -1,8 +1,8 @@
 import { THREE as T } from '../../engine/three.js';
-import { mills, tide } from './layout.js?v=91ebc10f4c36';
-import { foundry } from './model.js?v=91ebc10f4c36';
-import { Shop, colors as C, roof, lantern, pavilion } from './architecture.js?v=91ebc10f4c36';
-import { worker, crate } from './trade.js?v=91ebc10f4c36';
+import { mills, tide } from './layout.js?v=cb09908e1f40';
+import { foundry } from './model.js?v=cb09908e1f40';
+import { Shop, colors as C, roof, lantern, pavilion } from './architecture.js?v=cb09908e1f40';
+import { worker, crate } from './trade.js?v=cb09908e1f40';
 
 // 主軸穿過兩道牌架。前架用較瘦的鐵肋，以免遮住正面的副齒輪。
 function buildFrame(world,root,light,i,omega,bottom,fine) {
@@ -89,7 +89,9 @@ function buildFrame(world,root,light,i,omega,bottom,fine) {
     box(3,x,y-1.19,0,.85,1.05,14.8,slate);
     if(k%3===1){
       strut(1,[x,66,-17],[x,70,-5],1.7,cedar);
-      strut(1,[x,57,-17],[x,69,-7.8],2,red);
+      // 讓斜撐收在輪側淨空以外。鐵座由上方扣進槽梁，避開護唇和外排鉚釘。
+      strut(1,[x,57,-17],[x,69.61,-8.46],2,red);
+      box(3,x,69.67,-7.91,2.54,.82,2.23,iron);
     }
   }
   for(let k=0;k<endBack-10;k+=12) {
@@ -209,7 +211,7 @@ function buildFrame(world,root,light,i,omega,bottom,fine) {
 
 
 export async function waterworks(env,world,scene,light,fine) {
-  const glb=await foundry(env,'watermill.glb?v=1'),wheels=new T.Group();
+  const glb=await foundry(env,'watermill.glb?v=2'),wheels=new T.Group();
   const rigs=mills.map(([x,y,z,r,yaw,omega],i)=>{
     const detailed=fine&&i!==2&&i!==7;
     const root=new T.Group();
@@ -220,6 +222,10 @@ export async function waterworks(env,world,scene,light,fine) {
     const suffix=detailed?'':'Far';
     const finish=light.hydraulic([0x83351e,0x7d4625,0x27504c,0x603025,0x295452,0x6c3826,0x30635c,0x8a492c][i]);
     const drum=glb.part('Rotor'+suffix,finish);
+    if(detailed&&[0,4,5,6].includes(i)){
+      const plate=glb.part('Cladding',finish);
+      drum.add(plate);
+    }
     const pinion=glb.part('Output'+suffix,finish);
     root.add(drum,pinion);
     wheels.add(root);

@@ -1,6 +1,6 @@
 // 以公尺為單位的清晨日照。所有不透明表面先留在線性空間計算，再加山谷散射與高光肩部。
 import { THREE as T } from '../../engine/three.js';
-import { patina, bedrock } from './erosion.js?v=91ebc10f4c36';
+import { patina, bedrock } from './erosion.js?v=cb09908e1f40';
 
 export const air = /* glsl */`
 uniform sampler2D grain;
@@ -13,6 +13,9 @@ uniform mat4 lightVP;
 #ifdef FINE
   uniform sampler2DShadow contact;
   uniform mat4 contactVP;
+  uniform mat4 streetVP;
+  uniform sampler2DShadow street;
+  uniform float streetStep;
 #endif
 uniform vec3 sun;
 uniform float clock;
@@ -48,12 +51,10 @@ vec3 scatter(vec3 c,vec3 p) {
   haze+=vec3(1.,.64,.31)*(.249*pow(s,5.)+.48*pow(s,14.)+.261*pow(s,56.));
   return mix(c,haze,a);
 }
-float shadow(vec3 p, vec3 normal) {
-  vec4 uv=lightVP*vec4(p+normal*penumbra*.83,1.);
-  vec3 q=uv.xyz*.5+.5;
+float fixedShadow(vec3 p,vec3 n) {
+  vec3 q=(lightVP*vec4(p+n*penumbra*.83,1.)).xyz*.5+.5;
   q.z-=.000105*penumbra;
   vec3 e=smoothstep(vec3(0.),vec3(.045),min(q,1.-q));
-  float w=e.x*e.y*e.z;
   float sample0=texture(umbra,q);
   #ifdef FINE
     vec2 stepUV=vec2(.73,.36)/vec2(textureSize(umbra,0));
@@ -61,20 +62,42 @@ float shadow(vec3 p, vec3 normal) {
     vec3 u=vec3(stepUV.y,-stepUV.x,0.);
     sample0=(sample0*2.+texture(umbra,q+v)+texture(umbra,q-v)+texture(umbra,q+u)+texture(umbra,q-u))/6.;
   #endif
-  float result=mix(1.,sample0,w*lightOn);
+  return mix(1.,sample0,e.x*e.y*e.z);
+}
+#ifdef FINE
+float workshopShadow(vec3 p,vec3 n) {
+  vec3 q=(streetVP*vec4(p+n*streetStep*.91,1.)).xyz*.5+.5;
+  q.z-=.000123*streetStep;
+  vec3 u=vec3(.97,.423,0.)*(streetStep/512.);
+  vec3 v=vec3(u.y,-u.x,0.);
+  float a=texture(street,q)*2.+texture(street,q+u)+texture(street,q-u);
+  float b=texture(street,q+v)+texture(street,q-v);
+  return (a+b)/6.;
+}
+#endif
+float shadow(vec3 p, vec3 normal) {
   #ifdef FINE
-    // 近景遮蔽採另一張深度圖，讓轉動的輻條和行進中的飛艇遮住自己及背後的構件。
-    vec3 p0=(contactVP*vec4(p+normal*.163,1.)).xyz*.5+.5;
-    p0.z-=.000077;
-    vec3 e0=smoothstep(vec3(.0),vec3(.11),min(p0,1.-p0));
+    // 近處保留牆上的簷影。超過百餘公尺後，逐漸交給整座山谷的投影。
+    float farField=smoothstep(121.,184.,distance(p,cameraPosition));
+    float light;
+    if(farField==0.)light=workshopShadow(p,normal);
+    else if(farField==1.)light=fixedShadow(p,normal);
+    else light=mix(workshopShadow(p,normal),fixedShadow(p,normal),farField);
+    // 輻條、船體和飛鳥每格各自投影，兩張圖取較暗的部分。
+    float size=672./float(textureSize(contact,0).x);
+    vec3 p0=(contactVP*vec4(p+normal*(size*.932),1.)).xyz*.5+.5;
+    p0.z-=.00044*size;
+    vec3 e0=smoothstep(vec3(.0),vec3(.078),min(p0,1.-p0));
     float f=e0.x*e0.y*e0.z;
     if(f>.001){
-      vec3 v0=vec3(.00057,.00025,0.),u0=vec3(v0.y,-v0.x,0.);
+      vec3 v0=vec3(1.02,.448,0.)/float(textureSize(contact,0).x),u0=vec3(v0.y,-v0.x,0.);
       float d=(2.*texture(contact,p0)+texture(contact,p0+v0)+texture(contact,p0-v0)+texture(contact,p0+u0)+texture(contact,p0-u0))/6.;
-      result=min(result,mix(1.,d,f*lightOn));
+      light=min(light,mix(1.,d,f));
     }
+    return mix(1.,light,lightOn);
+  #else
+    return mix(1.,fixedShadow(p,normal),lightOn);
   #endif
-  return result;
 }
 float cloudShade(vec3 p) {
   vec2 q=p.xz-p.y*sun.xz/sun.y;
@@ -204,7 +227,7 @@ void main(){
     rough=clamp(.72-.47*wet+.341*moss,.227,.94);
   #else
     // 材質號 0 灰泥，1 木，2 黃銅，3 鐵，4 瓦，5 窗燈，6 布，7 石砌，8 樹皮。
-    // 9 明渠。10 到 13 的街屋立面依各自的公尺座標分間。
+    // 9 明渠、14 燈紗。10 到 13 的街屋立面依各自的公尺座標分間。
     vec3 a=abs(objN);
     vec2 uv=a.y>.62?objP.xz:vec2(a.x>.68?objP.z:objP.x,objP.y);
     vec4 dirt=texture(grain,uv*.135);
@@ -290,6 +313,20 @@ void main(){
       lamps=vec3(1.35,.502,.111)*lit*inside*max(.0,1.-bars)*(.61+.57*dirt.g)*fade;
       o*=mix(.89,.33,inside*shutter*.96);
     }
+    #ifdef LIFT
+      // 每三跨固定一對燈。沿鋼軌找最近的光源，朝向燈罩的一側能在雨後的金屬上反光。
+      float level=clamp(floor((objP.y+1.61)/43.08+.5),.0,7.);
+      vec3 shift=vec3(sign(objP.x)*13.73,level*43.08-1.61,11.83)-objP;
+      vec3 sideN=normalize(gl_FrontFacing?objN:-objN);
+      float lambert=sat(dot(sideN,normalize(shift)));
+      float energy=(.17+.96*lambert)/(.98+.257*dot(shift,shift));
+      vec3 candle=vec3(1.45,.641,.196)*(col+.063+.05*metal);
+      lamps+=candle*energy;
+      vec4 rain=texture(grain,vec2(uv.x*.83,uv.y*.048)+.014*fine.ga);
+      weather*=.66+.582*rain.r+.19*rain.a;
+      rough=clamp(rough-.09+.22*(rain.r-.54),.206,.946);
+      o*=.81+.292*dirt.r;
+    #endif
     #ifdef HATCH
       // 貨廂內兩列暖色檢修燈。投在木箱和衣料上，也要保留朱漆下面的反光。
       vec3 v=vec3(abs(objP.x),objP.y,objP.z);
@@ -343,6 +380,13 @@ void main(){
     col*=weather;
   #endif
   vec3 lit=surface(col,p,n,rough,metal,o,leaf)+lamps*(1.-clay);
+  if(id>13.5&&id<14.5){
+    float face=sat(dot(n,normalize(cameraPosition-p)));
+    float wick=face*face;
+    float fold=.90+.07*cos(137.*objP.y)+.061*texture(grain,objP.xy*.713).r;
+    vec3 silk=mix(vec3(.48,.066,.008),vec3(3.38,1.09,.224),wick)*fold;
+    lit=mix(silk,lit,clay);
+  }
   if(id>4.5&&id<5.5) lit=mix(col*vec3(3.1,2.3,1.45),lit,clay);
   gl_FragColor=vec4(film(scatter(lit,p)),1.);
 }
@@ -388,6 +432,67 @@ void main() {
 }
 `;
 
+// 固定建築的近景陰影在日照平面上移動，每跳 128 公尺才需重繪。圖邊保留 72 公尺，
+// 在兩張圖的共用部分用整數紋素對齊。同一時刻從前後方向進入都能取得同一片投影。
+function streetShadows(renderer,env,fine,ortho,shadow,sun,uniforms){
+  if(!fine)return null;
+  const width=Math.min(renderer.capabilities.maxTextureSize,env.sampleGrid?4096:3072);
+  const camera=new T.OrthographicCamera(-256,256,256,-256,3,6600);
+  camera.quaternion.copy(ortho.quaternion);
+  const target=new T.WebGLRenderTarget(width,width,{depthBuffer:true});
+  const depth=new T.DepthTexture(width,width,T.UnsignedIntType);
+  depth.magFilter=depth.minFilter=T.LinearFilter;
+  depth.compareFunction=T.LessEqualCompare;
+  target.depthTexture=depth;
+  uniforms.street={value:depth};
+  uniforms.streetStep={value:512/width};
+  uniforms.streetVP={value:new T.Matrix4()};
+  const stationary=new T.Scene();
+  let leaves;
+  // 複本共用同一組頂點。幕後關閉某一層時，不會改動下一次回到成片的陰影。
+  function include(group,material) {
+    group.updateWorldMatrix(true,true);
+    group.traverseVisible(m=>{
+      if(!m.isMesh)return;
+      const copy=m.isInstancedMesh?m.clone(false):new T.Mesh(m.geometry,material);
+      copy.material=material;
+      copy.matrixAutoUpdate=false;
+      copy.matrix.copy(m.matrixWorld);
+      stationary.add(copy);
+    });
+  }
+  function fill(world,grove){
+    include(world,shadow);
+    leaves=new T.MeshBasicMaterial({map:grove.map,alphaTest:.44,side:T.DoubleSide,colorWrite:false});
+    include(grove.trees,leaves);
+  }
+  const u=new T.Vector3().setFromMatrixColumn(ortho.matrixWorld,0);
+  const v=new T.Vector3().setFromMatrixColumn(ortho.matrixWorld,1);
+  let previousX,previousY;
+  function update(eye){
+    const center=eye.position;
+    const x=Math.round(center.dot(u)/128);
+    const y=Math.round(center.dot(v)/128);
+    if(x===previousX&&y===previousY)return;
+    camera.position.copy(sun).multiplyScalar(3370).addScaledVector(u,x*128).addScaledVector(v,y*128);
+    camera.updateMatrixWorld();
+    uniforms.streetVP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    const old=renderer.getRenderTarget();
+    try {
+      renderer.setRenderTarget(target);
+      renderer.render(stationary,camera);
+      previousX=x;previousY=y;
+    }finally{renderer.setRenderTarget(old);}
+  }
+  env.onDispose(()=>{
+    leaves?.dispose();
+    for(const m of stationary.children)if(m.isInstancedMesh)m.dispose();
+    stationary.clear();
+    target.dispose();
+  });
+  return {fill,update};
+}
+
 export function sunlight(layer, env, fine) {
   const {renderer,scene}=layer;
   const maps=patina();
@@ -410,8 +515,9 @@ export function sunlight(layer, env, fine) {
   };
   const moving=new T.Scene();
   scene.add(moving);
-  const local=new T.OrthographicCamera(-157,157,157,-157,.1,1600);
-  const localW=fine?Math.min(renderer.capabilities.maxTextureSize,1792):4;
+  // 覆蓋隔河舷側和兩個輪緣，保留母帶約 17.5 公分的紋素間距。
+  const local=new T.OrthographicCamera(-336,336,336,-336,.1,1600);
+  const localW=fine?Math.min(renderer.capabilities.maxTextureSize,env.sampleGrid?3840:2560):4;
   const detail=new T.WebGLRenderTarget(localW,localW,{depthBuffer:true});
   const contact=new T.DepthTexture(localW,localW,T.UnsignedIntType);
   contact.minFilter=contact.magFilter=T.LinearFilter;
@@ -432,6 +538,7 @@ export function sunlight(layer, env, fine) {
   const sky=new T.Mesh(new T.BoxGeometry(2,2,2),build(skyVert,skyFrag,{side:T.BackSide,depthWrite:false}));
   sky.frustumCulled=false;sky.renderOrder=500;scene.add(sky);
   const shadow=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false});
+  const street=streetShadows(renderer,env,fine,ortho,shadow,sun,uniforms);
   // 固定的陽光、靜態的山谷。只在裝載後做一次深度測量，移動中的模型另行處理。
   function bake(group,grove) {
     const old=renderer.getRenderTarget();
@@ -454,16 +561,18 @@ export function sunlight(layer, env, fine) {
     }
     renderer.setRenderTarget(old);
     scene.add(group);
+    street?.fill(group,grove);
   }
   const point=new T.Vector3(),across=new T.Vector3(),up=new T.Vector3();
   across.setFromMatrixColumn(ortho.matrixWorld,0);
   up.setFromMatrixColumn(ortho.matrixWorld,1);
   function update(eye) {
     if(!fine)return;
-    eye.getWorldDirection(point).multiplyScalar(84).add(eye.position);
+    street.update(eye);
+    eye.getWorldDirection(point).multiplyScalar(145).add(eye.position);
     // 把視錐對齊陰影紋素。靜物的影子不會隨鏡頭移動打顫。
     for(const u of [across,up]){
-      const k=point.dot(u),scale=314/localW;
+      const k=point.dot(u),scale=672/localW;
       point.addScaledVector(u,Math.round(k/scale)*scale-k);
     }
     local.position.copy(point).addScaledVector(sun,806);

@@ -119,6 +119,54 @@ def buckets(b, fine):
             b.rod(v*61+Z*6.11, v*61+Z*6.91, .62, 'gold', 5)
 
 
+def cladding(root):
+    """一組水斗的包銅、外側導流板、壓條與錨栓。48 片共用網格，Three.js 按輪心一併旋轉。"""
+    v,u=X,Y
+    b=Metal()
+    centre=v*68+u*.96
+    outward=(v*.57+u*.27).normalized()
+    cross=Z.cross(outward)
+    # 銅護唇分節更換。中間及兩端各有排水的窄縫，最外側留出框料厚度。
+    for j in range(-4,5):
+        p=centre+Z*(1.367*j)
+        b.beam(p-outward*.025,p+outward*.086,1.274,.718,'copper' if j%2 else 'bronze',.056)
+        for s in (-1,1):
+            pin=p+Z*(.438*s)
+            b.rod(pin+outward*.074,pin+outward*.134,.122,'iron',8)
+            b.rod(pin+outward*.124,pin+outward*.201,.079,'steel' if j%3 else 'gold',6)
+        b.beam(p+cross*.286+outward*.066,p+cross*.286+outward*.121,1.19,.071,'gold')
+    for sign in (-1,1):
+        # 斜撐上的銅套。水斗轉到下半圈，水珠會沿銅套邊緣脫落。
+        outer=Z*sign
+        p=outer*6.434
+        b.beam(p+v*64.8-u*.14,p+v*67.27+u*.42,.153,1.051,'bronze',.068)
+        for r,h in ((64.42,-.31),(65.2,.259),(65.73,-.06),(66.22,.484),(66.84,.2)):
+            q=p+v*r+u*h
+            b.rod(q-outer*.091,q+outer*.103,.18,'black',7)
+            b.rod(q+outer*.1,q+outer*.192,.131,'gold',6)
+        b.beam(p+v*63.59-u*.744,p+v*67.17-u*.011,.091,.149,'steel',.043)
+        # 扣住每片橡木板的壓帶順著凹形輪廓。銅釘頭朝出水面。
+        for z in (1.23,4.976):
+            q=outer*z
+            hinge=q+v*65.83-u*.447
+            b.beam(q+v*60.31-u*1.34,hinge,.297,.236,'iron',.043)
+            b.beam(hinge,q+v*67.77+u*.421,.295,.234,'iron',.044)
+            for r,h in [(61.03,-1.32),(63,-.96),(65.37,-.522),(66.82,-.063)]:
+                pin=q+v*r+u*h
+                b.rod(pin,pin-u*.19,.122,'bronze',6)
+    # 片末的凸緣和第二條承壓銅帶，兩端都收進箍裡。
+    b.beam(v*67.37+u*.18-Z*5.87,v*67.37+u*.18+Z*5.87,.147,.142,'copper',.043,v)
+    b.beam(v*67.63+u*1.209-Z*6.27,v*67.63+u*1.209+Z*6.27,.125,.107,'gold',.04,v)
+    holder=group('Cladding',parent=root)
+    first=b.mesh('Scuppers',parent=holder)
+    # Blender 和 GLB 都保留共用實例，讓更改一片護板時全周一致。
+    import bpy
+    for i in range(1,48):
+        item=first.copy()
+        item.rotation_euler.y=-tau*i/48
+        bpy.context.collection.objects.link(item)
+
+
 def wheel(fine):
     root = group('Mill' if fine else 'Sluice', O if fine else X*171)
     rotor = group('Rotor' if fine else 'RotorFar', parent=root)
@@ -126,6 +174,8 @@ def wheel(fine):
         b = Metal()
         fn(b, fine)
         b.mesh(fn.__name__, rotor)
+    if fine:
+        cladding(root)
     crown = Metal()
     gear(crown, True, fine)
     crown.mesh('Driving', rotor)

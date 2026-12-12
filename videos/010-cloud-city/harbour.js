@@ -1,9 +1,9 @@
 // 向上運貨，向下配重。上游輪機沿山壁帶動兩部絞索，底層面向渡槽，頂層通往艇庫。
 import { THREE as T } from '../../engine/three.js';
-import { crate, worker, pennants } from './trade.js?v=91ebc10f4c36';
-import { Shop, colors as C, lantern, rail, pavilion, roof, pinnacle } from './architecture.js?v=91ebc10f4c36';
-import { dial } from './aqueduct.js?v=91ebc10f4c36';
-import { lift, cageHeight, tide } from './layout.js?v=91ebc10f4c36';
+import { crate, worker, pennants } from './trade.js?v=cb09908e1f40';
+import { Shop, colors as C, lantern, rail, pavilion, roof, pinnacle } from './architecture.js?v=cb09908e1f40';
+import { dial } from './aqueduct.js?v=cb09908e1f40';
+import { lift, cageHeight, tide } from './layout.js?v=cb09908e1f40';
 import { createPRNG } from '../../engine/core.js';
 
 const sides=[-1,1], pi=Math.PI;
@@ -13,6 +13,43 @@ function grate(b,x,y,z,w,h,n,thickness,colour) {
     b.block(1,x+w*(k/n-.5),y+h*.5,z,thickness,h,thickness,colour);
   }
 }
+// 在接近航線的軌段，區分閥環、導向槽和承壓管的法蘭。間距與主梁一致。
+function clamps(b,x,h,s,i){
+  const bolt=(u,v,z,r,side=false)=>{
+    b.mode=2;
+    b.grid(6,3,(a,t,j,k)=>{
+      const c=Math.cos(2*pi*a),d=Math.sin(2*pi*a);
+      const radius=[1.18,1.14,.93,0][k]*r;
+      const w=[-.38,.47,.94,.96][k]*r;
+      return side?[u+s*w,v+radius*c,z+radius*d]:[u+radius*d,v+radius*c,z+w];
+    },i%3===2?C.copper:C.brass,side&&s<0,true);
+  };
+  for(const way of sides){
+    const y=h+.696*way;
+    b.block(3,x+s*.18,y,14.715,2.526,.473,.273,C.iron);
+    b.block(2,x+s*.18,y+way*.208,14.824,2.564,.113,.183,C.bronze);
+    for(const p of [0,.71,1.42])bolt(x+s*(p-.512),y,14.834,.136);
+  }
+  for(const z of [9.77,12.94]){
+    b.block(3,x,h,z,2.59,2.084,.38,C.black);
+    b.block(2,x,h,z,2.661,2.139,.202,C.bronze);
+    for(const dy of [-.71,.71])bolt(x+1.337*s,h+dy,z,.173,true);
+  }
+  for(const [dx,z,r]of [[11.38,2.58,.71],[11.31,-1.68,1.31]]){
+    const collar=(pr,id,shade)=>b.column(id,s*dx,h,z,pr.map(([w,d])=>[w*r,d*r]),16,shade);
+    collar([[1,-.71],[1.11,-.65],[1.09,-.24],[1.25,-.19],[1.25,.18],[1.1,.24],[1.1,.65],[1,.71]],3,C.iron);
+    collar([[1.26,-.11],[1.27,.124]],2,C.brass);
+    for(let j=0;j<12;j++){
+      const a=j*pi/6;
+      b.column(2,s*dx+1.19*r*Math.cos(a),h,z+1.19*r*Math.sin(a),
+        [[.081*r,-.291*r],[.081*r,.271*r],[0,.289*r]],6,C.bronze);
+    }
+    if(i%2===0){
+      collar([[1,6.87/r],[1.061,6.953/r],[1.061,7.33/r],[1,7.45/r]],2,C.bronze);
+    }
+  }
+}
+
 function liftFrame(b,fine) {
   const floor=tide-4;
   b.block(7,0,floor+19,-4,34,44,25,C.stone,24,20);
@@ -48,6 +85,7 @@ function liftFrame(b,fine) {
     if(fine)b.beamOf(2,[-e*8.8,h,6.471],[e*8.8,h+14.36,6.47],.389,C.bronze,.47);
     for(const s of sides) {
       const x=8.72*s;
+      if(i>6&&fine)clamps(b,x,h,s,i);
       b.block(1,x,h,2.46,2.43,1.92,24.46,C.red);
       b.beamOf(1,[x,h,6],[x,h+14.36,-6],1.16,C.cedar,1.02);
       b.beamOf(1,[x,h,-6],[x,h+14.36,6],1.16,C.cedar,1.02);
@@ -211,7 +249,9 @@ function updraft(world,light,fine){
   for(const [line,z] of [[going,13.68],[back,.68]]){
     line.name='吊索';line.position.set(0,H+5.41,z);
   }
-  const gallery=frame.mesh(light.solid);
+  const railLight=light.build(light.solid.vertexShader,light.solid.fragmentShader,
+    {vertexColors:true,defines:{...light.defines,LIFT:1},side:T.DoubleSide});
+  const gallery=frame.mesh(railLight);
   gallery.name='聯運軌道';
   gallery.rotation.y=yaw;gallery.position.set(X,0,Z);
   world.add(gallery);light.moving.add(mount);

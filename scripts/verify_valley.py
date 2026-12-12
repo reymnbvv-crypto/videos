@@ -90,7 +90,7 @@ async def verify(gl):
     async with render_page(gl_egl=gl) as (page, _):
         setup = SETUP.replace('window.dispose=', 'window.valley=session.state;window.dispose=')
         await page.evaluate(setup, dict(meta=meta, width=1920, board=False, mode=''))
-        rotors = await page.evaluate((REPO_ROOT/'scripts/rotor_clearance.js').read_text())
+        wheels = await page.evaluate((REPO_ROOT/'scripts/rotor_clearance.js').read_text())
         lanes = await page.evaluate((REPO_ROOT/'scripts/dock_clearance.js').read_text())
         report = await page.evaluate(CHECK)
         await page.evaluate('window.dispose()')
@@ -101,6 +101,8 @@ async def verify(gl):
             continue
         print(row['shot'], f"{row['metres']:.2f} m 在 {row['when']:.3f} s",
               row['part'], [round(a, 2) for a in row['at']])
+    rotors = wheels['records']
+    print('主輪含外覆件', ' '.join(f"{m['radius']:.3f}m/{m['triangles']}面" for m in wheels['stats']))
     if any(rotors):
         raise ValueError(f"檢查水輪機坑 {rotors}")
     print(f"{len(rotors)} 座水輪掃掠體和山體、樹木及建築無交集")

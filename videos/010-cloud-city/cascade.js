@@ -1,8 +1,8 @@
 // 從水源到浪花的同一拋物線。v 是水離開邊緣後經過的秒數比例，等時條紋會隨落差加速。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { air } from './daylight.js?v=91ebc10f4c36';
-import { tide, mills, isles, spring, cataracts } from './layout.js?v=91ebc10f4c36';
+import { air } from './daylight.js?v=cb09908e1f40';
+import { tide, mills, isles, spring, cataracts } from './layout.js?v=cb09908e1f40';
 
 const curtainVert=/* glsl */`
 varying vec3 land;
@@ -130,6 +130,7 @@ export function spray(light) {
 }
 // 水斗上的兩條濕邊沿切線運動。角度與 Blender 的主軸共用初相，漏下的水離開後改作自由落體。
 const spillVert=/* glsl */`
+varying vec3 radialN;
 varying vec3 land;
 varying vec2 st;
 varying float travel;
@@ -139,36 +140,142 @@ uniform sampler2D grain;
 void main(){
   float r=spin.x,sg=sign(spin.y),omega=abs(spin.y);
   float a=.77+uv.y*1.73;
-  vec2 noise=textureLod(grain,vec2(.79*uv.x,(clock-a/omega)*.109),.1).ra;
-  float d=r*(.966+.046*noise.x+.027*noise.y);
+  float phase=a-omega*clock-sg*(spin.z+spin.w);
+  float bead=.5+.5*cos(phase*48.);
+  vec2 p=vec2(uv.x,(a/omega-clock));
+  vec2 wave=textureLod(grain,p*vec2(.84,.174)+clock*.029,2.35).ra;
+  vec2 chop=textureLod(grain,p*vec2(2.6,.672)+wave*.13,2.59).ra;
+  // 吃水面略低於護板，貼住水斗的部分被板緣帶起。後半段的水分由排水縫放掉。
+  float d=r*(.972+.016*bead+.024*wave.x+.005*chop.x-.027*uv.y);
   float x=-sg*sin(a)*d;
   float y=cos(a)*d;
-  float z=(uv.x-.5)*r*(.198+.046*noise.y)+r*.013*noise.x;
+  float z=(uv.x-.5)*r*(.192+.012*wave.y)+r*.003*(chop.y-.5);
   land=(modelMatrix*vec4(x,y,z,1.)).xyz;
+  radialN=mat3(modelMatrix)*vec3(-sg*sin(a),cos(a),0.);
   st=uv;travel=a/omega;
   gl_Position=projectionMatrix*viewMatrix*vec4(land,1.);
 }
 `;
 const spillFrag=air+/* glsl */`
+varying vec3 radialN;
 uniform vec4 spin;
 varying vec2 st;
 varying float travel;
 void main() {
   float a=.77+st.y*1.73;
-  float run=a-abs(spin.y)*clock-sign(spin.y)*spin.z;
+  float run=a-abs(spin.y)*clock-sign(spin.y)*(spin.z+spin.w);
   vec2 p=vec2(st.x,travel-clock);
-  vec4 f=texture(grain,p*.34);
-  vec4 h=texture(grain,p*vec2(3.6,.87)+.04*f.rg);
-  float blade=cos((run-1.570796)*48.);
-  float edge=smoothstep(.0,.13,.5-abs(st.x-.5));
-  float wet=(f.r+h.g*.7+.27*h.a+.16*blade);
-  float foam=sat((wet-.69)*1.36);
-  vec3 c=mix(vec3(.048,.28,.26),vec3(.86,.95,.88),foam);
-  c*=vec3(.46,.61,.77)+vec3(1.43,1.08,.79)*shadow(land,vec3(0.,1.,0.));
-  float alpha=edge*sat(wet-.31)*smoothstep(0.,.11,st.y)*(1.-smoothstep(.67,1.,st.y));
-  gl_FragColor=vec4(film(scatter(c,land)),alpha*.86);
+  vec4 f=texture(grain,p*vec2(.866,.21)+clock*.023);
+  vec4 h=texture(grain,p*vec2(3.6,.87)+.147*f.rg);
+  vec4 detail=texture(shale,p*vec2(6.3,4.34)+.074*h.aa);
+  // 接近切線的視角，直接依偏微分取樣會把一整條泡沫抹平。
+  float lod=clamp(log2(distance(land,cameraPosition)*.071),.0,7.);
+  vec4 small=textureLod(grain,p*vec2(11.2,3.79)+.154*h.ar+.03*detail.rg,lod+.4);
+  vec4 frothlet=textureLod(grain,p*vec2(26.4,6.14)+.149*small.rg+.023*h.ag,lod+1.13);
+  float blade=pow(.5+.5*cos(run*48.),3.);
+  float border=.5-abs(st.x-.5);
+  float edge=smoothstep(.0,.093,border-.071*(h.r-.47)-.129*(small.a-.35));
+  float wet=.29*f.r+.33*h.g+.31*h.a+.18*small.r+.19*blade;
+  float froth=.863*wet+.137*detail.b+.13*blade+.082*small.g+.132*(1.-smoothstep(.0,.157,border));
+  float foam=smoothstep(.541,.837,froth);
+  vec3 eye=normalize(cameraPosition-land);
+  vec3 n=normalize(radialN);
+  vec3 bump=vec3(detail.r-.5,detail.g-.5,h.a-.5)+.71*(frothlet.rag-.5);
+  n=normalize(n+.673*bump);
+  n=n*sign(dot(n,eye));
+  float fres=.033+.578*pow(1.-sat(dot(n,eye)),3.);
+  vec3 ray=reflect(-eye,n);
+  float sunlit=shadow(land,vec3(0.,1.,0.));
+  vec3 gleam=horizon(ray)*(.42+.37*sunlit);
+  vec3 c=mix(vec3(.016,.089,.095),gleam,fres);
+  c=mix(c,vec3(.827,.934,.941)*(.49+.84*small.r),foam);
+  c*=vec3(.38,.51,.64)+vec3(1.38,1.147,.897)*sunlit;
+  c+=vec3(5.,4.,2.7)*pow(sat(dot(ray,sun)),105.)*sunlit;
+  float porous=smoothstep(.397,.824,.128*blade+.235*detail.b+.426*small.a+.113*h.g+.526*frothlet.r);
+  float alpha=edge*(.083+.721*foam+.119*wet)*porous*smoothstep(.0,.11,st.y)*(1.-smoothstep(.68,1.,st.y));
+  if(alpha<.018)discard;
+  gl_FragColor=vec4(film(scatter(c,land)),alpha);
 }
 `;
+
+// 每片護板上的排水縫各自帶出細水束。t 是離開水斗後的時間，依轉速回推當時
+// 的輪緣和瞬時切線。水束的寬度及起伏由出水時間決定，可以直接倒算任一畫格。
+const jetVert=/* glsl */`
+uniform float clock;
+uniform vec4 spin;
+uniform sampler2D grain;
+attribute vec4 gap;
+attribute vec4 spray;
+varying vec2 st;
+varying vec3 land;
+varying float alpha;
+varying float timeOut;
+void main(){
+  float t=uv.y*gap.w;
+  float age=clock-t;
+  float theta=gap.x+spin.z+spin.w+age*spin.y;
+  vec3 radial=vec3(cos(theta),sin(theta),0.);
+  vec3 tangent=vec3(-radial.y,radial.x,0.);
+  float phase=atan(-sign(spin.y)*radial.x,radial.y);
+  float open=smoothstep(.702,1.033,phase)*(1.-smoothstep(1.958,2.784,phase));
+  float r=spin.x*1.00125;
+  vec2 surge=textureLod(grain,vec2(age*.268,gap.z),.69).ra;
+  float exitV=spray.x*(.742+.4*surge.x);
+  vec3 lateral=vec3(0.,0.,spray.y+.73*(surge.y-.5));
+  vec3 v=exitV*radial+tangent*r*spin.y+lateral;
+  vec3 p=radial*r+vec3(0.,-4.905*t*t,gap.y*spin.x)+t*v;
+  vec3 dir=radial*(exitV+t*r*spin.y*spin.y)-tangent*(exitV*t*spin.y)+lateral-vec3(0.,9.81*t,0.);
+  vec3 center=(modelMatrix*vec4(p,1.)).xyz;
+  vec3 toEye=cameraPosition-center;
+  float dist=length(toEye);
+  vec3 side=normalize(cross(toEye,mat3(modelMatrix)*dir));
+  float width=spray.z*open*(1.73-.81*uv.y)*(.539+.719*surge.x);
+  land=center+(uv.x-.5)*side*(width+.0011*dist);
+  alpha=open*width/max(.012,width+.0011*dist)*(1.-smoothstep(.57,1.,uv.y))*(1.-smoothstep(203.,418.,dist));
+  st=uv;timeOut=age+spray.w;
+  gl_Position=projectionMatrix*viewMatrix*vec4(land,1.);
+}
+`;
+const jetFrag=air+/* glsl */`
+varying vec2 st;
+varying float alpha;
+varying float timeOut;
+void main(){
+  if(alpha<.021)discard;
+  vec4 glob=texture(grain,vec2(st.x*.13,timeOut*.456));
+  vec4 ripple=texture(grain,vec2(st.x*.814,timeOut*2.64)+.186*glob.rg);
+  float edge=1.-smoothstep(.19,.538,abs(st.x-.5)+.17*(ripple.g-.46));
+  float density=smoothstep(.21+.329*st.y,.817,glob.r*.564+.64*ripple.a);
+  float amount=edge*density*alpha;
+  if(amount<.018)discard;
+  float direct=shadow(land,vec3(0.,1.,0.));
+  vec3 c=(vec3(.323,.511,.629)+vec3(1.235,1.136,.923)*direct)*(.427+1.241*ripple.r);
+  gl_FragColor=vec4(film(scatter(c,land)),amount*.773);
+}
+`;
+
+function drain(group,light,uniforms,i) {
+  const geo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1,1,i===0?72:22));
+  const gap=[],drop=[],r=createPRNG(9872+157*i);
+  for(let j=0;j<48;j++)for(let k=-5;k<=5;k++){
+    if(!k)continue;
+    // 採護唇拼縫的橫向位置，外緣連到側箍。
+    const z=Math.sign(k)*Math.min(6.156,(Math.abs(k)-.5)*1.367)/68;
+    const edge=Math.abs(k)>=4;
+    gap.push(Math.PI*j/24,z,r(),.64+r()*1.04);
+    drop.push(1.52+r()*2.37,(edge?Math.sign(z):r()-.5)*(.42+r()*2.61),
+      (edge?.29:.193)*(.66+.73*r()),21*r());
+  }
+  geo.setAttribute('gap',new T.InstancedBufferAttribute(new Float32Array(gap),4));
+  geo.setAttribute('spray',new T.InstancedBufferAttribute(new Float32Array(drop),4));
+  geo.instanceCount=gap.length/4;
+  const radius=uniforms.spin.value.x;
+  geo.boundingSphere=new T.Sphere(new T.Vector3(),1.55*radius+23);
+  const mesh=new T.Mesh(geo,light.build(jetVert,jetFrag,{uniforms,transparent:true,depthWrite:false,
+    side:T.DoubleSide,forceSinglePass:true}));
+  mesh.renderOrder=6;
+  group.add(mesh);
+}
 
 const sprayVert=/* glsl */`
 uniform vec4 spin;
@@ -183,7 +290,7 @@ void main() {
   float age=fract(roll.y+clock*roll.w);
   float t=age/roll.w;
   // 粒子每次重生都找最靠近它的水斗。即使把影片倒轉，水滴的起點也不會變。
-  float trigger=omega*(clock-t)+sg*spin.z;
+  float trigger=omega*(clock-t)+sg*(spin.z+spin.w);
   float stepA=6.28318530718/48.;
   float a=trigger+stepA*floor(.5+(roll.x-trigger)/stepA)+kick.w*.057;
   float c=cos(a),s=sin(a);
@@ -204,7 +311,7 @@ void main() {
   float width=sqrt(r*r+.00091*pow(1.-smoothstep(5.,32.,d),2.)+.00000046*d*d);
   land=center+position.x*side*width*1.8+position.y*up*streak;
   local=uv*2.-1.;
-  alpha=(.17+.404*abs(kick.w))*r/width*smoothstep(.0,.113,age)*
+  alpha=(.218+.478*abs(kick.w))*r/width*smoothstep(.0,.113,age)*
     (1.-smoothstep(.4,1.,age))*(1.-smoothstep(130.,312.,d));
   gl_Position=projectionMatrix*viewMatrix*vec4(land,1.);
 }
@@ -282,12 +389,16 @@ function shower(parent,light,fine,stream,seed,bounce=false){
 function wetWheel(parent,light,fine,data,i,rnd){
   const [x,y,z,r,a,omega]=data;
   const group=new T.Group();group.position.set(x,y,z);group.rotation.y=a;
-  const uniforms={...light.uniforms,spin:{value:new T.Vector4(r,omega,.43*i,0)}};
+  // 在 Blender 中，護唇出水口比葉片軸線超前約一公尺。先把它換成輪心角，
+  // 讓排水束、飛沫和貼著水斗的泡沫共用出水位置。
+  const lip=Math.atan2(.997,68.078);
+  const uniforms={...light.uniforms,spin:{value:new T.Vector4(r,omega,.43*i,lip)}};
   const options={uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true};
-  const wet=new T.Mesh(new T.PlaneGeometry(1,1,fine?23:9,fine?88:36),light.build(spillVert,spillFrag,options));
+  const wet=new T.Mesh(new T.PlaneGeometry(1,1,fine?(i===0?192:39):13,fine?(i===0?1120:149):62),light.build(spillVert,spillFrag,options));
   wet.geometry.boundingSphere=new T.Sphere(new T.Vector3(-Math.sign(omega)*r*.8,0,0),r);
   wet.renderOrder=4;group.add(wet);
   if([0,4,5,6].includes(i)) {
+    if(fine)drain(group,light,uniforms,i);
     const g=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
     const count=fine?(i===0?22400:11200):1560, roll=[],kick=[];
     for(let j=0;j<count;j++) {

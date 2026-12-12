@@ -1,6 +1,6 @@
 // 建築採公尺制。屋面沿歇山脊向四面放樣，底下另設瓦當、挑檐、柱列與廊道。
 import { THREE as T } from '../../engine/three.js';
-import { Block, value } from './masonry.js?v=91ebc10f4c36';
+import { Block, value } from './masonry.js?v=cb09908e1f40';
 import { createPRNG } from '../../engine/core.js';
 
 const pi=Math.PI;
@@ -32,6 +32,25 @@ export class Shop extends Block {
 
 function point(a,b,t) {return [mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)];}
 export function lantern(b,x,y,z,k=1) {
+  // 大燈的光透過薄紗，外面另有八條壓骨、上蓋和銅托。遠街小燈只保留外形。
+  if(k>=1.8){
+    const point=(a,r,h)=>[x+k*r*Math.sin(a),y+k*h,z+k*r*Math.cos(a)];
+    const shell=(m,pr,c)=>b.column(m,x,y,z,pr.map(([r,h])=>[r*k,h*k]),16,c);
+    shell(14,[[.252,-.527],[.397,-.36],[.442,-.07],[.424,.15],[.328,.359],[.245,.449]],0xff9634);
+    shell(2,[[.329,-.594],[.336,-.532],[.27,-.476]],C.copper);
+    shell(2,[[.35,.331],[.413,.394],[.415,.413],[.286,.517],[.23,.54]],C.bronze);
+    shell(3,[[.24,.535],[.183,.61],[.083,.618]],C.iron);
+    shell(3,[[.435,-.271],[.44,-.241]],C.bronze);
+    for(let i=0;i<8;i++){
+      const a=i*.25*pi;
+      const span=[point(a,.271,-.523),point(a,.411,-.35),point(a,.451,-.077),
+        point(a,.437,.143),point(a,.33,.374)];
+      for(let j=1;j<span.length;j++)b.beamOf(2,span[j-1],span[j],.034*k,C.bronze);
+    }
+    shell(1,[[.051,-1.16],[.102,-1.13],[.056,-.76],[.084,-.693],[.081,-.543]],C.scarlet);
+    shell(2,[[.082,-.839],[.081,-.726]],C.gold);
+    return;
+  }
   b.column(5,x,y,z,[[.26,-.55],[.42,-.36],[.45,.12],[.35,.4],[.26,.44]].map(([r,h])=>[r*k,h*k]),8,C.lantern);
   b.block(2,x,y+.54*k,z,.61*k,.21*k,.61*k,C.copper);
   b.block(1,x,y-.61*k,z,.43*k,.14*k,.43*k,C.red);
