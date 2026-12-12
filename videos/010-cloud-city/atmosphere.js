@@ -1,7 +1,7 @@
 // 從相機出發到真實表面為止，積分谷霧與陽光。每次由絕對秒數求前後光軸，不讀前一幀。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { pilot } from './flight.js?v=22a1e077d36b';
+import { pilot } from './flight.js?v=34975a2c6745';
 
 function weather() {
   const n=96, data=new Uint8Array(n*n*n), r=createPRNG(15937);
@@ -206,7 +206,7 @@ void main() {
   float pixels=length(span/delta);
   span*=min(1.,19./max(pixels,.01));
   // 只對瞬間近掠和散景邊緣取樣，在景深落差較大的位置拒絕背景漏色。
-  float defocus=1.-smoothstep(3.,26.,z);
+  float defocus=(1.-smoothstep(3.,26.,z))*glass;
   if (pixels+defocus>.48){
     float ws=1.;
     for(int i=0;i<8;i++) {
@@ -269,7 +269,9 @@ export function atmosphere(layer,light,env,fine){
     diff.subVectors(eye.position,old.position);
     rotation.copy(old.matrixWorld).setPosition(0,0,0).invert();
     uniforms.motionVP.value.copy(old.projectionMatrix).multiply(rotation).multiply(new T.Matrix4().makeTranslation(diff));
-    uniforms.blur.value=fine?.54:.3;
+    const glass=env.target.purpose==='preview'&&env.study?.hidden?.glass?0:1;
+    uniforms.blur.value=glass*(fine?.54:.3);
+    uniforms.glass.value=glass;
     renderer.setRenderTarget(base);
     renderer.render(scene,eye);
     Object.assign(stats,renderer.info.render);

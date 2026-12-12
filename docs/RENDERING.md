@@ -92,6 +92,17 @@ blender -b -t 4 --factory-startup -P videos/010-cloud-city/models/watermill.py
 blender -b -t 4 --factory-startup -P videos/010-cloud-city/models/airship.py
 ```
 
+### 《雲山巨城》的幕後
+
+在劇院打開「幕後」後，選「航線與速度」或使用 [橋下的機位連結](https://reymnbvv-crypto.github.io/videos/#/video/010-cloud-city?tab=study&t=27.85&mode=camera)。金色取景框和右側畫面使用當格的相機姿態。左圖按配置圖簡化地形和地標。軌跡上的點相隔一秒，下方曲線是每秒飛過的公尺數。轉動觀察方向可以分辨俯衝和橫移，正片的運鏡維持原樣。
+
+九個圖層可以單獨關閉。固定山體和建築的投影在載入時統一計算，拆解街屋或樹木時也能另外關閉投影。線框隱去水和樹冠，只標示可見面的邊。動態分鏡與成片可左右對照，兩者採用同一秒數。進入機位圖時，聲音字幕移到右側說明欄。
+
+```bash
+python3 scripts/verify_cloud_study.py --gl-egl
+python3 scripts/cloud_frames.py --mode camera --width 1280 --out chart 6.85 13.667 27.85 40.75 50.4
+```
+
 ### 《雲山巨城》的混音與試片
 
 片中原創配樂《引水入雲》共 24 小節。重製會用到 Node.js、NumPy、SciPy 和 FFmpeg。沿用《紙鯨》的取樣讀取器與 [VSCO 2 CE 的 CC0 樂器索引](../videos/009-paper-whale/audio/instruments.json)，只使用單音和打擊取樣。錄音為 Sam Gossner、Simon Dalzell，取樣剪輯為 Elan Hickler / Soundemote。詳見[來源與授權](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e)。

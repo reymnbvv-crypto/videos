@@ -1,19 +1,21 @@
 import { THREE as T, createThreeLayer } from '../../engine/three.js?v=20261213-1';
-import { atmosphere } from './atmosphere.js?v=22a1e077d36b';
-import { forest } from './pines.js?v=22a1e077d36b';
-import { skeins } from './cranes.js?v=22a1e077d36b';
-import { pilot } from './flight.js?v=22a1e077d36b';
-import { sunlight } from './daylight.js?v=22a1e077d36b';
-import { stoneForest } from './karst.js?v=22a1e077d36b';
-import { harbour } from './harbour.js?v=22a1e077d36b';
-import { airships } from './fleet.js?v=22a1e077d36b';
-import { shipping } from './shipping.js?v=22a1e077d36b';
-import { aqueduct, freight } from './aqueduct.js?v=22a1e077d36b';
-import { workshops, skyroads } from './workshops.js?v=22a1e077d36b';
-import { metropolis } from './city.js?v=22a1e077d36b';
-import { waterworks } from './mill.js?v=22a1e077d36b';
-import { river } from './cascade.js?v=22a1e077d36b';
-export { chapters } from './shots.js?v=22a1e077d36b';
+import { showStudy } from './behind.js?v=34975a2c6745';
+export { study } from './behind.js?v=34975a2c6745';
+import { atmosphere } from './atmosphere.js?v=34975a2c6745';
+import { forest } from './pines.js?v=34975a2c6745';
+import { skeins } from './cranes.js?v=34975a2c6745';
+import { pilot } from './flight.js?v=34975a2c6745';
+import { sunlight } from './daylight.js?v=34975a2c6745';
+import { stoneForest } from './karst.js?v=34975a2c6745';
+import { harbour } from './harbour.js?v=34975a2c6745';
+import { airships } from './fleet.js?v=34975a2c6745';
+import { shipping } from './shipping.js?v=34975a2c6745';
+import { aqueduct, freight } from './aqueduct.js?v=34975a2c6745';
+import { workshops, skyroads } from './workshops.js?v=34975a2c6745';
+import { metropolis } from './city.js?v=34975a2c6745';
+import { waterworks } from './mill.js?v=34975a2c6745';
+import { river } from './cascade.js?v=34975a2c6745';
+export { chapters } from './shots.js?v=34975a2c6745';
 // 極近的棘爪、窗鈴和水珠另留給播放器。距離、長尾與都卜勒聲已隨三條分軌輸出。
 export const audioCues=[
   {at:9.968,sfx:'pop',gain:.024,pitch:1.41},
@@ -64,9 +66,14 @@ export async function setup(env){
   return {layer,light,world,mills,ships,water,grove,birds,town,bridge,roads,plants,advance,post:atmosphere(layer,light,env,fine)};
 }
 
-export function render(ctx,t,env,{layer,light,water,advance,post}){
+function paint(ctx,t,{layer,light,water,advance,post}){
   advance(t);
   light.update(layer.camera);
   water.reflect(t,layer);
   layer.draw(ctx,post);
+}
+
+export function render(ctx,t,env,stage){
+  if(env.target.purpose==='preview'&&env.study)return showStudy(ctx,t,env,stage,paint);
+  paint(ctx,t,stage);
 }

@@ -1,8 +1,8 @@
 // 從水源到浪花的同一拋物線。v 是水離開邊緣後經過的秒數比例，等時條紋會隨落差加速。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { air } from './daylight.js?v=22a1e077d36b';
-import { tide, mills, isles, cataracts } from './layout.js?v=22a1e077d36b';
+import { air } from './daylight.js?v=34975a2c6745';
+import { tide, mills, isles, cataracts } from './layout.js?v=34975a2c6745';
 
 const curtainVert=/* glsl */`
 varying vec3 land;

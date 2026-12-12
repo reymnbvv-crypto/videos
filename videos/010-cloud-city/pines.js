@@ -1,11 +1,11 @@
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { fbm,noise } from './erosion.js?v=22a1e077d36b';
-import { air } from './daylight.js?v=22a1e077d36b';
-import { flight } from './flight.js?v=22a1e077d36b';
-import { roomForTree } from './karst.js?v=22a1e077d36b';
-import { tide } from './layout.js?v=22a1e077d36b';
-import { Block } from './masonry.js?v=22a1e077d36b';
+import { fbm,noise } from './erosion.js?v=34975a2c6745';
+import { air } from './daylight.js?v=34975a2c6745';
+import { flight } from './flight.js?v=34975a2c6745';
+import { roomForTree } from './karst.js?v=34975a2c6745';
+import { tide } from './layout.js?v=34975a2c6745';
+import { Block } from './masonry.js?v=34975a2c6745';
 
 const tau=2*Math.PI;
 const metreSamples=Array.from({length:217},(_,i)=>flight(i/4));
@@ -182,7 +182,7 @@ export function forest(parcels,world,light,fine,gardens=[]) {
   const map=leafBook();
   const material=light.build(pineVertex,pineFragment,{uniforms:{...light.uniforms,canopy:{value:map}},vertexColors:true,
     alphaToCoverage:true,side:T.DoubleSide});
-  const trees=new T.Group();
+  const trees=new T.Group(),wood=[];
   const pt=new T.Vector3(),tri=new T.Triangle(),normal=new T.Vector3();
   for(const {mesh,key,anchor} of parcels){
     const [cx,yTop,cz,rx,rz]=anchor;
@@ -227,7 +227,7 @@ export function forest(parcels,world,light,fine,gardens=[]) {
     }
     grove.add(trees,material);
     if(trunks.index.length){
-      const mesh=trunks.mesh(light.solid);mesh.name='近景松木';world.add(mesh);
+      const mesh=trunks.mesh(light.solid);mesh.name='近景松木';world.add(mesh);wood.push(mesh);
     }
   }
   const lots=new Map(),r=createPRNG(931);
@@ -242,5 +242,5 @@ export function forest(parcels,world,light,fine,gardens=[]) {
   }
   for(const grove of lots.values())grove.add(trees,material);
   trees.name='松林';
-  return {trees,map};
+  return {trees,map,trunks:wood};
 }

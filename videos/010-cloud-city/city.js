@@ -1,11 +1,11 @@
 // 山城沿等高線生長。每個街坊保留下層的擋土牆、外廊、街屋與上層的殿堂，並讓出轉輪的機坑。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { flight } from './flight.js?v=22a1e077d36b';
-import { fbm, noise } from './erosion.js?v=22a1e077d36b';
-import { mills, tide, wards, isles, viaduct, lift } from './layout.js?v=22a1e077d36b';
-import { Shop, colors as C, roof, pavilion, dwellings, pagoda, pinnacle, rail, lantern } from './architecture.js?v=22a1e077d36b';
-import { value } from './masonry.js?v=22a1e077d36b';
+import { flight } from './flight.js?v=34975a2c6745';
+import { fbm, noise } from './erosion.js?v=34975a2c6745';
+import { mills, tide, wards, isles, viaduct, lift } from './layout.js?v=34975a2c6745';
+import { Shop, colors as C, roof, pavilion, dwellings, pagoda, pinnacle, rail, lantern } from './architecture.js?v=34975a2c6745';
+import { value } from './masonry.js?v=34975a2c6745';
 
 const tau=Math.PI*2,pi=Math.PI;
 const path=Array.from({length:109},(_,i)=>flight(i*.5));

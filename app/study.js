@@ -192,7 +192,7 @@ export class StudyPanel {
     }
     const count = Object.values(hidden).filter(Boolean).length;
     h.querySelector('.study-layers summary span').textContent = count ? `${count} 層已關閉` : '全開';
-    h.querySelector('.study-hint').textContent = hints[mode];
+    h.querySelector('.study-hint').textContent = this.guide.hints?.[mode] ?? hints[mode];
     const adjust = h.querySelector('.study-adjust'), input = adjust.querySelector('input');
     const angle = mode === 'camera';
     if (!angle) this.showCaption(null);

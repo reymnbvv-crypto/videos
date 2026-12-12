@@ -1,9 +1,9 @@
 // 航程和船艏方向共用 layout。每一葉槳從船身座標旋轉，懸吊的尾旗由風相位驅動。
 import { THREE as T } from '../../engine/three.js';
-import { fleet, voyage } from './layout.js?v=22a1e077d36b';
-import { Shop, colors as C } from './architecture.js?v=22a1e077d36b';
-import { worker, pennants } from './trade.js?v=22a1e077d36b';
-import { foundry } from './model.js?v=22a1e077d36b';
+import { fleet, voyage } from './layout.js?v=34975a2c6745';
+import { Shop, colors as C } from './architecture.js?v=34975a2c6745';
+import { worker, pennants } from './trade.js?v=34975a2c6745';
+import { foundry } from './model.js?v=34975a2c6745';
 
 export async function airships(env,water,light,fine) {
   const hangar=await foundry(env,'airship.glb?v=1');
