@@ -132,3 +132,9 @@ python3 scripts/verify_paper_whale.py --clip renders/Paper-Whale-Crossing-1080p6
 - `#/guide` 的十章從動機、美術、建模、表演、機位、特效、聲音、後期、效能一路到驗收。每章可拖曳比較兩張實際算圖、直接跳到劇院幕後或開啟技術章節。`scripts/guide_stills.py` 也會重建片庫封面，未懸停時不必載入《紙鯨》場景。
 - `#/guide/modeling` 可操作和下載五秒摺紙示範。`#/guide/sound` 能對聽兩版穿海。`#/guide/plan` 把自訂片長依影格分成五段，可複製提示詞、復原或下載 `PLAN.md`。內容只留在分頁。
 - [導演手冊](../../docs/CINEMATIC.md) 連至十章和 [30 鏡實例](../../docs/examples/PAPER-WHALE.md)。`scripts/verify_guide.py` 已逐一比對幕後連結及範例，另檢查圖版、試聽、企劃、手機操作和無 WebGL 裝置。`scripts/verify.py --all` 無瀏覽器或 HTTP 錯誤。
+
+### 第六階段里程碑三　隨片手記與獨立練習
+
+- [三十鏡製作手記](../../docs/cinematics/Paper-Whale.pdf) 為 16 頁橫式 PDF。第 3 至 12 頁左右圖各取分鏡與正片同一秒，格號從 0 起算。每一鏡的圖、鏡名和聆聽時間可跳到放映、左右比對、機位與劇院。檢查全部 120 個單鏡網址、頁面導覽及封面、封底 QR 碼，以 Poppler 和 MuPDF 複核字形及排版。
+- 第 13 頁取 48 kHz 立體聲電影混音 WAV，103.35 至 103.55 秒的 RMS 為 −28.7 dBFS，103.55 至 103.74 秒為 −10.6 dBFS。量得 18.1 dB 落差。第 14 頁看紙張展開，後面有五段紙本練習與線上企劃連結。
+- 在本機獨立片庫依照教學建立 `010-fold-river`，僅使用建模篇提供的 JSON、`FOLD.js` 及匯出指令。劇院驗證零錯誤，成片 1920 × 1080、60 fps、5 秒、300 格。示範 ID 僅供練習，未占用正式片庫。

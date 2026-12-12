@@ -1,5 +1,6 @@
 """驗證十章製作指南、靜態圖版、幕後連結、試聽及短片企劃。"""
 
+import hashlib
 import json
 import re
 from urllib.parse import parse_qs, urlsplit
@@ -72,6 +73,14 @@ def check_guide(browser, base):
     page.wait_for_selector(".guide-index")
     assert page.locator(".guide-card").count() == 10
     assert page.locator("#nav-guide-link").get_attribute("aria-current") == "page"
+    booklet = REPO_ROOT / "docs/cinematics/Paper-Whale.pdf"
+    digest = hashlib.sha256(booklet.read_bytes()).hexdigest()[:12]
+    assert not page.evaluate("performance.getEntriesByType('resource').some(r=>r.name.includes('Paper-Whale.pdf'))")
+    assert page.locator("#guide-book").get_attribute("href").endswith(f"/{booklet.name}?v={digest}")
+    with page.expect_download() as result:
+        page.click("#guide-book")
+    assert result.value.path().read_bytes() == booklet.read_bytes()
+    print("分鏡手記按需下載，內容與站內 PDF 一致", flush=True)
     page.locator(".guide-card").first.click()
     links = []
     for i, c in enumerate(BOOK["chapters"]):

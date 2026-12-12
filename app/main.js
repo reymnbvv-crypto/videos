@@ -185,7 +185,7 @@ class CodeReelApp {
         const { signal } = this.guideAbort;
         this.guideEl.textContent = '正在載入製作指南…';
         try {
-          const { mountGuide } = await import('./guide.js?v=20261212-5');
+          const { mountGuide } = await import('./guide.js?v=20261212-6');
           if (!signal.aborted) await mountGuide(this, this.guideEl, guide[1], signal);
           if (!signal.aborted) window.scrollTo({ top: 0, behavior: 'instant' });
         } catch (error) {

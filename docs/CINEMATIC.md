@@ -8,6 +8,7 @@
 
 ## 選一個入口
 
+- **離線翻閱**　下載[三十鏡製作手記 PDF](cinematics/Paper-Whale.pdf)。橫式 16 頁，第 3 到 12 頁對照同一刻的動態分鏡與正片。第 13 頁可讀穿海波形，第 14 頁看紙鯨展開，第 15 頁可列印畫分鏡。連網時點圖可開啟同一刻的畫面。
 - **想先看懂手法**　打開[製作指南](https://reymnbvv-crypto.github.io/videos/#/guide)，先試第六章的水面開關。再進劇院按「幕後」，切換左右比對，拖動分隔線。按「從鏡首播放」看動作，暫停後用左右方向鍵檢查接觸。
 - **想自己做一支**　用[企劃表](https://reymnbvv-crypto.github.io/videos/#/guide/plan)寫下五段動作、畫幅和聲音記號。複製提示詞或下載 `PLAN.md`。表單只暫存在目前瀏覽器分頁，不會代為建立專案。
 - **想直接寫程式**　在專案根目錄執行 `python3 -m http.server 8000`，用瀏覽器開啟 [3D 摺紙練習](http://localhost:8000/#/guide/modeling)。按「試摺這張紙」，下載範例並參考[第三章](cinematics/MODELING.md)。網頁圖解不需 WebGL，三維練習與即時劇院需要 WebGL 2。

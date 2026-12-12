@@ -54,7 +54,11 @@ function home(app, host) {
       <div class="guide-row guide-section-title">
         <div><h2 id="guide-chapters">從分鏡到成片</h2>
           <p>拖曳圖像比對做法，或進入劇院拆解當下的畫格和聲音。</p></div>
-        ${planLink}
+        <div class="guide-actions">
+          <a class="btn" id="guide-book" href="${folder}/Paper-Whale.pdf?v=57875a3fd2c5" download="紙鯨-三十鏡製作手記.pdf"
+            title="16 頁橫式 PDF，含三十組對照圖、波形與五段分鏡練習">分鏡手記 PDF　↓</a>
+          ${planLink}
+        </div>
       </div>
       <div class="guide-index">
         ${book.chapters.map((ch, i) => `<a href="#/guide/${ch.id}" class="guide-card">

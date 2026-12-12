@@ -8,7 +8,7 @@ CodeReel Studio 以時間軸驅動 Canvas 2D、選用的 Three.js / WebGL 2 圖�
 
 ## 跟著《紙鯨》做一部無配音短片
 
-[觀看《紙鯨》](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale)　·　[十章製作指南](https://reymnbvv-crypto.github.io/videos/#/guide)　·　[五段企劃表](https://reymnbvv-crypto.github.io/videos/#/guide/plan)
+[觀看《紙鯨》](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale)　·　[十章製作指南](https://reymnbvv-crypto.github.io/videos/#/guide)　·　[五段企劃表](https://reymnbvv-crypto.github.io/videos/#/guide/plan)　·　[三十鏡製作手記 PDF](docs/cinematics/Paper-Whale.pdf)
 
 [![紙鯨與金魚從倒懸的山城下方游過](docs/cinematics/frames/cover.webp)](https://reymnbvv-crypto.github.io/videos/#/guide)
 

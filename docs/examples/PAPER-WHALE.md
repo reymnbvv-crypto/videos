@@ -1,6 +1,6 @@
 # 《紙鯨》製作紀錄｜三十個鏡頭如何接成三分鐘
 
-[進入劇院](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale)　·　[圖解與練習](https://reymnbvv-crypto.github.io/videos/#/guide)　·　[導演手冊](../CINEMATIC.md)
+[進入劇院](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale)　·　[圖解與練習](https://reymnbvv-crypto.github.io/videos/#/guide)　·　[導演手冊](../CINEMATIC.md)　·　[離線分鏡手記 PDF](../cinematics/Paper-Whale.pdf)
 
 ![紙鯨在倒懸海游過金魚群](../cinematics/frames/cover.webp)
 
