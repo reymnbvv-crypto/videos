@@ -4,6 +4,7 @@
 import argparse
 import asyncio
 import functools
+import hashlib
 import json
 import math
 import secrets
@@ -242,6 +243,25 @@ async def encode(page, server, job, audio, path, cache=None, crf=16, aac_kbps=19
                 process.kill()
 
 
+def write_mix(pcm, destination, samples):
+    """將 AAC 編碼前的取樣無損封裝，複核此選段實際解出的浮點內容。"""
+    if pcm.stat().st_size != samples * 8:
+        raise ValueError("劇院輸出的聲音取樣數不符")
+    command = ["ffmpeg", "-nostdin", "-loglevel", "error", "-xerror"]
+    subprocess.run([*command, "-f", "f32le", "-ar", "48000", "-ac", "2", "-i", str(pcm),
+                    "-c:a", "pcm_f32le", "-rf64", "auto", str(destination)], check=True)
+    expected = hashlib.sha256()
+    with pcm.open("rb") as f:
+        while block := f.read(1024 * 1024):
+            expected.update(block)
+    decoded = subprocess.check_output([
+        *command, "-i", str(destination), "-map", "0:a:0", "-c:a", "pcm_f32le",
+        "-f", "hash", "-hash", "sha256", "-"
+    ], text=True).strip()
+    if decoded != "SHA256=" + expected.hexdigest():
+        raise ValueError("WAV 重讀後的聲音與劇院混音不同")
+
+
 def check_output(path, job, audio_seconds):
     info = json.loads(subprocess.check_output([
         "ffprobe", "-v", "error", "-count_frames", "-show_streams", "-of", "json", str(path)
@@ -321,6 +341,12 @@ async def render(args):
     bgm = getattr(args, "bgm_wav", None)
     if bgm and (args.no_audio or job["storyboard"]):
         raise ValueError("無聲模式不能指定配樂母帶")
+    mix = output.with_suffix(".mix.wav") if getattr(args, "save_mix", False) else None
+    if mix:
+        if args.no_audio or job["storyboard"]:
+            raise ValueError("無聲模式不能另存電影混音")
+        if mix.is_symlink() or (mix.exists() and not mix.is_file()) or (bgm and (REPO_ROOT / bgm).resolve() == mix):
+            raise ValueError("電影混音輸出不可與配樂來源相同或指向非一般檔案")
     bgm_url = original_mix(job, bgm) if bgm else None
     aac_kbps = getattr(args, "aac_kbps", 192)
     print(f"{job['baseUrl']} · {job['width']}×{job['height']} · {job['meta']['fps']} fps · "
@@ -354,6 +380,11 @@ async def render(args):
                                    {"offset": round(args.start * 48000), "samples": samples, "bgmWav": bgm_url})
             await encode(page, server, job, audio, path, cache, getattr(args, "crf", 16), aac_kbps)
         await asyncio.to_thread(check_output, path, job, duration if audio else None)
+        if mix:
+            wav = Path(tmp, "render.mix.wav")
+            await asyncio.to_thread(write_mix, audio, wav, samples)
+            wav.replace(mix)
+            print(f"  逐取樣核對通過 {mix}", flush=True)
         path.replace(output)
     print(f"完成並驗證 {output}")
 
@@ -378,6 +409,8 @@ def main():
     parser.add_argument("--bgm-wav", type=Path, help="以全長 48 kHz 雙聲道 PCM WAV 取代片內 bgm.src 進行混音")
     parser.add_argument("--aac-kbps", type=int, choices=(128, 160, 192, 224, 256, 320), default=192,
                         help="匯出 AAC 位元率，預設 192 kb/s")
+    parser.add_argument("--save-mix", action="store_true",
+                        help="同時將 AAC 編碼前的 48 kHz 雙聲道浮點混音存成同名 .mix.wav，成功後取代同名檔")
     parser.add_argument("--no-audio", action="store_true", help="省略混音與 AAC 音軌")
     parser.add_argument("--no-subtitles", action="store_true", help="不燒錄字幕，保留分鏡及混音原有的字幕時間")
     args = parser.parse_args()

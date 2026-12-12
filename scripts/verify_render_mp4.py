@@ -55,12 +55,40 @@ def check_original_mix(output):
                               cwd=REPO_ROOT, capture_output=True, text=True, timeout=30)
         assert proc.returncode and reason in proc.stderr, proc.stderr
         assert output.read_bytes() == original
+    # 同一個選段另存浮點混音，必須在 AAC 之前開始且沒有 AAC 補白。
+    mix = output.with_suffix(".mix.wav")
+    assert not mix.exists()
+    for args in (["--no-audio"], ["--storyboard"]):
+        proc = subprocess.run([sys.executable, "scripts/render_mp4.py", *film, *args,
+                               "--save-mix", "--output", str(output), "--duration", ".2"],
+                              cwd=REPO_ROOT, capture_output=True, text=True, timeout=30)
+        assert proc.returncode and "無聲模式" in proc.stderr
+        assert output.read_bytes() == original and not mix.exists()
+    conflict = wav.with_name(wav.stem + ".mix.wav")
+    conflict.write_bytes(b"source")
+    proc = subprocess.run([sys.executable, "scripts/render_mp4.py", *film, "--save-mix", "--bgm-wav",
+                           str(conflict), "--output", str(wav.with_suffix(".mp4")), "--duration", ".2"],
+                          cwd=REPO_ROOT, capture_output=True, text=True, timeout=30)
+    assert proc.returncode and "配樂來源相同" in proc.stderr
+    assert conflict.read_bytes() == b"source"
     render(output, film + ["--start", "2", "--duration", ".2", "--bgm-wav", str(wav),
-                            "--aac-kbps", "320"], (12, 60), True)
+                            "--aac-kbps", "320", "--save-mix"], (12, 60), True)
+    stream, = json.loads(subprocess.check_output([
+        "ffprobe", "-v", "error", "-show_streams", "-of", "json", str(mix)
+    ]))["streams"]
+    assert stream["codec_name"] == "pcm_f32le" and stream["sample_rate"] == "48000"
+    assert stream["channels"] == 2 and int(stream["duration_ts"]) == 9600
+    raw = array.array("f")
+    raw.frombytes(subprocess.check_output([
+        "ffmpeg", "-v", "error", "-xerror", "-i", str(mix), "-ac", "1", "-f", "f32le", "-"
+    ]))
+    assert len(raw) == 9600
     samples = array.array("f")
     samples.frombytes(subprocess.check_output([
         "ffmpeg", "-v", "error", "-i", str(output), "-vn", "-ac", "1", "-f", "f32le", "-"
     ]))
+    delta = sum((x-y)**2 for x, y in zip(raw, samples))
+    assert delta < .03*sum(x*x for x in raw), "無損混音與 AAC 的取樣沒有對齊"
     segment = samples[1440:8640]
     energy = sum(x*x for x in segment)
     def power(frequency):
@@ -103,6 +131,29 @@ def check_cancel(output):
     assert output.read_bytes() == original and not list(output.parent.glob(".codereel-*"))
 
 
+def check_quality(output, source):
+    from inspect_quality import measure
+
+    fps, count, delta = measure(output, source, 0, False)
+    assert fps == 24 and count == 9 and all(.90 < q <= 1 for q in delta["ssim"])
+    # 解碼一個 5 格、縮圖的選段，無損編碼後核對第二次解碼與參考格的亮度完全一致。
+    selection = output.with_name("trimmed.mp4")
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", str(output),
+                    "-vf", "trim=start_frame=2:end_frame=7,setpts=PTS-STARTPTS,scale=224:126:flags=lanczos,fps=24",
+                    "-c:v", "libx264", "-crf", "0", "-colorspace", "bt709", "-pix_fmt", "yuv420p", "-an",
+                    str(selection)], check=True)
+    _, frames, same = measure(selection, output, 2, False)
+    assert frames == 5 and all(x == 1 for x in same["ssim"]) and all(math.isinf(x) for x in same["psnr"])
+    assert min(measure(selection, output, 1, False)[2]["ssim"]) < .9999
+    for movie, ref, first in [(selection, output, 5), (output, selection, 0), (output, source, 1)]:
+        try:
+            measure(movie, ref, first, False)
+        except (ValueError, FileNotFoundError):
+            pass
+        else:
+            raise AssertionError((movie, ref, first))
+
+
 def check_resume(output, reference):
     original = output.read_bytes()
     root = REPO_ROOT / "renders"
@@ -140,6 +191,8 @@ def check_resume(output, reference):
         untouched = last.stat().st_mtime_ns
         assert render(output, args + ["--no-audio"], (9, 24), False) == reference
         assert last.stat().st_mtime_ns == untouched and first.stat().st_mtime_ns == saved
+        check_quality(output, first.parent)
+        print("量測逐格快取、等比例無損選段、錯一格和參照長度測試通過")
         changed = args + ["--no-subtitles", "--no-audio", "--crf", "14"]
         render(output, changed, (9, 24), False)
         assert len(list(cache.glob("*/000000.png"))) == 2
@@ -169,7 +222,7 @@ def main():
         check_resume(path, orbit)
         print("中止後從 PNG 續算、偵測截斷及錯置、補格不重畫、設定分離通過")
         check_original_mix(path)
-        print("全長 PCM 母帶、編碼音調、選段和無聲限制通過")
+        print("全長 PCM 母帶、浮點電影混音、編碼音調、選段和無聲限制通過")
         check_sample_grid(path)
         print("不支援的場景和超限尺寸拒絕超取樣且保留原檔")
         check_cancel(path)
