@@ -17,7 +17,7 @@ import functools
 import http.server
 import io
 import json
-import os
+import shutil
 import socketserver
 import sys
 import threading
@@ -30,7 +30,7 @@ from playwright.sync_api import sync_playwright
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = REPO_ROOT / "videos" / "manifest.json"
 BGM_MANIFEST_PATH = REPO_ROOT / "library" / "bgm" / "manifest.json"
-CHROME_PATH = "/usr/bin/google-chrome"
+CHROME_PATH = shutil.which("google-chrome") or shutil.which("chromium")
 VALID_RATIOS = {"16:9", "9:16", "1:1", "4:3", "21:9"}
 VALID_STATUSES = {"published", "draft", "archived"}
 
@@ -214,10 +214,7 @@ def verify_gallery_and_videos(videos, bgm_map, screenshot_dir: Path, check_galle
 
     try:
         with sync_playwright() as p:
-            launch_kwargs = {"headless": True, "args": ["--no-sandbox"]}
-            if os.path.exists(CHROME_PATH):
-                launch_kwargs["executable_path"] = CHROME_PATH
-            browser = p.chromium.launch(**launch_kwargs)
+            browser = p.chromium.launch(executable_path=CHROME_PATH)
             page = browser.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=2)
 
             page.on("console", lambda m: errors.append(f"[console.{m.type}] {m.text}") if m.type == "error" else None)
