@@ -70,6 +70,11 @@ def main():
         assert sum(abs(a - b) for a, b in zip(mixed[bottom], raw[bottom])) > 1000
         print("60 fps 含圖文與配樂片段、原片字幕時間、無字幕與無音軌通過")
 
+        board = ["--video", "009-paper-whale", "--storyboard", "--start", "1.5", "--duration", "1"]
+        draft = render(path, board, (12, 12), False)
+        assert sum(abs(a - b) for a, b in zip(draft[:size], draft[-size:])) > size
+        print("12 fps 動態分鏡依原片時間選段，無聲、無燒錄字幕")
+
         check_cancel(path)
         print("取消算圖後保留原檔並清理暫存通過")
 

@@ -14,6 +14,7 @@
 - `.gitignore` / `.nojekyll` / `PROGRESS.md`：忽略 Python 快取及 `renders/` 本機算圖成品、停用 GitHub Pages Jekyll 慢速建置與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
+- **Studio 2.0 第四階段**　《紙鯨》30 鏡動態分鏡完成。`scripts/render_mp4.py --storyboard` 採用同時間軸的 `storyboard.js`，無聲、無字幕，1280×720、12 fps、180 秒完整 2,160 格。既有選段、混音與中斷取消測試均通過。依觀片意見，第五階段重做 01:36–01:51 的表演、海面與聲音。
 - **Studio 2.0 第三階段完成**　`scripts/verify_paper_whale.py` 確認輕量、自動、原生檢視倒拖像素一致。15 秒試片實測 1080p60，900 格完整，算圖約 243 秒。十部影片與五首曲庫通過驗證。修正劇院時間碼偶爾少顯示 0.01 秒的問題。
 - **《紙鯨・穿海》劇院試片**　`videos/009-paper-whale/` 以 Three.js 摺紙鯨、四層手繪風山城、程序水面、光紋和音軌完成 15 秒無人聲試片。已通過 `scripts/verify.py --video 009-paper-whale` 與關鍵影格目視檢查。
 - **交付分支**　依使用者指示，本次與往後任務完成並驗證後推送至遠端 `main`。
@@ -44,9 +45,9 @@
 - **`008-dorm-unflushed-life`《宿舍拉屎哥的一生》正式結案（完成）**：新增原創幽默懸疑曲《深夜走廊檔案》（`corridor-capers`，35.56s 無縫循環）與 4 組敘事 SFX（`door-knock`／`cctv-beep`／`tension-sting`／`footstep-sneak`）；完成 17 張高一致度校園漫畫×白圓臉表情包 16:9 WebP 插畫歸檔並清空 `upload/`、親聽複檢修正 8 處發音之 `yunxi` 動態敘事旁白（`170.03s`／27 句一致字幕），以及全 8 幕 `video.js`（開頭 JS「宿舍拉屎哥」超大縮入進場、Canvas 精準對位中英雙語紅紙公告、監視器 `REC` 紅框鎖定、三連敲門物理微震與右下角常駐半透明「虛構劇情，請勿當真」水印）；獲使用者確認結案後已刪除臨時工作區 `workspace/008-dorm-unflushed-life/` 並補齊 `videos/008-dorm-unflushed-life/README.md`。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- [ ] **《紙鯨》穿海試片待驗收**　全長尚未開拍。下一步為全片動態分鏡和靜音敘事檢查，再依最複雜鏡頭確認製作預算。
+- [ ] **《紙鯨》第四至六階段**　全片製作中，已完成動態分鏡，須完成正式影音、幕後、網站製作指南及 AI 導演手冊。
 
 ## 4. 活躍文件導航
-- [009-paper-whale《紙鯨》（暫名）](workspace/009-paper-whale/PLAN.md)　15 秒試片待驗收，含設計、實測、重製指令及三分鐘全片的構想。
+- [009-paper-whale《紙鯨》（暫名）](workspace/009-paper-whale/PLAN.md)　三分鐘正片、幕後拆解與製作指南進行中。
 
 

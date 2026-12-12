@@ -24,10 +24,10 @@ from verify import CHROME_PATH, MANIFEST_PATH, REPO_ROOT, QuietHandler
 
 
 # 在站台根目錄的空白分頁執行，保留模組與曲庫的相對路徑。無須啟動劇院或播放時鐘。
-SETUP = """async ({baseUrl, meta, subtitles, width, height, start, frames, burn, sink}) => {
+SETUP = """async ({baseUrl, meta, subtitles, width, height, start, frames, burn, sink, storyboard}) => {
     const { preloadVideoAssets } = await import('./engine/assets.js');
     const { createRenderSession } = await import('./engine/render-session.js');
-    const mod = await import(baseUrl + '/video.js');
+    const mod = await import(baseUrl + (storyboard ? '/storyboard.js' : '/video.js'));
     const assets = await preloadVideoAssets(meta, mod, baseUrl);
     if (assets.errors.length) throw new Error(assets.errors.join(', '));
     const env = { meta, assets, baseUrl, subtitles, width: meta.width, height: meta.height,
@@ -227,7 +227,10 @@ def make_job(args):
         raise ValueError("影片 ID 與 meta.json 不一致")
     start, scale = args.start, args.scale
     duration = args.duration if args.duration is not None else meta["duration"] - start
-    fps = meta.get("fps", 60)
+    storyboard = getattr(args, "storyboard", False)
+    if storyboard and not (folder / "storyboard.js").is_file():
+        raise ValueError("這支影片沒有提供 storyboard.js 動態分鏡")
+    fps = 12 if storyboard else meta.get("fps", 60)
     if not all(math.isfinite(n) and n > 0 for n in (scale, duration, fps, meta["duration"])):
         raise ValueError("長度、幀率與縮放倍率必須為正數")
     if not math.isfinite(start) or start < 0 or start + duration > meta["duration"] + 1e-9:
@@ -240,7 +243,8 @@ def make_job(args):
         raise ValueError("指定區間太短")
     meta["fps"] = fps
     job = dict(baseUrl="./" + folder.relative_to(REPO_ROOT).as_posix(), meta=meta, subtitles=subtitles,
-               width=width, height=height, start=start, frames=frames, burn=not args.no_subtitles)
+               width=width, height=height, start=start, frames=frames,
+               storyboard=storyboard, burn=not (args.no_subtitles or storyboard))
     return job, duration
 
 
@@ -264,7 +268,7 @@ async def render(args):
         audio = None
         async with render_page() as (page, server):
             await page.evaluate(SETUP, {**job, "sink": server.sink})
-            if not args.no_audio:
+            if not args.no_audio and not job["storyboard"]:
                 print("  混合 48 kHz 雙聲道音訊…", flush=True)
                 audio = Path(tmp, "audio.f32le")
                 samples = round(duration * 48000)
@@ -287,6 +291,7 @@ def main():
     parser.add_argument("--start", type=float, default=0, help="起始秒數，預設 0")
     parser.add_argument("--duration", type=float, help="選段長度（秒），預設到片尾")
     parser.add_argument("--scale", type=float, default=1, help="輸出尺寸倍率，預設 1，寬高取最近偶數")
+    parser.add_argument("--storyboard", action="store_true", help="改繪同目錄的 storyboard.js，12 fps 無聲無字幕")
     parser.add_argument("--no-audio", action="store_true", help="省略混音與 AAC 音軌")
     parser.add_argument("--no-subtitles", action="store_true", help="不燒錄字幕，保留分鏡及混音原有的字幕時間")
     args = parser.parse_args()
