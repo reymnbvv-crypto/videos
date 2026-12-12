@@ -174,6 +174,15 @@ def validate_manifest_and_files(target_video_id=None, bgm_map=None):
         if "moduleVersion" in meta or "moduleVersion" in entry:
             update_versions(vid, check=True)
         validate_screening(vdir, meta, entry)
+        stills = meta.get("stills")
+        if stills != entry.get("stills"):
+            raise RuntimeError(f"{vid} 圖錄與片庫索引不同步")
+        if stills is not None:
+            page = vdir / "stills/index.html"
+            if (not isinstance(stills, dict) or not isinstance(stills.get("title"), str)
+                    or not stills["title"].strip() or not page.is_file()
+                    or hashlib.sha256(page.read_text(encoding="utf-8").encode()).hexdigest()[:12] != stills.get("version")):
+                raise RuntimeError(f"{vid} 圖錄入口、標題或版號不正確")
         booklet = meta.get("booklet")
         if booklet != entry.get("booklet"):
             raise RuntimeError(f"{vid} 的製作手記與索引不同步")

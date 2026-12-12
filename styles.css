@@ -2256,13 +2256,17 @@ code, pre {
     grid-column: auto;
   }
 }
-/* 有手記的影片，把兩個下載連結放在一起，留出觸控範圍。 */
-.screening-note:has(#screening-book) { justify-content: flex-start; gap: 0 24px; }
-.screening-note:has(#screening-book) span { margin-right: auto; }
-.screening-note:has(#screening-book) a { display: inline-flex; align-items: center; min-height: 36px; }
+/* 手記和圖錄按需下載，窄螢幕留出觸控範圍。 */
+.screening-note:has(#screening-book, #screening-stills) { justify-content: flex-start; gap: 0 24px; }
+.screening-note:has(#screening-book, #screening-stills) span { margin-right: auto; }
+.screening-note:has(#screening-book, #screening-stills) a { display: inline-flex; align-items: center; min-height: 36px; }
+.screening-note:has(#screening-stills) { column-gap: clamp(8px, 3cqw, 24px); }
+@container screening (max-width: 645px) {
+  .screening-note:has(#screening-stills) span { flex-basis: 100%; }
+}
 @container screening (max-width: 495px) {
-  .screening-note:has(#screening-book) span { flex-basis: 100%; }
-  .screening-note:has(#screening-book) a { min-height: 44px; }
+  .screening-note:has(#screening-book, #screening-stills) span { flex-basis: 100%; }
+  .screening-note:has(#screening-book, #screening-stills) a { min-height: 44px; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   /* 先讓整幅影片和原生控制列落在導覽列下方。標題與工具仍可捲動使用。 */

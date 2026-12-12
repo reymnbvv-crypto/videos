@@ -77,6 +77,16 @@ export function mountScreening(container, app, meta, start, signal) {
     book.textContent = '下載' + title + ' PDF';
     q('.screening-note').append(book);
   }
+  const stills = meta.stills && document.createElement('a');
+  if (stills) {
+    stills.id = 'screening-stills';
+    stills.textContent = meta.stills.title;
+    stills.title = '開啟最接近目前播放時間的劇照';
+    stills.target = '_blank';
+    stills.rel = 'noopener';
+    stills.onclick = () => { video.pause(); sync(); };
+    q('.screening-note').append(stills);
+  }
   function describe() {
     const size = label(current), file = meta.id + '-' + size;
     quality.value = size;
@@ -101,6 +111,7 @@ export function mountScreening(container, app, meta, start, signal) {
     const t = Number(time().toFixed(4));
     theater.href = `#/video/${id}?t=${t}`;
     study.href = `#/video/${id}?tab=study&t=${t}`;
+    if (stills) stills.href = base + 'stills/index.html?v=' + encodeURIComponent(meta.stills.version) + '&t=' + t;
     if (scenes.length) {
       const index = scenes.findIndex(c => c.startTime <= t && t < c.endTime);
       select.selectedIndex = index === -1 && t >= duration ? scenes.length - 1 : index;

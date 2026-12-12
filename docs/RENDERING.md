@@ -166,6 +166,23 @@ python3 scripts/cloud_frames.py --gl-egl --width 3840 --sample-grid 2 --out deta
 
 `--hide` 接受 [behind.js](../videos/010-cloud-city/behind.js) 的圖層代號，可重複指定。例如 `--hide town --hide shadows` 可以看城牆下方的原始山形。使用這個選項時，圖片會沿用劇院的幕後模式。
 
+### 4K 航拍圖錄
+
+[打開圖錄](https://reymnbvv-crypto.github.io/videos/videos/010-cloud-city/stills/index.html)或從放映室點「4K 航拍圖錄」，後者會找到最接近播放時間的一格。看 [12.08 秒的輪緣](https://reymnbvv-crypto.github.io/videos/videos/010-cloud-city/stills/index.html?t=12.0833)、[33.08 秒的貨廂](https://reymnbvv-crypto.github.io/videos/videos/010-cloud-city/stills/index.html?t=33.0833)或 [42.30 秒的船艉](https://reymnbvv-crypto.github.io/videos/videos/010-cloud-city/stills/index.html?t=42.3)，可以在同一位置切換鏡頭效果，對照輪葉的銅邊和旗手的手勢。航速曲線、離水高度與累積航程取自影片機位。
+
+縮圖下方的金點代表有一張同機位的對照圖。點圖或按 `1` 放大到原始像素，拖曳移動，按 `C` 切換鏡頭效果。左右鍵或在全圖上滑動換圖，按 `F` 進出全螢幕。圖錄不需 WebGL。放映室只提供連結，打開圖錄才載入縮圖和當前的 3840 × 2160 WebP。
+
+```bash
+python3 scripts/pack_cloud_stills.py --gl-egl --render
+python3 scripts/pack_cloud_stills.py --site --archive
+python3 scripts/verify_cloud_stills.py --archive
+```
+
+- `--render` 用 Three.js 重算十八格與三張對照圖，輸出到 `renders/cloud-stills/`。更動模型、光影或機位後，請先重新繪製。只更改說明和圖錄版面時可沿用原有 PNG。
+- `--site` 以 FFmpeg 編碼 WebP，依相機程式生成圖錄資料，連同片庫索引更新。每個圖檔的網址附帶內容版號，入口也會隨換圖或修訂而更新。請一起提交 `stills/`、`meta.json` 和 `videos/manifest.json`。
+- `--archive` 在本機產生 `renders/010-cloud-city-4K.zip`。解壓縮後開啟 `index.html` 即可瀏覽原始 PNG。圖錄的文字與飛行曲線都在檔案內，前往影片或幕後時才需要網路。若瀏覽器限制開啟本機網頁，可直接看資料夾內的 PNG。
+- 檢查程式預設核對網站的 39 個圖檔、機位、放大位置和觸控操作。加上 `--archive` 會另在暫存目錄解壓縮，從獨立的本機 HTTP 站台重跑一次。測試使用 Python 的 Pillow、NumPy、Playwright，以及支援 ES 模組偵測的 Node.js，製作環境為 Node.js 24。
+
 ### 《雲山巨城》的混音與試片
 
 片中原創配樂《引水入雲》共 24 小節。重製會用到 Node.js、NumPy、SciPy 和 FFmpeg。沿用《紙鯨》的取樣讀取器與 [VSCO 2 CE 的 CC0 樂器索引](../videos/009-paper-whale/audio/instruments.json)，只使用單音和打擊取樣。錄音為 Sam Gossner、Simon Dalzell，取樣剪輯為 Elan Hickler / Soundemote。詳見[來源與授權](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e)。

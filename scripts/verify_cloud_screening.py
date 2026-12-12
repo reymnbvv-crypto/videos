@@ -153,7 +153,25 @@ def controls(browser, base, ranges):
         or re.search(r"/010-cloud-city/.*\.js(?:\?|$)", u)
         for u in urls
     )
-    assert not any(".pdf" in u for u in urls)
+    assert not any(".pdf" in u or "/stills/" in u for u in urls)
+    stills = json.loads((ROOT / "meta.json").read_text(encoding="utf-8")).get("stills")
+    assert page.is_visible("#screening-stills") is bool(stills)
+    if stills:
+        href = page.get_attribute("#screening-stills", "href")
+        assert href.endswith("/stills/index.html?v=" + stills["version"] + "&t=27.85"), href
+        if ranges:
+            with page.context.expect_page() as popup:
+                page.click("#screening-stills")
+            gallery = popup.value
+            gallery.wait_for_function("""() => {
+                const pic=document.querySelector('#art');
+                return pic?.naturalWidth===3840 && pic.complete;
+            }""", timeout=45000)
+            assert gallery.inner_text("#title") == "出橋"
+            assert "t=28.3333" in gallery.get_attribute("#watch", "href")
+            assert gallery.get_attribute("#watch", "href").startswith(base + WATCH)
+            gallery.close()
+            assert page.evaluate("film.paused && Math.abs(film.currentTime-27.85)<.003")
     if ranges:
         downloaded(page, 1080)
     assert page.input_value("#screening-scene") == "6"
@@ -287,7 +305,8 @@ def touch(browser, base):
         if w <= 390 and page.is_visible("#screening-book"):
             assert page.evaluate("""() => {
                 const top = selector => document.querySelector(selector).getBoundingClientRect().top;
-                return top('#screening-book')===top('#screening-subs');
+                return top('#screening-book')===top('#screening-subs') &&
+                  [...document.querySelectorAll('.screening-note a')].every(a=>a.getBoundingClientRect().height>=44);
             }"""), (w, h)
         page.screenshot(path=OUT / f"phone-{w}.png", full_page=True)
     page.select_option("#screening-quality", "1080p60")
