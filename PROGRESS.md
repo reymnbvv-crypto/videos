@@ -14,6 +14,7 @@
 - `.gitignore` / `.nojekyll` / `PROGRESS.md`：忽略 Python 快取及 `renders/` 本機算圖成品、停用 GitHub Pages Jekyll 慢速建置與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
+- **Studio 2.0 第二階段完成**　[製作指南與實測](docs/RENDERING.md) 記錄 3D 預覽與成片分離、模型載入及命令列算圖。劇院自輕量預覽匯出原生《星軌儀》120 格通過。九片回歸、18 份逐格短片及 006 的 180 秒 1080p60 測試均通過，長片 10,800 格耗時 300.37 秒，較基準增加 4.2%。
 - **縮圖與離線算圖複驗**　搜尋與排序沿用素材快取，慢速懸停保留海報，離開劇院會清除音軌參照。`verify_sessions.py` 驗證八組資源各釋放一次。離線算圖每十秒回報影格數、速度與預估剩餘時間，取消與保留原檔測試通過。
 - **3D 校準室與離線匯出**　由片庫進入 `#/lab/orbit`，可切換自動、輕量與原生檢視。`scripts/render_mp4.py` 實測《星軌儀》5 秒 1080p24 完整 120 格，H.264 與 48 kHz 雙聲道 AAC 各 5 秒。`scripts/verify_render_mp4.py` 驗證選段、字幕、配樂、逐格時間與取消保留原檔。
 - **Studio 2.0 選用 3D 圖層**　`engine/three.js` 採用同源 Three.js r180，提供 WebGL 2 合成、相機軌跡、三點燈光、PBR 材質與資源釋放。`engine/glb.js` 載入內嵌式 GLB 2.0。`verify_three.py` 與 `verify_glb.py` 已驗證縮放、透明邊緣、動畫倒拖、取消與裝置不支援提示。
@@ -40,8 +41,7 @@
 - **`008-dorm-unflushed-life`《宿舍拉屎哥的一生》正式結案（完成）**：新增原創幽默懸疑曲《深夜走廊檔案》（`corridor-capers`，35.56s 無縫循環）與 4 組敘事 SFX（`door-knock`／`cctv-beep`／`tension-sting`／`footstep-sneak`）；完成 17 張高一致度校園漫畫×白圓臉表情包 16:9 WebP 插畫歸檔並清空 `upload/`、親聽複檢修正 8 處發音之 `yunxi` 動態敘事旁白（`170.03s`／27 句一致字幕），以及全 8 幕 `video.js`（開頭 JS「宿舍拉屎哥」超大縮入進場、Canvas 精準對位中英雙語紅紙公告、監視器 `REC` 紅框鎖定、三連敲門物理微震與右下角常駐半透明「虛構劇情，請勿當真」水印）；獲使用者確認結案後已刪除臨時工作區 `workspace/008-dorm-unflushed-life/` 並補齊 `videos/008-dorm-unflushed-life/README.md`。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- [ ] **Studio 2.0 第二階段（進行中）**　優先處理非同步 setup 的狀態交付與釋放，再驗證選用的 3D 圖層、攝影機、預覽解析度和原生逐格匯出。使用 [全庫基準](docs/benchmark-baseline.json) 與 [長片基準](docs/benchmark-180s.json) 比較。
-- [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
+- [ ] **Studio 2.0 第三階段（尚未啟動）**　以 15 秒代表性鏡頭試算運鏡、材質、特效與聲音。依結果決定三分鐘無配音影片的幀率和算圖預算。操作方式見 [3D 製作與離線算圖](docs/RENDERING.md)。
 
 ## 4. 活躍文件導航
 - （目前無進行中之臨時規劃檔或影片製片工作區）

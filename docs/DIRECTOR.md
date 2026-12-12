@@ -83,6 +83,8 @@
 
 ## 五、影片資料夾與模組介面契約
 
+使用 3D 的影片可在 `meta.json` 宣告 `"renderer": "three"`，在 `setup(env)` 建立圖層，於同步的 `render()` 依絕對時間取樣運鏡與動作。完整範例、GLB 素材限制、品質模式與逐格匯出請見 [3D 製作與離線算圖](RENDERING.md)。既有 Canvas 2D 影片可沿用原介面。
+
 每支新影片建立於 `videos/<NNN-slug>/`（如 `videos/006-yamato-ship/`），並將中繼資料同步註冊至 `videos/manifest.json`：
 
 ```text

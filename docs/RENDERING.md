@@ -1,0 +1,139 @@
+# CodeReel Studio 2.0｜3D 製作與離線算圖
+
+在專案根目錄執行 `python3 -m http.server 8000`，開啟 [3D 校準室](http://localhost:8000/#/lab/orbit)。也可以從片庫右上方進入。系統會載入 [《星軌儀》](../scripts/fixtures/orbit/video.js)，五秒內可以觀察行星交會、盤面陰影、金屬反射與鏡頭逐漸升高的效果。場景使用程序幾何、材質和音效，獨立於九部正式影片。
+
+## 預覽和成片
+
+| 劇院選項 | 適用時機 | 預設 3D 圖層尺寸 |
+| --- | --- | --- |
+| 自動預覽 | 檢查動作節奏與聲音同步 | 依視窗與裝置像素比計算。長邊上限在 480、640、960、1280 間逐級調整 |
+| 輕量預覽 | 行動裝置或播放吃力時 | 長邊最多 480 像素 |
+| 原生檢視 | 暫停、逐格檢查材質和陰影 | 影片原生尺寸，縮放至劇院顯示 |
+
+左上角「3D」旁顯示本格實際算圖尺寸。自動模式連續四次繪製間隔超過 1/24 秒就降一級，連續 90 次低於 22 ms 才升一級。這只改變預覽細節，時間軸仍跟隨音訊。慢速裝置可能略過部分預覽畫面。若裝置無法建立 WebGL 2，劇院會提供重試及返回片庫的選項，舊有 2D 影片仍可使用。
+
+匯出會建立獨立的高品質場景，預覽尺寸不會帶入成片。瀏覽器中可分別選擇解析度與編碼模式。
+
+| 編碼模式 | 原生／快速目標位元率 | 瀏覽器無法逐格編碼時 |
+| --- | --- | --- |
+| 一般 | 8 / 4.5 Mbps | 可使用即時錄製備援。複雜 3D 可能掉格 |
+| 高畫質 | 20 / 10 Mbps | 停止並提示，可改用離線算圖 |
+
+瀏覽器逐格路徑使用 WebCodecs。可用編碼依裝置而異，影片會選 H.264 或 VP9，音訊會選 AAC 或 Opus。切換分頁會暫停工作。長片的封裝緩衝與混音需要記憶體，建議先試算一段代表性鏡頭。需要固定 H.264 / AAC 的交付檔時，可使用下方的命令列工具。
+
+## 離線輸出 MP4
+
+使用 Python 3.11 以上、Playwright、Pillow、Chrome 或 Chromium，以及含 libx264、AAC 和 ffprobe 的近期 FFmpeg。若已有系統 Chrome 或 Chromium，程式會優先使用。需要安裝 Python 套件和瀏覽器時可執行以下指令。
+
+```bash
+python3 -m pip install playwright pillow
+python3 -m playwright install chromium
+```
+
+在專案根目錄執行以下任一指令。工具會自行建立本機 HTTP 服務，結束後關閉。
+
+```bash
+# 完整匯出校準室的 5 秒場景
+python3 scripts/render_mp4.py --fixture --output renders/orbit.mp4
+
+# 輸出片庫作品從 2 秒到 7 秒的片段，預設包含字幕和原片音軌
+python3 scripts/render_mp4.py --video 005-media-bgm-showcase \
+  --start 2 --duration 5 --output renders/detail.mp4
+
+# 快速檢查直式構圖，省略聲音與字幕
+python3 scripts/render_mp4.py --video 002-deep-work-rule \
+  --scale 0.5 --no-audio --no-subtitles --output renders/portrait.mp4
+```
+
+- `--start` 和 `--duration` 的單位是秒，預設從頭算到片尾。取樣時間為 `start + i / fps`，影格數向上取整。選段起訖對齊影格可避免影音尾端相差不到一格。保留原片時間與字幕資料，音軌自片頭混到選段終點再裁切，包含剪輯點前的延音。
+- `--scale` 預設為 1，寬高各取最接近的偶數。離線版本使用系統字型和原片音量設定。請先確認目標電腦有需要的中文字型，字寬與網站下載的字型可能略有差異。
+- 畫布逐格送入 FFmpeg，使用 H.264、CRF 16、BT.709、yuv420p 及 faststart。有聲時加入 48 kHz 立體聲 AAC，目標 192 kbps。記憶體仍需容納場景、貼圖與離線混音。
+- 輸出位置限專案內的 `.mp4`。建議放在 Git 忽略的 `renders/`。完成後以 ffprobe 解碼，核對尺寸、時長、格數與音軌規格，再取代同名成品。中途按 Ctrl+C 可保留既有檔案。
+
+## 為影片加入 3D
+
+依 [導演手冊](DIRECTOR.md) 建立影片，在 `meta.json` 加入 `"renderer": "three"` 啟用劇院畫質選單。於 `videos/<影片 ID>/video.js` 引入本機的 [Three.js r180](../engine/vendor/three/README.md)。此例使用兩個攝影機關鍵影格和一個旋轉的琺瑯色圓環。
+
+```js
+import {
+  THREE, createThreeLayer, createCameraTrack, createPBRMaterial, addStudioLights,
+} from '../../engine/three.js';
+
+export function setup(env) {
+  const layer = createThreeLayer(env, { near: 0.1, far: 50, exposure: 1 });
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1, 0.24, 32, 96),
+    createPBRMaterial({ color: 0x168c88, roughness: 0.24, clearcoat: 0.6 }),
+  );
+  layer.scene.add(ring);
+  addStudioLights(layer.scene);
+  const track = createCameraTrack([
+    { time: 0, position: [-2, 1, 5], fov: 36, roll: -0.12 },
+    { time: 5, position: [2, 3, 5], target: [0, 0, 0], fov: 32, roll: 0 },
+  ]);
+  return { layer, ring, track };
+}
+
+export function render(ctx, t, env, { layer, ring, track }) {
+  ctx.fillStyle = '#0c1520';
+  ctx.fillRect(0, 0, env.width, env.height);
+  track.apply(layer.camera, t);
+  ring.rotation.set(0.35, 0.8 * t, 0);
+  layer.draw(ctx);
+  // 在這裡加上前景圖文，劇院會在最上層繪製字幕。
+}
+```
+
+- 攝影機的 `time` 以秒為單位，`position` 和 `target` 為世界座標，`fov` 以度數表示，`roll` 以弧度表示。鏡頭在關鍵點之間平滑移動，在範圍外停留於首尾姿勢。使用絕對時間設定物件位置和角度，避免依賴上一格或真實時鐘。
+- 邏輯尺寸為 `env.width`、`env.height`。每格的 `env.target` 另提供合成畫布像素 `width`、`height`，用途 `purpose` 為 `thumbnail`、`preview` 或 `export`。縮圖長邊最多 560 像素。`quality` 為 `preview` 或 `high`，在同一次播放中可能切換。可在 `render` 內據此調整星塵數、陰影與材質。匯出時兩種編碼模式皆為 `high`。
+- `setup(env)` 可非同步預載，`render` 必須同步完成。劇院、縮圖、懸停及匯出各自持有狀態。切換場景或取消時 `env.signal` 會中止。圖層和模型會自動回收，其他資源可於建立時登記 `env.onDispose(() => resource.dispose())`，或匯出 `dispose(state, env)`。同一資源只需登記一次。場景外自建的貼圖、材質和計時器也需要處理。
+- 要載入模型時，於非同步 `setup` 中從 `../../engine/glb.js` 匯入 `loadGLB`，使用 `const model = await loadGLB(env, 'assets/model.glb')` 和 `layer.scene.add(model.scene)`，並讓狀態包含 `model`。每格合成前呼叫 `model.sample(t, 0)`，第二個參數是 `model.clips` 內的循環片段索引。靜態模型無須取樣。
+- 使用同源、自帶貼圖與緩衝資料的 GLB 2.0。外連資源與重新導向會被拒絕，請於製作端先將 Draco、Meshopt 或 KTX2 等需另外解碼的內容轉成一般幾何與 PNG/JPEG 貼圖。
+
+## 驗證方式
+
+```bash
+python3 scripts/verify_sessions.py
+python3 scripts/verify_three.py
+python3 scripts/verify_glb.py
+python3 scripts/verify_orbit.py
+python3 scripts/verify_render_mp4.py
+```
+
+`verify_orbit.py` 預設只以劇院高畫質模式下載前 6 格，加入 `--full` 可下載並檢查全部 120 格。片庫相容性和長片時間戳的量測方法見 [第一階段基準](BENCHMARK.md)。
+
+## 第二階段實測
+
+2026-12-12，劇院與引擎版本 `6e78438`。同一台 Linux 雲端機器，Chromium 156.0.8078.79、SwiftShader 軟體渲染。影片取樣以 1440 × 900、DPR 1、本機字型執行。每項數字來自各版本一次量測，可能受系統負載影響。
+
+| 九部舊片 | [第一階段](benchmark-baseline.json) | [第二階段](benchmark-phase2.json) |
+| --- | ---: | ---: |
+| 每秒繪製次數中位數 | 59.50 | 59.59 |
+| 每秒繪製至少 58 次的影片 | 7 | 7 |
+| 跳轉至另一時間後再返回，像素相同 | 9 / 9 | 9 / 9 |
+| 720p 兩秒片段匯出耗時中位數 | 2.34 秒 | 2.27 秒 |
+| 1080p 兩秒片段匯出耗時中位數 | 3.70 秒 | 3.62 秒 |
+| 逐格輸出且解碼得到完整 120 格 | 18 / 18 | 18 / 18 |
+
+逐片比對，繪製次數最大降幅 0.9%，間隔 P95 最大增幅 4.1%，短片匯出時間最大增幅 13.0%。均低於第一階段建議的複查門檻。較重的兩部舊片 003 和 004 分別為 47.85 和 50.22 次／秒。簡單的 1080p WebGL 2 色帶合成含讀回，P95 從 16.0 ms 變成 17.1 ms，已超過 60 Hz 的單格時間。
+
+### 連續三分鐘匯出
+
+用既有 2D 影片 006 的前 180 秒，測試一般模式的原生 1080p60 逐格輸出，保留字幕、旁白、配樂和音效。
+
+| 指標 | [第一階段](benchmark-180s.json) | [第二階段](benchmark-phase2-180s.json) |
+| --- | ---: | ---: |
+| 匯出耗時 | 288.17 秒 | 300.37 秒 |
+| H.264 / Opus 檔案大小 | 59,202,144 位元組 | 59,202,144 位元組 |
+| 解碼影格 | 10,800 | 10,800 |
+| 最大影格時間戳偏差 | 0.0003 ms | 0.0003 ms |
+| 解碼音訊起訖 | 0.0065–180 秒 | 0.0065–180 秒 |
+
+本次多用 12.20 秒，約增加 4.2%。兩次都通過影格數、時間戳與音訊長度檢查。這項測試衡量既有長片的編碼與混音能力，3D 場景另測如下。
+
+### 《星軌儀》校準場景
+
+- 劇院以輕量預覽顯示 480 × 270，從下載介面選擇高畫質與原生尺寸。實測編碼器收到 20 Mbps 的目標設定，下載後解碼確認 1080p24、120 格、時間戳及 48 kHz 立體聲通過。切換畫質、跳轉再回到同一時間與品質，像素雜湊一致。關閉 WebGL 2 後，能由提示頁返回片庫並播放 2D 影片。
+- 命令列完整算圖耗時約 131 秒。成品 7,042,756 位元組，1920 × 1080、24 fps、H.264 和 48 kHz 雙聲道 AAC。兩軌均為 5 秒，解碼得到 120 格，縮至 96 × 54 後的逐格雜湊仍有 120 種。音訊樣本峰值約 −13.9 dBFS。
+- 預覽以簡化材質、減少星塵和停用陰影節省運算。此機使用 SwiftShader，640 × 360 暖機後的幾次預覽取樣約每格 54–72 ms，無法穩定達到 24 fps。原生檢視會恢復場景的完整材質與陰影。實體 GPU 與手機硬體速度仍須分別測量。
+- 這支短片只校準機械運動與透明合成。其他場景的模型數、燈光、粒子、畫面尺寸與幀率都會影響耗時，製作長片前應先測算其中最複雜的鏡頭。

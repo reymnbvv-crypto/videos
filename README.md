@@ -2,7 +2,7 @@
 
 **專為大語言模型（LLM）程式碼生成影片打造的靜態製作、放映與片庫管理平台。**
 
-有別於專用 AI 影片模型，CodeReel Studio 將每一支影片以**決定性純程式碼（HTML5 Canvas 2D + Web Audio + ES Modules）**撰寫並集中管理——零建置工具、推送至 GitHub 即自動透過 GitHub Pages 線上放映，並內建完整的美學引擎、AI 導演手冊與無頭瀏覽器視覺自檢工作流，讓簡短提示詞也能產出高質感動態影片。
+CodeReel Studio 以時間軸驅動 Canvas 2D、選用的 Three.js / WebGL 2 圖層與 Web Audio。每一格都能由指定時間重新計算。網站使用原生 ES Modules，可直接在 GitHub Pages 放映，並附有導演手冊、無頭瀏覽器驗證和離線算圖工具。
 
 ---
 
@@ -16,7 +16,8 @@
   - **多比例自動適配**：原生支援 `16:9`（預設）、`9:16`、`1:1`、`4:3`、`21:9`。
   - **三軌變速不變調混音引擎與 BGM 曲庫**：內建 16 種現代程式合成音效（SFX）、5 種氛圍背景音預設，並支援**離線多聲部原創固定旋律 BGM 共用曲庫（`library/bgm/`）**（1x 無縫循環＋倍速保調、中頻避讓人聲母帶）、`edge-tts` 人聲旁白與動態降音（Dynamic Ducking），以及**純淨曲庫試聽分頁（`#/bgm`）**與**播放器即時試配 BGM＋一鍵還原原片設定**。
   - **圖片、數據表格與 6 套預製版型**：原生支援照片、AI 生成圖與外部 CSV/JSON 數據表同源預載解碼（零漏圖、無 CORS 匯出問題），內建 `drawImageFrame`、`drawCalloutPin`（照片標註引線）、`drawDataTable` 與 6 套響應式預製圖文版型。
-  - **互動字幕與匯出**：支援電影底條與短影音字卡、點擊字幕跳轉及下載 `.srt`。匯出時依影片時間逐格編碼 MP4，並混合旁白、配樂與音效。切換分頁會暫停，回來後從原處繼續匯出。裝置缺少所需編碼器時會改用即時錄製。
+  - **3D 預覽**可自動調整解析度，或手動切換「輕量預覽」和「原生檢視」。支援攝影機軌跡、三點燈光、物理材質與 GLB 動畫。一般 2D 影片無須載入 Three.js。
+  - **互動字幕與匯出**支援電影底條與短影音字卡、點擊字幕跳轉及下載 `.srt`。瀏覽器可逐格編碼 MP4，混合旁白、配樂和音效。切換分頁會暫停，回來後自動繼續。一般模式提供即時錄製備援，高畫質模式只接受逐格輸出。
 - **片庫與曲庫管理體驗**：頂部 `片庫 / BGM 曲庫` 獨立分頁切換、搜尋、分類、標籤、畫面比例、狀態標記（已完成／草稿／封存）、精選（✦）、旁白標記（🎙 旁白）與本機收藏（★）、亮／暗雙主題切換、真實 Canvas 縮圖與懸停微預覽，以及每支影片的原始碼、配音聲線與生成 Prompt 紀錄檢視。
 - **短提示詞也能高質感**：內建 6 套美學主題、圖文數據視覺元件庫、一級外部素材收件匣 `upload/`、[`docs/DIRECTOR.md`](docs/DIRECTOR.md) AI 導演製作規範、[`docs/VOICEOVER.md`](docs/VOICEOVER.md) 配音規範、[`docs/BGM.md`](docs/BGM.md) 作曲入庫規範，以及 `scripts/verify.py` 自動化驗證腳本。
 
@@ -31,6 +32,15 @@
 python3 -m http.server 8000
 ```
 接著用瀏覽器開啟 `http://localhost:8000` 即可瀏覽片庫、試聽 `#/bgm` 曲庫與放映影片。
+
+從片庫點「3D 校準室」或開啟 `http://localhost:8000/#/lab/orbit`，可播放 5 秒的《星軌儀》，切換預覽品質並試匯出。這個場景獨立於正式片庫。
+
+安裝 Python、Playwright、Chromium 和 FFmpeg 後，也可從專案根目錄逐格輸出 H.264 / AAC MP4。詳見 [3D 製作與離線算圖](docs/RENDERING.md)。
+
+```bash
+python3 scripts/render_mp4.py --fixture --output renders/orbit.mp4
+python3 scripts/render_mp4.py --video 005-media-bgm-showcase --start 2 --duration 5 --output renders/clip.mp4
+```
 
 ### 2. 部署到 GitHub Pages
 1. 進入 GitHub 儲存庫的 **Settings → Pages**。
@@ -122,12 +132,15 @@ videos/
 │   ├── components.js           # 中英混排、圖片畫框、標註引線、數據表格與 6 套預製版型
 │   ├── audio.js                # 三軌混音、曲庫無縫循環＋倍速保調、即時試配還原與母帶保護鏈
 │   ├── subtitles.js            # 雙樣式字幕疊加與 .srt 匯出
+│   ├── render-session.js       # 劇院、縮圖與匯出的獨立狀態和資源管理
+│   ├── three.js / glb.js       # 選用 3D 圖層、攝影機、燈光、材質與模型動畫
 │   ├── exporter.js             # 混音、即時錄製備援與下載
 │   └── export-mp4.js           # WebCodecs 逐格編碼與 MP4 封裝
 ├── library/bgm/                # 共用固定旋律 BGM 曲庫（manifest.json / scores / tracks）
 ├── upload/                     # 一級外部素材統一投遞區（僅保留 README.md，取用後清空）
 ├── docs/
 │   ├── DIRECTOR.md             # AI 導演與高質感程式碼影片創作手冊
+│   ├── RENDERING.md            # 3D 製作、品質切換與離線算圖
 │   ├── VOICEOVER.md            # 人聲配音工作流、2 階段協作檢查點與對拍規範
 │   └── BGM.md                  # 自製固定旋律 BGM 作曲引擎、曲庫管理與試配規範
 ├── workspace/
@@ -139,6 +152,8 @@ videos/
 │   ├── prepare_assets.py       # upload/ 圖片自動縮放轉 WebP 與數據歸檔（自動清空原檔）
 │   ├── verify.py               # Playwright 無錯誤驗證、BGM/素材檢查與關鍵影格視覺自檢
 │   ├── verify_export.py        # 解碼匯出成品，核對影格、音效時間與分頁暫停續錄
+│   ├── fixtures/orbit/         # 3D 校準室的場景和規格
+│   ├── render_mp4.py           # Chromium 逐格繪製，FFmpeg 編碼
 │   └── tts.py                  # edge-tts 人聲旁白生成、環境探測、零漂移混音與對拍腳本
 ├── videos/                     # 正式影片目錄與 manifest.json 索引
 ├── AGENTS.md                   # 協作與開發總規範
@@ -174,6 +189,13 @@ python3 scripts/verify.py --all --screenshot-dir /tmp/codereel-qa
 
 # 以 Chromium 和 FFmpeg 驗證逐格與即時匯出，含取消重試及無音軌輸出
 python3 scripts/verify_export.py
+
+# 渲染狀態釋放、3D 合成與模型、劇院校準室、離線選段和取消
+python3 scripts/verify_sessions.py
+python3 scripts/verify_three.py
+python3 scripts/verify_glb.py
+python3 scripts/verify_orbit.py
+python3 scripts/verify_render_mp4.py
 
 # 量測全片庫，或用既有長片測試 180 秒原生解析度連續匯出
 python3 scripts/benchmark.py --output run.json
