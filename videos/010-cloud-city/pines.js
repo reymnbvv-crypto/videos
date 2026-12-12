@@ -1,10 +1,11 @@
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { fbm,noise } from './erosion.js?v=402cb1b488f8';
-import { air } from './daylight.js?v=402cb1b488f8';
-import { flight } from './flight.js?v=402cb1b488f8';
-import { tide } from './layout.js?v=402cb1b488f8';
-import { Block } from './masonry.js?v=402cb1b488f8';
+import { fbm,noise } from './erosion.js?v=983165a27168';
+import { air } from './daylight.js?v=983165a27168';
+import { flight } from './flight.js?v=983165a27168';
+import { roomForTree } from './karst.js?v=983165a27168';
+import { tide } from './layout.js?v=983165a27168';
+import { Block } from './masonry.js?v=983165a27168';
 
 const tau=2*Math.PI;
 const metreSamples=Array.from({length:217},(_,i)=>flight(i/4));
@@ -160,7 +161,7 @@ function pine(trunks,grove,x,y,z,h,r) {
   }
 }
 
-export function forest(parcels,world,light,fine) {
+export function forest(parcels,world,light,fine,gardens=[]) {
   const map=leafBook();
   const material=light.build(pineVertex,pineFragment,{uniforms:{...light.uniforms,canopy:{value:map}},vertexColors:true,
     alphaToCoverage:true,side:T.DoubleSide});
@@ -193,13 +194,24 @@ export function forest(parcels,world,light,fine) {
         if(slope<.21&&moisture<.1&&noise(x*.07+y*.024,z*.05)<.28)continue;
         const h=(5.9+12.7*r()**2+1.4*noise(.25*x,.25*z))*(.6+.52*Math.max(0,slope))*(1+.19*moisture);
         const d=close<Math.max(rx,rz)*1.25+190 && Math.abs(x)<340?clearance(x,y,z):close;
-        if(d<h+7)continue;
+        if(d<h+7||!roomForTree(x,y,z,h))continue;
         if(d<112&&h>9.4&&fine&&r()<.37)pine(trunks,grove,x,y,z,h,r);
         else grove.plant(x,y,z,h,r,d<418?1:0);
       }
     }
     grove.add(trees,material);
   }
+  const lots=new Map(),r=createPRNG(931);
+  for(const [x,y,z,radius] of gardens){
+    const key=Math.floor(x/382)+' '+Math.floor(z/382);
+    if(!lots.has(key))lots.set(key,new Grove());
+    for(let i=0;i<Math.ceil(radius*(fine?.84:.51));i++){
+      const ang=r()*tau,d=r()**.54*radius;
+      const h=radius*(.59+r()*.53)+r()*4.1+2.2;
+      if(clearance(x,y,z)>h+radius+4&&roomForTree(x,y,z,h+radius))lots.get(key).plant(x+d*Math.sin(ang),y,z+d*Math.cos(ang),h,r,1);
+    }
+  }
+  for(const grove of lots.values())grove.add(trees,material);
   if(trunks.index.length)world.add(trunks.mesh(light.solid));
   trees.name='松林';
   return {trees,map};

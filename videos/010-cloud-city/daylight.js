@@ -1,6 +1,6 @@
 // 以公尺為單位的清晨日照。所有不透明表面先留在線性空間計算，再加山谷散射與高光肩部。
 import { THREE as T } from '../../engine/three.js';
-import { patina } from './erosion.js?v=402cb1b488f8';
+import { patina } from './erosion.js?v=983165a27168';
 
 export const air = /* glsl */`
 uniform sampler2D grain;
@@ -151,6 +151,7 @@ void main(){
   vec3 n=normalize(face);
   vec3 col=tint;
   float o=1., metal=0., rough=.82, leaf=0.;
+  vec3 lamps=vec3(0.);
   vec3 p=land;
   // 岩層使用世界座標投影，山頂與山壁以法線的三次方混合。
   #ifdef KARST
@@ -186,6 +187,7 @@ void main(){
     rough=mix(.48,.96,max(moss,dry));
   #else
     // 材質號 0 灰泥，1 木，2 黃銅，3 鐵，4 瓦，5 窗燈，6 布，7 石砌，8 樹皮。
+    // 9 明渠。10 到 13 的街屋立面依各自的公尺座標分間。
     vec3 a=abs(objN);
     vec2 uv=a.y>.62?objP.xz:vec2(a.x>.68?objP.z:objP.x,objP.y);
     vec4 dirt=texture(grain,uv*.135);
@@ -211,7 +213,10 @@ void main(){
     }
     if(id>3.5&&id<4.5) {
       rough=.4+.19*dirt.r;
-      weather*=.75+.45*dirt.a;
+      vec2 texel=uv*vec2(2.78,2.36);
+      float near=1.-smoothstep(.12,.66,length(fwidth(texel)));
+      float line=.34*pow(.5+.5*cos(texel.x*6.283),2.)+.13*fract(texel.y);
+      weather*=(.68+.43*dirt.a)*mix(1.,.73+line,near);
     }
     if(id>5.5&&id<6.5) {rough=.91;leaf=.36;}
     if(id>6.5&&id<7.5){
@@ -222,6 +227,32 @@ void main(){
       float resolve=1.-smoothstep(.14,.64,length(fwidth(st)));
       weather*=mix(1.,.52+.46*mortar+.12*sin(dot(floor(st),vec2(45.2,72.1))),resolve);
       rough=.72;
+    }
+    if(id>9.5&&id<13.5&&a.y<.64){
+      vec2 room=uv/vec2(3.08,3.66);
+      vec2 window=fract(room);
+      vec2 dist=abs(window-.5);
+      float footprint=max(length(dFdx(room)),length(dFdy(room)));
+      float edge=clamp(footprint*.49,.012,.15);
+      float fade=1.-smoothstep(.257,.86,footprint);
+      float lantern=fract(sin(dot(floor(room)+floor(id+.3)*5.22,vec2(79.731,47.33)))*1818.538);
+      float post=smoothstep(.446-edge,.446+edge,dist.x);
+      float rim=smoothstep(.386-edge,.386+edge,dist.y);
+      vec3 stud=mix(vec3(.064,.019,.008),vec3(.156,.029,.006),step(11.5,id));
+      vec2 cell=vec2(2.+step(id,11.)*2.,3.)*window;
+      vec2 line=abs(fract(cell)-.5);
+      float bars=mix(.21,smoothstep(.379-edge,.382+edge,max(line.x,line.y)),1.-smoothstep(.041,.25,footprint));
+      float span=.327-.121*step(id,10.5);
+      float inside=(1.-smoothstep(span-edge,span+edge,dist.x))*(1.-smoothstep(.267-edge,.267+edge,dist.y));
+      float shutter=step(.14,lantern);
+      float lit=smoothstep(.771,.859,lantern+.044*(id-11.))*shutter;
+      vec3 pane=vec3(.022,.032,.033)+vec3(.058,.047,.029)*dirt.g;
+      col=mix(col,stud,max(rim,post));
+      col=mix(col,mix(pane,stud,bars),inside*shutter);
+      col=mix(tint*.61,col,fade);
+      weather*=.72+.25*shutter;
+      lamps=vec3(1.35,.502,.111)*lit*inside*max(.0,1.-bars)*(.61+.57*dirt.g)*fade;
+      o*=mix(.89,.33,inside*shutter*.96);
     }
     #ifdef HYDRAULIC
       float rim=smoothstep(54.,66.,length(objP.xy));
@@ -241,7 +272,7 @@ void main(){
     }
     col*=weather;
   #endif
-  vec3 lit=surface(col,p,n,rough,metal,o,leaf);
+  vec3 lit=surface(col,p,n,rough,metal,o,leaf)+lamps*(1.-clay);
   if(id>4.5&&id<5.5) lit=mix(col*vec3(3.1,2.3,1.45),lit,clay);
   gl_FragColor=vec4(film(scatter(lit,p)),1.);
 }

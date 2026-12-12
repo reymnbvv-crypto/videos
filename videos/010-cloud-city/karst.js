@@ -1,20 +1,37 @@
 import { createPRNG, smoothstep } from '../../engine/core.js';
-import { Block, value } from './masonry.js?v=402cb1b488f8';
-import { ridges, isles, wards, mills, tide } from './layout.js?v=402cb1b488f8';
-import { fbm, noise } from './erosion.js?v=402cb1b488f8';
+import { Block, value } from './masonry.js?v=983165a27168';
+import { ridges, isles, wards, mills, tide } from './layout.js?v=983165a27168';
+import { fbm, noise } from './erosion.js?v=983165a27168';
 
 const tau=2*Math.PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
 // 預留沿岩壁開鑿的機坑。只移動輪緣近旁的頂點，保留兩側的天然走向。
-const cuts=mills.map(([x,y,z,r,a])=>({x,y,z,r,u:Math.sin(a),v:Math.cos(a)}));
+const cuts=mills.map(([x,y,z,r,a],i)=>({x,y,z,r,i,u:Math.sin(a),v:Math.cos(a)}));
 function quarry(x,y,z,boxes) {
   for(const c of boxes){
     const u=(x-c.x)*c.v-(z-c.z)*c.u;
     const h=(x-c.x)*c.u+(z-c.z)*c.v;
     const d=Math.hypot(u,y-c.y)-c.r;
-    if(h<-21 || h>88 || d>40) continue;
-    const inset=(h+21)*(1-smoothstep(5,40,d))*(1-smoothstep(50,88,h));
-    x-=c.u*inset; z-=c.v*inset;
+    if(h<-25 || h>113 || d>82)continue;
+    if(c.i===2||c.i===7){
+      const depth=(h+25)*(1-smoothstep(43,82,d));
+      x-=c.u*depth; z-=c.v*depth;
+      continue;
+    }
+    if(d>42)continue;
+    const inset=(h+25)*(1-smoothstep(6,42,d))*(1-smoothstep(16,68,h));
+    // 山嘴從葉輪側面讓開，避免前側的岩層被壓到主軸上。
+    const edge=Math.sqrt(Math.max(0,(c.r+18)**2-(y-c.y)**2));
+    const cut=Math.max(0,edge-Math.abs(u))*Math.sign(u)*smoothstep(-6,27,h)*(1-smoothstep(76,113,h));
+    x+=c.v*cut-c.u*inset; z-=c.u*cut+c.v*inset;
+  }
+  // 相鄰機坑的緩坡會相交，最後只校正落入機坑內部的頂點。
+  if(boxes.length>1)for(const c of boxes){
+    const u=(x-c.x)*c.v-(z-c.z)*c.u;
+    const h=(x-c.x)*c.u+(z-c.z)*c.v;
+    if(Math.abs(h)<15&&Math.hypot(u,y-c.y)<c.r+9){
+      x-=c.u*(h+19);z-=c.v*(h+19);
+    }
   }
   return [x,y,z];
 }
@@ -68,6 +85,14 @@ function cliff(b,seed,anchor,slices,rows,base,ratio=1) {
     return value(plant>.94?0x385044:rock,brightness);
   };
   b.grid(slices,count,geo,palette,false,true);
+}
+
+export function roomForTree(x,y,z,size) {
+  for(const c of cuts){
+    if(Math.abs((x-c.x)*c.u+(z-c.z)*c.v)>size+c.r*.23)continue;
+    if(Math.hypot((x-c.x)*c.v-(z-c.z)*c.u,y-c.y)<c.r+1.37*size+3)return false;
+  }
+  return true;
 }
 
 export function stoneForest(root,lighting,fine) {

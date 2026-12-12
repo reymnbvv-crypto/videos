@@ -1,8 +1,8 @@
 // 從水源到浪花的同一拋物線。v 是水離開邊緣後經過的秒數比例，等時條紋會隨落差加速。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { air } from './daylight.js?v=402cb1b488f8';
-import { tide, mills, isles } from './layout.js?v=402cb1b488f8';
+import { air } from './daylight.js?v=983165a27168';
+import { tide, mills, isles } from './layout.js?v=983165a27168';
 
 const curtainVert=/* glsl */`
 varying vec3 land;
@@ -65,7 +65,7 @@ attribute vec4 life;
 attribute vec3 center;
 void main(){
   float u=fract(clock/life.x+life.y);
-  vec3 p=center+drift.xyz*u;
+  vec3 p=(modelMatrix*vec4(center+drift.xyz*u,1.)).xyz;
   p.y+=drift.w*sin(u*3.14159);
   vec2 q=position.xy*life.z*(.74+.87*u);
   vec3 side=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
@@ -232,6 +232,46 @@ function wetWheel(parent,light,fine,data,i,rnd){
   parent.add(group);
 }
 
+// 河道的第二個鏡頭沿水平面翻轉。用斜近裁切面剔掉水下的墩柱，保留拱洞及穿行的船。
+function reflection(env,light,fine) {
+  const target=new T.WebGLRenderTarget(fine?704:2,fine?396:2,{depthBuffer:true});
+  const mirror=new T.PerspectiveCamera();
+  const focus=new T.Vector3(),worldPlane=new T.Plane(new T.Vector3(0,1,0),-tide-.12);
+  const plane=new T.Plane(),clip=new T.Vector4(),q=new T.Vector4(),vp=new T.Matrix4();
+  const factor={value:0};
+  const uniforms={...light.uniforms,waterVP:{value:vp},reflected:{value:target.texture},reflectOn:factor};
+  function update(t,renderer,scene,eye,water) {
+    const f=fine&&water.visible?Math.min(1,Math.max(0,(t-16.2)*.38),Math.max(0,(32.5-t)*.462)):0;
+    factor.value=f*f*(3-2*f);
+    if(factor.value<=0)return;
+    mirror.copy(eye);
+    mirror.position.y=2*tide-eye.position.y;
+    eye.getWorldDirection(focus);
+    focus.y=-focus.y;focus.add(mirror.position);
+    mirror.up.setFromMatrixColumn(eye.matrixWorld,1);
+    mirror.up.y=-mirror.up.y;
+    mirror.lookAt(focus);
+    mirror.updateMatrixWorld();
+    mirror.far=4400;
+    mirror.updateProjectionMatrix();
+    vp.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
+    plane.copy(worldPlane).applyMatrix4(mirror.matrixWorldInverse);
+    clip.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant);
+    q.set(Math.sign(clip.x),Math.sign(clip.y),1,1).applyMatrix4(mirror.projectionMatrixInverse);
+    clip.multiplyScalar(2/clip.dot(q));
+    const m=mirror.projectionMatrix.elements;
+    m[2]=clip.x;m[6]=clip.y;m[10]=clip.z+1;m[14]=clip.w;
+    mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
+    const old=renderer.getRenderTarget();
+    water.visible=false;
+    renderer.setRenderTarget(target);
+    try {renderer.render(scene,mirror);}
+    finally {renderer.setRenderTarget(old);water.visible=true;}
+  }
+  env.onDispose(()=>target.dispose());
+  return {uniforms,update};
+}
+
 const lakeVert=/* glsl */`
 varying vec3 land;
 void main() {
@@ -240,6 +280,9 @@ void main() {
 }
 `;
 const lakeFrag=air+/* glsl */`
+uniform mat4 waterVP;
+uniform sampler2D reflected;
+uniform float reflectOn;
 void main() {
   vec2 p=land.xz;
   vec2 q=p*.047-vec2(clock*.013,clock*.099);
@@ -256,14 +299,29 @@ void main() {
   float glint=pow(sat(dot(rd,sun)),320.);
   c=mix(c,glitter,fres)+vec3(8.,6.,3.)*glint*sh;
   c+=vec3(.47,.62,.58)*smoothstep(.71,.93,foam.r*.55+ripple.a*.36+small.r*.18);
-  gl_FragColor=vec4(film(scatter(c,land)),1.);
+  vec3 result=film(scatter(c,land));
+  if(reflectOn>0.){
+    vec4 clip=waterVP*vec4(land,1.);
+    vec2 uv=clip.xy/clip.w*.5+.5;
+    vec2 offset=perturb*vec2(.085,.138);
+    vec2 q=clamp(uv+offset,vec2(.002),vec2(.998));
+    vec3 reflectedLight=texture(reflected,q).rgb;
+    reflectedLight+=texture(reflected,q+offset*.39).rgb;
+    reflectedLight+=texture(reflected,q-offset*.35).rgb;
+    reflectedLight*=vec3(.279,.326,.334);
+    float w=sat(.54+fres*1.13+.077*small.g);
+    result=mix(result,reflectedLight,reflectOn*w);
+    result+=vec3(.15,.16,.168)*smoothstep(.72,.99,small.g)*sh;
+  }
+  gl_FragColor=vec4(result,1.);
 }
 `;
 
-export function river(scene,light,fine) {
+export function river(env,scene,light,fine) {
   const all=new T.Group();all.name='瀑布與河道';scene.add(all);
   const vent=spray(light);
-  const lake=new T.Mesh(new T.PlaneGeometry(15000,15000),light.build(lakeVert,lakeFrag));
+  const mirror=reflection(env,light,fine);
+  const lake=new T.Mesh(new T.PlaneGeometry(15000,15000),light.build(lakeVert,lakeFrag,{uniforms:mirror.uniforms}));
   lake.position.y=tide;lake.rotation.x=-Math.PI/2;
   lake.renderOrder=10;all.add(lake);
   const rnd=createPRNG(330);
@@ -318,5 +376,5 @@ export function river(scene,light,fine) {
       vent(all,x+q*Math.cos(a),y+r*Math.cos(angle),z-q*Math.sin(a),r*(.25+(j%3)*.06),-5*side,-4,3,11,.25);
     }
   }
-  return {all,vent,pour};
+  return {all,vent,pour,reflect(t,layer){mirror.update(t,layer.renderer,scene,layer.camera,all);}};
 }

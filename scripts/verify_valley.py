@@ -88,6 +88,7 @@ async def verify(gl):
     async with render_page(gl_egl=gl) as (page, _):
         setup = SETUP.replace('window.dispose=', 'window.valley=session.state;window.dispose=')
         await page.evaluate(setup, dict(meta=meta, width=1920, board=False, mode=''))
+        rotors = await page.evaluate((REPO_ROOT/'scripts/rotor_clearance.js').read_text())
         report = await page.evaluate(CHECK)
         await page.evaluate('window.dispose()')
     print(f"實景檢查 {report['groups']} 組不透明幾何，超過 32 公尺不記距離")
@@ -97,6 +98,9 @@ async def verify(gl):
             continue
         print(row['shot'], f"{row['metres']:.2f} m 在 {row['when']:.3f} s",
               row['part'], [round(a, 2) for a in row['at']])
+    if any(rotors):
+        raise ValueError(f"檢查水輪機坑 {rotors}")
+    print(f"{len(rotors)} 座水輪掃掠體和山體、樹木及建築無交集")
     if report['min'] < 3:
         raise ValueError(f"檢查近掠 {report['min']} m {report['checks']}")
 

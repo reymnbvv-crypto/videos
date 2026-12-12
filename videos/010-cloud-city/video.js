@@ -1,12 +1,16 @@
 import { THREE as T, createThreeLayer } from '../../engine/three.js?v=20261213-1';
-import { atmosphere } from './atmosphere.js?v=402cb1b488f8';
-import { forest } from './pines.js?v=402cb1b488f8';
-import { pilot } from './flight.js?v=402cb1b488f8';
-import { sunlight } from './daylight.js?v=402cb1b488f8';
-import { stoneForest } from './karst.js?v=402cb1b488f8';
-import { waterworks } from './mill.js?v=402cb1b488f8';
-import { river } from './cascade.js?v=402cb1b488f8';
-export { chapters } from './shots.js?v=402cb1b488f8';
+import { atmosphere } from './atmosphere.js?v=983165a27168';
+import { forest } from './pines.js?v=983165a27168';
+import { pilot } from './flight.js?v=983165a27168';
+import { sunlight } from './daylight.js?v=983165a27168';
+import { stoneForest } from './karst.js?v=983165a27168';
+import { shipping } from './shipping.js?v=983165a27168';
+import { aqueduct, freight } from './aqueduct.js?v=983165a27168';
+import { workshops, skyroads } from './workshops.js?v=983165a27168';
+import { metropolis } from './city.js?v=983165a27168';
+import { waterworks } from './mill.js?v=983165a27168';
+import { river } from './cascade.js?v=983165a27168';
+export { chapters } from './shots.js?v=983165a27168';
 export const audioCues=[];
 
 export async function setup(env){
@@ -16,20 +20,29 @@ export async function setup(env){
   const light=sunlight(layer,env,fine);
   const world=new T.Group();
   const mountains=stoneForest(world,light,fine);
-  const water=river(scene,light,fine);
+  const water=river(env,scene,light,fine);
   const mills=await waterworks(env,world,scene,light,fine);
-  const grove=forest(mountains,world,light,fine);
+  const town=metropolis(world,light,fine);
+  const bridge=aqueduct(world,light,fine);
+  const train=freight(water,light);
+  const roads=skyroads(world,water,light);
+  const plants=workshops(world,water,town,light,fine);
+  const boats=shipping(water,light);
+  const grove=forest(mountains,world,light,fine,town.trees);
   light.bake(world,grove);
   const advance=t=>{
     pilot(layer.camera,t);
     light.uniforms.clock.value=t;
     mills.update(t);
+    boats(t);
+    train(t);
   };
-  return {layer,light,world,mills,water,grove,advance,post:atmosphere(layer,light,env,fine)};
+  return {layer,light,world,mills,water,grove,town,bridge,roads,plants,advance,post:atmosphere(layer,light,env,fine)};
 }
 
-export function render(ctx,t,env,{layer,light,advance,post}){
+export function render(ctx,t,env,{layer,light,water,advance,post}){
   advance(t);
   light.update(layer.camera);
+  water.reflect(t,layer);
   layer.draw(ctx,post);
 }
