@@ -164,11 +164,12 @@ def main():
     server, port = start_temp_server(REPO_ROOT)
     try:
         with TemporaryDirectory() as profile:
+            url = f'http://127.0.0.1:{port}/#/video/005-media-bgm-showcase'
             proc = subprocess.Popen([
                 shutil.which('chromium') or shutil.which('google-chrome'), '--headless=new',
                 '--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required',
                 '--remote-debugging-port=0', f'--user-data-dir={profile}',
-                f'http://127.0.0.1:{port}/#/video/005-media-bgm-showcase',
+                url,
             ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             try:
                 active = Path(profile, 'DevToolsActivePort')
@@ -177,8 +178,16 @@ def main():
                         break
                     time.sleep(0.1)
                 debug_port, path = active.read_text().splitlines()[:2]
-                with urlopen(f'http://127.0.0.1:{debug_port}/json/list') as response:
-                    page = next(t for t in json.load(response) if t['type'] == 'page')
+                # 除錯連線會早於初始導覽就緒。等劇院網址生效，避免在即將卸載的空白頁起跑。
+                for _ in range(100):
+                    with urlopen(f'http://127.0.0.1:{debug_port}/json/list') as response:
+                        page = next((t for t in json.load(response)
+                                     if t['type'] == 'page' and t['url'] == url), None)
+                    if page:
+                        break
+                    time.sleep(0.1)
+                else:
+                    raise RuntimeError('等待劇院初始導覽逾時')
                 with connect(f'ws://127.0.0.1:{debug_port}{path}') as browser, connect(page['webSocketDebuggerUrl']) as tab:
                     run_checks(browser, tab, page['id'])
                     command(browser, 'Browser.close')

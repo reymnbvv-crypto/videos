@@ -117,6 +117,17 @@ def validate_manifest_and_files(target_video_id=None, bgm_map=None):
             raise RuntimeError(f"{vid}/meta.json 的 id 與 manifest 不一致")
         if "moduleVersion" in meta or "moduleVersion" in entry:
             update_versions(vid, check=True)
+        poster = meta.get("posterSrc")
+        if poster != entry.get("posterSrc"):
+            raise RuntimeError(f"{vid} 的片庫封面路徑與 meta.json 不一致")
+        if poster:
+            image_file = (vdir / poster).resolve()
+            if not image_file.is_relative_to(vdir.resolve()) or not image_file.is_file():
+                raise RuntimeError(f"{vid} 缺少影片目錄內的封面")
+            with Image.open(image_file) as image:
+                if image.width * meta["height"] != image.height * meta["width"]:
+                    raise RuntimeError(f"{vid} 的封面比例與原片不一致")
+                image.verify()
         if meta.get("aspectRatio", "16:9") not in VALID_RATIOS:
             raise RuntimeError(f"{vid} 使用未支援的比例：{meta.get('aspectRatio')}")
         if meta.get("status", "published") not in VALID_STATUSES:

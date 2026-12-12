@@ -15,6 +15,7 @@
   "fps": 60,
   "duration": 180,
   "posterTime": 108.85,
+  "posterSrc": "media/poster.webp",
   "theme": "cinema-dark",
   "hasVoiceover": false,
   "audio": {

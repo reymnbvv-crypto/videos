@@ -2137,3 +2137,24 @@ code, pre {
 @media (pointer: coarse) {
   .shortcut-hint { display: none; }
 }
+
+/* 在窄螢幕保留三個導覽入口，文字由完整的無障礙標籤補足。 */
+.header-nav-link { white-space: nowrap; }
+@media (max-width: 915px) {
+  .header-stat { display: none; }
+  .header-nav-link { padding-inline: 10px; }
+  .header-inner { gap: 8px; }
+}
+@media (max-width: 790px) {
+  #open-prompt-modal-btn span { display: none; }
+  .header-nav-link { display: inline-flex; align-items: center; justify-content: center; }
+  #nav-bgm-link .nav-detail { margin-right: .28em; }
+}
+@media (max-width: 524px) {
+  .brand-text { display: none; }
+}
+@media (max-width: 384px) {
+  .header-nav-link { padding-inline: 5px; }
+  .header-nav-link .nav-detail { display: none; }
+}
+.study-eyebrow:hover { text-decoration: underline; text-underline-offset: 3px; }

@@ -11,7 +11,7 @@ import { clamp, formatTimecode, resolveVideoDimensions } from '../engine/core.js
 import { exportVideoToFile, getSupportedExportFormat } from '../engine/exporter.js?v=20261212-1';
 import { createRenderSession } from '../engine/render-session.js';
 import { exportToSRT, getActiveSubtitle } from '../engine/subtitles.js';
-import { StudyPanel } from './study.js?v=20261212-4';
+import { StudyPanel } from './study.js?v=20261212-5';
 import { getTheme } from '../engine/themes.js';
 
 const STATUS_LABELS = {

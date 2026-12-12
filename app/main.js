@@ -6,8 +6,8 @@
 import { computeVideoCacheKey, fetchWithRetry } from '../engine/assets.js?v=20261212-3';
 import { loadBgmCatalog } from '../engine/audio.js?v=20261212-4';
 import { BgmLibraryController } from './bgm-library.js';
-import { GalleryController, renderPromptModalContent } from './gallery.js?v=20261212-3';
-import { PlayerController } from './player.js?v=20261212-4';
+import { GalleryController, renderPromptModalContent } from './gallery.js?v=20261212-5';
+import { PlayerController } from './player.js?v=20261212-5';
 
 const STORAGE_KEYS = {
   theme: 'codereel:theme',
@@ -26,6 +26,7 @@ class CodeReelApp {
 
     this.galleryEl = document.querySelector('#gallery-view');
     this.bgmEl = document.querySelector('#bgm-view');
+    this.guideEl = document.querySelector('#guide-view');
     this.playerEl = document.querySelector('#player-view');
     this.gallery = new GalleryController(this.galleryEl, this);
     this.bgmLibrary = new BgmLibraryController(this.bgmEl, this);
@@ -152,18 +153,48 @@ class CodeReelApp {
     const bgmLink = document.querySelector('#nav-bgm-link');
     if (galLink) galLink.classList.toggle('is-active', route === 'gallery' || route === 'video');
     if (bgmLink) bgmLink.classList.toggle('is-active', route === 'bgm');
+    document.querySelector('#nav-guide-link').classList.toggle('is-active', route === 'guide');
+    for (const a of document.querySelectorAll('.header-nav-link')) {
+      if (a.classList.contains('is-active')) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    }
   }
 
   async handleRoute() {
     const hash = window.location.hash || '#/';
     const [route, query] = hash.split('?');
     const params = new URLSearchParams(query);
+    const guide = route.match(/^#\/guide(?:\/([a-z-]+))?\/?$/);
+    this.guideAbort?.abort();
+    this.guideEl.replaceChildren();
+    this.guideEl.classList.toggle('hidden', !guide);
     const lab = route === '#/lab/orbit';
     const videoMatch = hash.match(/^#\/video\/([^/?#]+)/);
     const isBgm = /^#\/bgm(?:\/|\?|#|$)/.test(hash);
 
     try {
-      if (lab || videoMatch) {
+      if (guide) {
+        this.player.destroy();
+        this.gallery.destroy();
+        this.bgmLibrary.destroy();
+        this.playerEl.classList.add('hidden');
+        this.galleryEl.classList.add('hidden');
+        this.bgmEl.classList.add('hidden');
+        this._syncHeaderNav('guide');
+        this.guideAbort = new AbortController();
+        const { signal } = this.guideAbort;
+        this.guideEl.textContent = '正在載入製作指南…';
+        try {
+          const { mountGuide } = await import('./guide.js?v=20261212-5');
+          if (!signal.aborted) await mountGuide(this, this.guideEl, guide[1], signal);
+          if (!signal.aborted) window.scrollTo({ top: 0, behavior: 'instant' });
+        } catch (error) {
+          if (signal.aborted) return;
+          console.error('無法載入製作指南', error);
+          this.guideEl.innerHTML = '<div class="empty-state"><h2>指南暫時無法載入</h2><button class="btn">再試一次</button> <a class="btn" href="#/">返回片庫</a></div>';
+          this.guideEl.querySelector('button').onclick = () => this.handleRoute();
+        }
+      } else if (lab || videoMatch) {
         const videoId = lab ? 'orbit' : decodeURIComponent(videoMatch[1]);
         this.gallery.destroy();
         this.bgmLibrary.destroy();

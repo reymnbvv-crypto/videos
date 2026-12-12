@@ -9,7 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=20261212-4">
+  <link rel="stylesheet" href="./styles.css?v=20261212-5">
+  <link rel="stylesheet" href="./app/guide.css?v=20261212-5">
 </head>
 <body>
   <div class="app-shell">
@@ -31,7 +32,8 @@
 
         <nav class="header-nav" aria-label="主要功能切換">
           <a href="#/" class="header-nav-link is-active" id="nav-gallery-link">片庫</a>
-          <a href="#/bgm" class="header-nav-link" id="nav-bgm-link">BGM 曲庫</a>
+          <a href="#/bgm" class="header-nav-link" id="nav-bgm-link" aria-label="BGM 曲庫"><span class="nav-detail">BGM </span>曲庫</a>
+          <a href="#/guide" class="header-nav-link" id="nav-guide-link" aria-label="製作指南"><span class="nav-detail">製作</span>指南</a>
         </nav>
 
         <div class="header-actions">
@@ -57,10 +59,11 @@
       </div>
     </header>
 
-    <!-- 主內容區（依路由切換片庫視圖 / BGM 曲庫試聽視圖 / 播放器視圖） -->
+    <!-- 主內容區 -->
     <main class="main-content" id="main-content">
       <section class="view-section" id="gallery-view" aria-label="影片片庫"></section>
       <section class="view-section hidden" id="bgm-view" aria-label="BGM 配樂曲庫"></section>
+      <section class="view-section hidden" id="guide-view" aria-label="製作指南"></section>
       <section class="view-section hidden" id="player-view" aria-label="劇院播放器"></section>
     </main>
   </div>
@@ -100,6 +103,6 @@
   <!-- 輕量系統通知 Toast -->
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="./app/main.js?v=20261212-4"></script>
+  <script type="module" src="./app/main.js?v=20261212-5"></script>
 </body>
 </html>

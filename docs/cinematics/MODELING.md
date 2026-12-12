@@ -1,0 +1,81 @@
+# 03　三維建模｜折出一頭能展成地圖的鯨
+
+[導演手冊](../CINEMATIC.md)　·　[互動圖版](https://reymnbvv-crypto.github.io/videos/#/guide/modeling)　·　[看紙鯨線框](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale?tab=study&t=119.35&mode=wire)　·　[看半展的素模](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale?tab=study&t=121.67&mode=clay)
+
+![第 119.35 秒，有細小纖維、河流和朱印的立體摺紙鯨。](frames/modeling-b.webp)
+
+## 五秒可動範例
+
+開啟上方「互動圖版」，按「試摺這張紙」，將時間從零拖到 2.90 秒。再勾選線框。沿藍河追蹤一個頂點，它會隨紙面移動，但留在原本那個三角面上。
+
+[下載或查看 FOLD.js](../examples/FOLD.js)。這是完整的影片模組。它只使用專案內建的 Three.js 和數學工具。放到 `videos/<新片 ID>/video.js` 後，相對匯入路徑不必修改。原始碼附兩個鏡次和四個 `audioCues`。指南裡是無聲示範，在劇院播放會有聲音。
+
+### 加入自己的片庫
+
+選一個片庫尚未使用的 ID。以下以 `010-fold-river` 為例，請先確認目錄和索引均未占用。建立同名資料夾，將下列內容存為 `meta.json`，把整份物件也放入 `videos/manifest.json` 的 `videos` 陣列，更新 `updatedAt`。`createdAt` 請填入製作當日的日期。
+
+```json
+{
+  "id": "010-fold-river",
+  "title": "摺一張河",
+  "subtitle": "沿藍線追蹤八個紙面。",
+  "description": "一張地圖收起再攤開。",
+  "status": "draft",
+  "featured": false,
+  "category": "動畫練習",
+  "tags": ["摺紙", "3D"],
+  "aspectRatio": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "renderer": "three",
+  "fps": 60,
+  "duration": 5,
+  "posterTime": 2.9,
+  "theme": "cinema-dark",
+  "hasVoiceover": false,
+  "audio": { "bgm": { "preset": "none" }, "voiceover": null },
+  "createdAt": "2026-12-12"
+}
+```
+
+`subtitles.json` 可直接試用兩句聲音字幕。
+
+```json
+[
+  { "start": 0.63, "end": 2.6, "text": "〔三聲輕響，紙張折起〕" },
+  { "start": 3.5, "end": 4.8, "text": "〔紙面刷地攤平〕" }
+]
+```
+
+```bash
+python3 scripts/verify.py --video 010-fold-river --screenshot-dir renders/fold-check
+python3 scripts/render_mp4.py --video 010-fold-river --no-subtitles --output renders/fold.mp4
+```
+
+## 模型如何保持接合
+
+把長方形沿水平方向分成八段。每段長度是 `4 / 8`。由最左端開始，依角度算出下一個摺點。相鄰兩段的共用邊只求一次。
+
+```js
+const length = width / count;
+const theta = (i % 2 ? -1 : 1) * .92 * k;
+edges[i + 1].set(Math.cos(theta), Math.sin(theta))
+  .multiplyScalar(length).add(edges[i]);
+```
+
+- **形狀**　`k` 從 0 變成 1。由於 `cos²θ + sin²θ = 1`，每一段仍是 0.5 單位長。正負交替讓山摺、谷摺相接。
+- **摺邊**　使用 `toNonIndexed()`，讓共用位置的兩個三角面保留獨立法線。改過位置後更新 `position.needsUpdate`，重算法線與包圍球，避免燈光或可見性沿用舊姿勢。
+- **印刷**　`uv` 表示貼圖位置，從頭到尾不變。用 `u` 找第幾條摺線，用 `v` 找紙面前後的位置。印刷線隨頂點一起動。
+- **資源**　燈、網格和材質在 `setup` 建立一次，由 `createThreeLayer` 的釋放流程回收。每格重用 `edges`，不必產生新幾何。
+
+## 回到紙鯨
+
+[`whale.js`](../../videos/009-paper-whale/whale.js) 的 `unfold` 先讓背脊回正，再逐段展開左右兩側。每一段從相鄰點取得前一個落點。背脊、鰭、尾扇各有延遲。魚形展成長方地圖時，線段長度也會逐漸轉向設計好的圖面比例。這是為動畫特製的變形，實際摺紙若要求等距，應另檢查所有邊長和碰撞。
+
+沿著眼睛追到展平處。眼睛要在紙變得太薄之前收起，鰭和身體的接縫不能突然穿過紙面。若使用外部模型，參考 [GLB 載入與逐格取樣](../RENDERING.md)，檢查動畫時間和貼圖是否內嵌。
+
+## 換你試試
+
+做一隻能展回信紙的紙鳥。用三道摺痕和一排郵戳，檢查半展時郵戳是否跟著紙走。
+
+[下一章　動作表演](ANIMATION.md)　·　[回到目錄](../CINEMATIC.md)

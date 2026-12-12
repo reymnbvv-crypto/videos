@@ -6,6 +6,16 @@ CodeReel Studio 以時間軸驅動 Canvas 2D、選用的 Three.js / WebGL 2 圖�
 
 ---
 
+## 跟著《紙鯨》做一部無配音短片
+
+[觀看《紙鯨》](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale)　·　[十章製作指南](https://reymnbvv-crypto.github.io/videos/#/guide)　·　[五段企劃表](https://reymnbvv-crypto.github.io/videos/#/guide/plan)
+
+[![紙鯨與金魚從倒懸的山城下方游過](docs/cinematics/frames/cover.webp)](https://reymnbvv-crypto.github.io/videos/#/guide)
+
+1. 看[第 18 鏡的機位圖](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale?tab=study&t=103.55&mode=camera)。劇院「幕後」可逐鏡閱讀動作設計、拖曳分鏡對照、切換線框和圖層，再從對應函式看實作。
+2. 在[聲音章](https://reymnbvv-crypto.github.io/videos/#/guide/sound)比較兩版入水，進劇院單聽配樂、環境及動作。一般播放只載入混音。幕後的預覽設定不會寫進匯出檔。
+3. 用[五秒摺紙範例](docs/examples/FOLD.js)開始，或在企劃表下載 `PLAN.md` 和複製提示詞。完整做法見[程式動畫導演手冊](docs/CINEMATIC.md)和[《紙鯨》三十鏡實例](docs/examples/PAPER-WHALE.md)。
+
 ## 核心特色
 
 - **零建置純靜態片庫**：原生 HTML5 / CSS / ES Modules，開啟 GitHub Pages 即可於電腦或手機即時瀏覽，單一儲存庫可輕鬆管理數十至上百支獨立影片。
@@ -18,7 +28,7 @@ CodeReel Studio 以時間軸驅動 Canvas 2D、選用的 Three.js / WebGL 2 圖�
   - **圖片、數據表格與 6 套預製版型**：原生支援照片、AI 生成圖與外部 CSV/JSON 數據表同源預載解碼（零漏圖、無 CORS 匯出問題），內建 `drawImageFrame`、`drawCalloutPin`（照片標註引線）、`drawDataTable` 與 6 套響應式預製圖文版型。
   - **3D 預覽**可自動調整解析度，或手動切換「輕量預覽」和「原生檢視」。支援攝影機軌跡、三點燈光、物理材質與 GLB 動畫。一般 2D 影片無須載入 Three.js。
   - **互動字幕與匯出**支援電影底條與短影音字卡、點擊字幕跳轉及下載 `.srt`。瀏覽器可逐格編碼 MP4，混合旁白、配樂和音效。切換分頁會暫停，回來後自動繼續。一般模式提供即時錄製備援，高畫質模式只接受逐格輸出。
-- **片庫與曲庫管理體驗**：頂部 `片庫 / BGM 曲庫` 獨立分頁切換、搜尋、分類、標籤、畫面比例、狀態標記（已完成／草稿／封存）、精選（✦）、旁白標記（🎙 旁白）與本機收藏（★）、亮／暗雙主題切換、真實 Canvas 縮圖與懸停微預覽，以及每支影片的原始碼、配音聲線與生成 Prompt 紀錄檢視。
+- **片庫與曲庫管理體驗**：頂部 `片庫 / BGM 曲庫 / 製作指南` 獨立分頁切換、搜尋、分類、標籤、畫面比例、狀態標記（已完成／草稿／封存）、精選（✦）、旁白標記（🎙 旁白）與本機收藏（★）、亮／暗雙主題切換、真實 Canvas 縮圖與懸停微預覽，以及每支影片的原始碼、配音聲線與生成 Prompt 紀錄檢視。
 - **短提示詞也能高質感**：內建 6 套美學主題、圖文數據視覺元件庫、一級外部素材收件匣 `upload/`、[`docs/DIRECTOR.md`](docs/DIRECTOR.md) AI 導演製作規範、[`docs/VOICEOVER.md`](docs/VOICEOVER.md) 配音規範、[`docs/BGM.md`](docs/BGM.md) 作曲入庫規範，以及 `scripts/verify.py` 自動化驗證腳本。
 
 ---
@@ -118,12 +128,14 @@ python3 scripts/tts.py --video 005-media-bgm-showcase
 
 ```text
 videos/
-├── index.html                  # 單頁應用入口（片庫總覽 + BGM 曲庫試聽 + 劇院播放器）
+├── index.html                  # 單頁應用入口（片庫、曲庫、指南及劇院）
 ├── styles.css                  # 亮暗雙主題設計系統、全螢幕 HUD 與響應式樣式
 ├── app/
-│   ├── main.js                 # 狀態持久化（主題/收藏/狀態覆寫）與三視圖 Hash 路由
+│   ├── main.js                 # 狀態持久化（主題/收藏/狀態覆寫）與 Hash 路由
 │   ├── gallery.js              # 片庫篩選、旁白徽章、真實縮圖與懸停預覽、提示詞彈窗
 │   ├── bgm-library.js          # #/bgm 純淨 BGM 曲庫試聽頁面與引用代碼複製
+│   ├── guide.js / guide.css    # 十章圖解、雙版本試聽、互動摺紙及短片企劃表
+│   ├── study.js                # 劇院同步幕後、分軌試聽與鏡次程式定位
 │   └── player.js               # 劇院播放器、即時試配／還原原片 BGM、全螢幕 HUD 與檢視側欄
 ├── engine/
 │   ├── core.js                 # 分鏡時間軸、緩動/彈簧曲線、PRNG、虛擬攝影機與比例表
@@ -140,6 +152,9 @@ videos/
 ├── upload/                     # 一級外部素材統一投遞區（僅保留 README.md，取用後清空）
 ├── docs/
 │   ├── DIRECTOR.md             # AI 導演與高質感程式碼影片創作手冊
+│   ├── CINEMATIC.md            # 程式動畫導演手冊與幕後介面
+│   ├── cinematics/             # 十章技術說明、指南資料與影片圖版
+│   ├── examples/               # 紙鯨案例、五秒摺紙模組
 │   ├── RENDERING.md            # 3D 製作、品質切換與離線算圖
 │   ├── VOICEOVER.md            # 人聲配音工作流、2 階段協作檢查點與對拍規範
 │   └── BGM.md                  # 自製固定旋律 BGM 作曲引擎、曲庫管理與試配規範
@@ -152,6 +167,8 @@ videos/
 │   ├── prepare_assets.py       # upload/ 圖片自動縮放轉 WebP 與數據歸檔（自動清空原檔）
 │   ├── verify.py               # Playwright 無錯誤驗證、BGM/素材檢查與關鍵影格視覺自檢
 │   ├── verify_export.py        # 解碼匯出成品，核對影格、音效時間與分頁暫停續錄
+│   ├── guide_stills.py         # 重繪製作指南的示例圖與封面
+│   ├── version_video.py        # 同步影片內的靜態相依模組版本
 │   ├── fixtures/orbit/         # 3D 校準室的場景和規格
 │   ├── render_mp4.py           # Chromium 逐格繪製，FFmpeg 編碼
 │   └── tts.py                  # edge-tts 人聲旁白生成、環境探測、零漂移混音與對拍腳本
@@ -196,6 +213,11 @@ python3 scripts/verify_three.py
 python3 scripts/verify_glb.py
 python3 scripts/verify_orbit.py
 python3 scripts/verify_render_mp4.py
+
+# 劇院幕後、製作指南、片庫封面與三分鐘正片的相容性
+python3 scripts/verify_study.py
+python3 scripts/verify_guide.py
+python3 scripts/verify_paper_whale.py
 
 # 量測全片庫，或用既有長片測試 180 秒原生解析度連續匯出
 python3 scripts/benchmark.py --output run.json

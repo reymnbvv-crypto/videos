@@ -63,6 +63,7 @@
 
 - **專案名稱與類型**：**CodeReel Studio** — 專為大語言模型（LLM）程式碼生成影片打造的製作、劇院放映與片庫管理平台（純靜態 Web 應用）。
 - **技術棧與執行方式**：原生 HTML5 Canvas 2D + Vanilla CSS + ES Modules，零建置工具，直接以 **GitHub Pages**（`main` 根目錄）發布；本機預覽可用 `python3 -m http.server 8000`。
+- **原創動畫與製作教學**：[程式動畫導演手冊](docs/CINEMATIC.md) 連至 `docs/cinematics/` 十章與 `docs/examples/` 實例。網站 `#/guide` 由 `app/guide.js` 呈現。`app/study.js` 讀取影片公開的鏡次與選用視圖，提供劇院同步幕後。三維場景與逐格匯出見 [3D 與算圖指南](docs/RENDERING.md)。
 - **介面與語言規範**：預設使用繁體中文（台灣用語）撰寫介面文字、影片文案、字幕與程式碼註解。
 - **專案特定限制**：
   1. 凡新建或修改程式碼影片時，**必須先閱讀 [`docs/DIRECTOR.md`](docs/DIRECTOR.md)**，遵守決定性渲染（禁止在 `render()` 內使用非決定性狀態）、安全邊距、適時音效打點（`audioCues`）、圖片／CSV 數據透過 `meta.json → assets` 同源預載與預製版型使用規範（未指定比例則 `16:9`、未指定旁白則純視覺＋程式音效＋字幕）。

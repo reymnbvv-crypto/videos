@@ -36,6 +36,7 @@ export class GalleryController {
       sort: 'newest',    // 'newest' | 'duration' | 'title'
     };
     this.moduleCache = new Map();
+    this.posterCache = new Map();
     this.observer = null;
     this.thumbnailJobs = new Map();
     this.hoverCard = null;
@@ -49,6 +50,7 @@ export class GalleryController {
   destroy() {
     this._stopThumbnails();
     this.moduleCache.clear();
+    this.posterCache.clear();
   }
 
   _stopThumbnails() {
@@ -408,9 +410,33 @@ export class GalleryController {
       if (this.thumbnailJobs.get(card) === job) this.thumbnailJobs.delete(card);
     };
     const ctx = canvas.getContext('2d');
+    // 靜態封面直接取自成片。滑鼠停留才需要下載 3D 程式或建立 WebGL 工作階段。
+    if (meta.posterSrc) {
+      let poster = this.posterCache.get(videoId);
+      if (!poster) {
+        const img = new Image();
+        img.src = `./videos/${videoId}/${meta.posterSrc}?v=${this.app.getVideoCacheKey(meta)}`;
+        poster = img.decode().then(() => img).catch(() => null);
+        this.posterCache.set(videoId, poster);
+      }
+      const img = await poster;
+      if (job.signal.aborted || !card.isConnected) return finish();
+      if (img) {
+        const k = Math.min(560 / img.width, 315 / img.height, 1);
+        canvas.width = Math.round(img.width * k);
+        canvas.height = Math.round(img.height * k);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        if (!animate) return finish();
+      }
+    }
     const fail = (err) => {
       if (job.signal.aborted) return;
       finish();
+      if (animate && meta.posterSrc) {
+        console.warn(`暫停動態預覽，保留封面（${videoId}）`, err);
+        this._renderThumbnail(card, videoId);
+        return;
+      }
       console.error(`縮圖渲染失敗 (${videoId}):`, err);
       canvas.width = 560;
       canvas.height = 315;
@@ -485,6 +511,10 @@ export function renderPromptModalContent(container, copyText) {
     {
       title: '4. 結合外部照片／數據表（upload/）與原創曲庫 BGM',
       prompt: '我已將照片與規格表放進根目錄 upload/，請依照 docs/DIRECTOR.md 與 docs/BGM.md 規範，先清點並用 scripts/prepare_assets.py 整理至影片素材目錄（取用後清空 upload/），運用預製圖文與數據表格版型製作介紹「【填入主題】」的影片，並從 library/bgm/ 曲庫挑選（或譜寫新曲）搭配合適的固定旋律 BGM。',
+    },
+    {
+      title: '5. 原創 3D 無配音短片（動態分鏡、場景和分軌）',
+      prompt: '請依 docs/DIRECTOR.md 和 docs/CINEMATIC.md 製作【長度】的原創無配音短片，主角要【目標】，卻怕【障礙】。讓觀眾從一個具體動作看見改變。先完成動態分鏡和最難一鏡的有聲試片，再完成全片。請保留配樂、環境與動作分軌、繁體中文聲音字幕和劇院同步幕後，驗證倒拖、手機與逐格輸出的 MP4。',
     },
   ];
 

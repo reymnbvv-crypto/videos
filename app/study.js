@@ -67,7 +67,7 @@ export class StudyPanel {
     if (guide) p.env.study = this.settings;
     body.innerHTML = `<section class="study-panel" aria-label="幕後製作">
       <div class="study-head">
-        <span class="study-eyebrow">幕後製作</span>
+        <a class="study-eyebrow" href="#/guide" title="開啟十章製作指南">製作指南 ↗</a>
         <span class="study-frame"></span>
       </div>
       <div class="study-jump">
