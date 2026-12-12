@@ -1,5 +1,5 @@
 // 同一條拋物線產生水片、拉絲和破碎水滴。用鏡頭到飛沫的距離控制投影、虛焦和拖尾。
-import { TAU, createPRNG, canvas, rise, clamp, pulse, halo, oval, pen, palette, wrap } from './art.js?v=a2391a5ecd9d';
+import { TAU, createPRNG, canvas, rise, clamp, pulse, halo, oval, pen, palette, wrap } from './art.js?v=55483027284a';
 const { sin, cos, sqrt, atan2 } = Math;
 
 export function globe() {

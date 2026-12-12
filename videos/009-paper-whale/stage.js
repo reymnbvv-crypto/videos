@@ -1,9 +1,9 @@
 // 全片共用一個 WebGL context。各場景擁有自己的群組，切鏡時從絕對時間還原可見性和燈光。
 import { THREE, createThreeLayer, addStudioLights } from '../../engine/three.js';
 import { getTheme, drawThemeBackground } from '../../engine/themes.js';
-import { createWhale } from './whale.js?v=a2391a5ecd9d';
-import { createCity } from './city.js?v=a2391a5ecd9d';
-import { canvas, makeGrain } from './art.js?v=a2391a5ecd9d';
+import { createWhale } from './whale.js?v=55483027284a';
+import { createCity } from './city.js?v=55483027284a';
+import { canvas, makeGrain } from './art.js?v=55483027284a';
 
 const { PI, tan } = Math;
 export function createStage(env) {
@@ -21,7 +21,8 @@ export function createStage(env) {
   }
   env.onDispose(() => cache.clear());
   // 幕後頁只改本次預覽。圖層是否開啟和材質覆蓋都在每格重新讀取。
-  const show = key => env.study?.hidden?.[key] !== true;
+  const preview = env.target.purpose === 'preview';
+  const show = key => !preview || env.study?.hidden?.[key] !== true;
   function lights({ key = 0xffe3b9, fill = 0xc8f5ff, rim = 0xffdb8f,
     power = [2.16, 1.52, 3.54, .52], from = [4, 7, 4], edge = [1, 5, -3],
     aim = [0, 0, 0], exposure = 1.06, roll = 0 } = {}) {
@@ -38,6 +39,9 @@ export function createStage(env) {
   }
   function frame(c, t) {
     drawThemeBackground(c, 1920, 1080, sky, t, { intensity: .23 });
+    stage.focus.set(0, 0, 0);
+    stage.roll = 0;
+    stage.hasFrame = false;
     scene.background = null;
     scene.fog = null;
     for (const child of scene.children) child.visible = child === rig.group && show('lights');
@@ -48,6 +52,8 @@ export function createStage(env) {
     lights();
   }
   function point(eye, target = [0, 0, 0], fov = 37, roll = 0) {
+    stage.focus.fromArray(target);
+    stage.roll = roll;
     camera.position.fromArray(eye);
     camera.lookAt(...target);
     camera.rotateZ(roll);
@@ -100,12 +106,15 @@ export function createStage(env) {
   const clay = new THREE.MeshStandardMaterial({ color: 0xc6ccd5, roughness: .81, side: THREE.DoubleSide });
   env.onDispose(() => { wire.dispose(); clay.dispose(); });
   function draw(c) {
-    const grayscale = !show('texture') || env.study?.mode === 'clay';
-    scene.overrideMaterial = env.study?.mode === 'wire' ? wire : grayscale ? clay : null;
+    stage.hasFrame = true;
+    const mode = preview && env.study?.mode;
+    const grayscale = !show('texture') || mode === 'clay';
+    scene.overrideMaterial = mode === 'wire' ? wire : grayscale ? clay : null;
     try { layer.draw(c); }
     finally { scene.overrideMaterial = null; }
   }
   const stage = { env, layer, scene, camera, renderer, rig, whale, sky, once, show, lights, frame, hero,
+    focus: new THREE.Vector3(), roll: 0, hasFrame: false,
     place, point, project, anchor, units, draw, buffer, grain: makeGrain(),
     get detail() { return env.target.quality === 'high'; },
     get city() { return once('city', () => createCity(env)); },

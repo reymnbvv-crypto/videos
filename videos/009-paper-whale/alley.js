@@ -1,11 +1,11 @@
 // 山城街道。攝影機、紙鯨、挑簷和纜線都用同一座標系，沿 -Z 方向入巷。
 // 樓板、木料和瓦壟分段合併實例，廊燈、門面、路面另有各自的手繪材質。
 import { THREE } from '../../engine/three.js';
-import { texture, craft } from './craft.js?v=a2391a5ecd9d';
+import { texture, craft } from './craft.js?v=55483027284a';
 import { canvas, TAU, createPRNG, rise, pulse, clamp, lerp, wrap, oval, pen, path, wash, palette, halo,
-  group, finish } from './art.js?v=a2391a5ecd9d';
-import { makeSky } from './tide.js?v=a2391a5ecd9d';
-import { rain, ripples, crown, ring } from './rain.js?v=a2391a5ecd9d';
+  group, finish } from './art.js?v=55483027284a';
+import { makeSky } from './tide.js?v=55483027284a';
+import { rain, ripples, crown, ring } from './rain.js?v=55483027284a';
 
 const { PI, sin, cos, sqrt, abs } = Math;
 const ink = '#101e30', patina = '#21505a', chestnut = '#702c21';
@@ -577,4 +577,20 @@ export function alley(c, t, stage, id) {
     }
   }
   finish(c, stage, .81);
+}
+
+// 只取攝影機和替身的位置。運鏡與成片使用同一條巷道曲線。
+export function lanePath(shot) {
+  const proxy = new THREE.Object3D();
+  const path = [];
+  const probe = {
+    hero: () => proxy,
+    point: eye => path.push(new THREE.Vector3(...eye)),
+  };
+  for (let i = 0; i <= 100; i++) {
+    const t = lerp(shot.start, shot.end, i / 100);
+    if (shot.id === 'lantern') facade(probe, t);
+    else chase(probe, t, shot.id === 'gutter', shot.id === 'climb');
+  }
+  return path;
 }

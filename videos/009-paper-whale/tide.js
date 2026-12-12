@@ -1,6 +1,6 @@
 // 懸海的世界座標以鏡頭中央為原點。海在負 Y，倒轉鏡頭後，城在上、魚群在下。
-import { createPRNG, rise as smoothstep, pulse, halo } from './art.js?v=a2391a5ecd9d';
-import { createSpray } from './spray.js?v=a2391a5ecd9d';
+import { createPRNG, rise as smoothstep, pulse, halo } from './art.js?v=55483027284a';
+import { createSpray } from './spray.js?v=55483027284a';
 
 const { sin, cos, PI, pow, exp } = Math;
 const TAU = 2 * PI;

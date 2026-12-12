@@ -1,10 +1,10 @@
 // 淺池。池壁、殘留水線和池底供旱季與雨後兩個鏡頭共用。
 import { TAU, createPRNG, rise, pulse, wrap, lerp, canvas, palette, wash, pen, path, group, oval, halo,
-  finish, dew, soft } from './art.js?v=a2391a5ecd9d';
-import { fish } from './fish.js?v=a2391a5ecd9d';
-import { causticLight, crown, motes, ring, rain, ripples } from './rain.js?v=a2391a5ecd9d';
-import { globe } from './spray.js?v=a2391a5ecd9d';
-import { createTide, makeSky } from './tide.js?v=a2391a5ecd9d';
+  finish, dew, soft } from './art.js?v=55483027284a';
+import { fish } from './fish.js?v=55483027284a';
+import { causticLight, crown, motes, ring, rain, ripples } from './rain.js?v=55483027284a';
+import { globe } from './spray.js?v=55483027284a';
+import { createTide, makeSky } from './tide.js?v=55483027284a';
 
 const { PI, sin, cos, exp, sqrt, abs } = Math;
 const gulps = [26.39, 27.98, 29.23, 30.31, 31.21], knocks = [27.32, 28.91, 30.64, 31.72];

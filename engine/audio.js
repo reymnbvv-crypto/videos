@@ -184,6 +184,9 @@ export class AudioEngine {
     this.activeVoiceSource = null;
     this.activeBgmSource = null;
     this._bgmPlayToken = 0;
+    this._stemRequest = 0;
+    this.previewStem = null;
+    this._savedMix = null;
     this._bgmDecode = null;
     this.activeSfxNodes = new Set();
     this.bgmPadTimer = null;
@@ -303,9 +306,10 @@ export class AudioEngine {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volumes.master, now, 0.02);
-    this.sfxGain.gain.setTargetAtTime(this.volumes.sfx, now, 0.02);
+    const effects = !this.previewStem || this.previewStem === 'foley';
+    this.sfxGain.gain.setTargetAtTime(effects ? this.volumes.sfx : 0, now, 0.02);
     this._scheduleBgmGain(this.isDucked, now, bgmTimeConstant);
-    this.voiceGain.gain.setTargetAtTime(this.volumes.voice, now, 0.02);
+    this.voiceGain.gain.setTargetAtTime(this.previewStem ? 0 : this.volumes.voice, now, 0.02);
   }
 
   _scheduleBgmGain(ducked, time, timeConstant = null) {
@@ -500,7 +504,54 @@ export class AudioEngine {
     this._stopProceduralBgm();
   }
 
+  // 幕後只載入選中的聲部。試配曲目和音量仍指向原來的混音，離線匯出不受試聽影響。
+  _leaveStem() {
+    this._stemRequest++;
+    if (!this._savedMix) return false;
+    this._stopBgmOnly();
+    this._releaseMedia(this.bgmMedia);
+    Object.assign(this, this._savedMix);
+    this._savedMix = null;
+    this.previewStem = null;
+    this._applyGains({ bgmTimeConstant: .025 });
+    return true;
+  }
+
+  async auditionStem(name, src, signal) {
+    if (!name) {
+      if (this._leaveStem()) await this._startBgmOnly();
+      return true;
+    }
+    if (!src || !this.outputToSpeakers) return false;
+    const request = ++this._stemRequest;
+    const loaded = await this._loadAudioFromUrl(this._resolveRelativeUrl(src), {
+      loop: true, keepRawBuffer: true, signal,
+    });
+    if (request !== this._stemRequest || signal?.aborted || !this.activeBgmConfig) {
+      this._releaseMedia(loaded.media);
+      return false;
+    }
+    if (!loaded.media && !loaded.buffer) throw new Error('這份分軌暫時無法載入，已保留先前的聲音。');
+    this._stopBgmOnly();
+    if (this._savedMix) this._releaseMedia(this.bgmMedia);
+    else {
+      const { bgmMedia, bgmRawArrayBuffer, externalBgmBuffer, _bgmDecode, bgmBaseVolume, bgmPreset } = this;
+      this._savedMix = { bgmMedia, bgmRawArrayBuffer, externalBgmBuffer, _bgmDecode, bgmBaseVolume, bgmPreset };
+    }
+    this.previewStem = name;
+    this.bgmMedia = loaded.media;
+    this.externalBgmBuffer = loaded.buffer;
+    this.bgmRawArrayBuffer = loaded.rawArrayBuffer;
+    this._bgmDecode = null;
+    this.bgmPreset = 'none';
+    this.bgmBaseVolume = this.originalBgmConfig.volume;
+    this._applyGains({ bgmTimeConstant: .025 });
+    await this._startBgmOnly();
+    return request === this._stemRequest;
+  }
+
   async _applyBgmConfig(bgmCfg, signal) {
+    this._leaveStem();
     this._stopBgmOnly();
     this._releaseMedia(this.bgmMedia);
     this.bgmMedia = null;
@@ -521,9 +572,11 @@ export class AudioEngine {
         this._releaseMedia(loaded.media);
         return false;
       }
-      this.externalBgmBuffer = loaded.buffer;
-      this.bgmRawArrayBuffer = loaded.rawArrayBuffer;
-      this.bgmMedia = loaded.media;
+      // 較晚選的分軌可能先完成。將此時才到的試配曲保留到使用者返回混音。
+      const mix = this._savedMix || this;
+      mix.externalBgmBuffer = loaded.buffer;
+      mix.bgmRawArrayBuffer = loaded.rawArrayBuffer;
+      mix.bgmMedia = loaded.media;
     }
     this._applyGains();
     return true;
@@ -573,6 +626,7 @@ export class AudioEngine {
 
   /** 載入影片音訊設定（曲庫 BGM / 預設氛圍 / 外部音檔、旁白音檔），同時備份原片 BGM 設定供日後一鍵還原 */
   async configure(audioConfig = {}, baseUrl = '', signal) {
+    this._leaveStem();
     this.stop();
     this._releaseMedia(this.voiceMedia);
     this._releaseMedia(this.bgmMedia);
@@ -658,7 +712,7 @@ export class AudioEngine {
     });
     this.bgmOverride = nextCfg;
     const applied = await this._applyBgmConfig(nextCfg);
-    if (applied && preservePlaying) await this._startBgmOnly();
+    if (applied && preservePlaying && !this.previewStem) await this._startBgmOnly();
     return applied && this.bgmOverride === nextCfg;
   }
 
@@ -666,7 +720,7 @@ export class AudioEngine {
   async restoreOriginalBgm({ preservePlaying = true } = {}) {
     this.bgmOverride = null;
     const applied = await this._applyBgmConfig(this.originalBgmConfig);
-    if (applied && preservePlaying) await this._startBgmOnly();
+    if (applied && preservePlaying && !this.previewStem) await this._startBgmOnly();
     return applied && !this.bgmOverride;
   }
 
@@ -1222,12 +1276,14 @@ export class AudioEngine {
   }
 
   destroy() {
+    this._leaveStem();
     this.stop();
     this.activeBgmConfig = null;
     this._releaseMedia(this.voiceMedia);
     this._releaseMedia(this.bgmMedia);
     this.voiceMedia = null;
     this.bgmMedia = null;
+    this.externalBgmBuffer = this.bgmRawArrayBuffer = this._bgmDecode = null;
     if (this.ctx && this.ctx.state !== 'closed') {
       this.ctx.close().catch(() => {});
     }

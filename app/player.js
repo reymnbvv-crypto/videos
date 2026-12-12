@@ -6,11 +6,12 @@
  */
 
 import { fetchWithRetry, importVideoModule, preloadVideoAssets } from '../engine/assets.js?v=20261212-3';
-import { AudioEngine, BGM_PRESETS, loadBgmCatalog, resolveBgmLabel } from '../engine/audio.js?v=20261130-3';
+import { AudioEngine, BGM_PRESETS, loadBgmCatalog, resolveBgmLabel } from '../engine/audio.js?v=20261212-4';
 import { clamp, formatTimecode, resolveVideoDimensions } from '../engine/core.js';
 import { exportVideoToFile, getSupportedExportFormat } from '../engine/exporter.js?v=20261212-1';
 import { createRenderSession } from '../engine/render-session.js';
 import { exportToSRT, getActiveSubtitle } from '../engine/subtitles.js';
+import { StudyPanel } from './study.js?v=20261212-4';
 import { getTheme } from '../engine/themes.js';
 
 const STATUS_LABELS = {
@@ -49,7 +50,7 @@ export class PlayerController {
     this.bgmCatalog = { tracks: [] };
 
     this.sourceFiles = { videoJs: '', metaJson: '' };
-    this.activeTab = 'subtitles'; // 'subtitles' | 'chapters' | 'info' | 'source'
+    this.activeTab = 'subtitles'; // 'subtitles' | 'chapters' | 'study' | 'info' | 'source'
     this.activeSourceFile = 'videoJs';
 
     this.audio = null;
@@ -84,12 +85,13 @@ export class PlayerController {
     this._onFullscreenChange = this._handleFullscreenChange.bind(this);
   }
 
-  async mount(videoId, { forceFresh = false, lab = false } = {}) {
+  async mount(videoId, { forceFresh = false, lab = false, params = new URLSearchParams() } = {}) {
     this.destroy();
     const token = ++this._mountToken;
     this.mountController = new AbortController();
     const { signal } = this.mountController;
     this.videoId = videoId;
+    this.params = params;
     this.lab = lab;
     this.previewMode = 'auto';
     this.previewLevel = PREVIEW_LIMITS.length - 1;
@@ -127,7 +129,7 @@ export class PlayerController {
         fetchWithRetry(`${basePath}/meta.json`).then((r) => (r.ok ? r.json() : baseMeta)).catch(() => baseMeta),
         lab ? import(`../scripts/fixtures/orbit/video.js?v=${cacheKey}`) : importVideoModule(videoId, { cacheKey }),
         fetchWithRetry(`${basePath}/subtitles.json`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
-        fetchWithRetry(`${basePath}/video.js`).then((r) => (r.ok ? r.text() : '')).catch(() => ''),
+        fetchWithRetry(`${basePath}/video.js?v=${cacheKey}`).then((r) => (r.ok ? r.text() : '')).catch(() => ''),
         fetchWithRetry(`${basePath}/meta.json`).then((r) => (r.ok ? r.text() : JSON.stringify(baseMeta, null, 2))).catch(() => ''),
         loadBgmCatalog(),
       ]);
@@ -175,8 +177,11 @@ export class PlayerController {
       }
       this.env = session.env;
       this.renderState = session.state;
-      this.currentTime = 0;
+      const start = Number(params.get('t'));
+      this.currentTime = Number.isFinite(start) ? clamp(start, 0, this.env.duration) : 0;
       this.isPlaying = false;
+      this.study = new StudyPanel(this, params);
+      if (params.get('tab') === 'study') this.activeTab = 'study';
 
       const audio = new AudioEngine({ outputToSpeakers: true });
       this.audio = audio;
@@ -191,6 +196,7 @@ export class PlayerController {
       this.bindEvents();
       this._setupCanvasSizing();
       this._syncReadout();
+      this._syncPlayStateUI();
       this._syncFullscreenUI();
       this._syncBgmOverrideUI();
       this.ready = true;
@@ -218,7 +224,7 @@ export class PlayerController {
       </div>
     `;
     this.container.querySelector('#player-retry-btn')?.addEventListener('click', () => {
-      this.mount(videoId, { forceFresh: true, lab });
+      this.mount(videoId, { forceFresh: true, lab, params: this.params });
     });
     this.container.querySelector('#player-error-back-btn')?.addEventListener('click', () => this.app.navigateHome());
   }
@@ -226,6 +232,10 @@ export class PlayerController {
   destroy() {
     this._mountToken++;
     this.ready = false;
+    this.study?.leave(true);
+    this.study = this.studySource = null;
+    if (this.activeSourceFile === 'shot') this.activeSourceFile = 'videoJs';
+    if (this.activeTab === 'study') this.activeTab = 'subtitles';
     if (this.previousTab) {
       this.activeTab = this.previousTab;
       this.previousTab = null;
@@ -476,11 +486,12 @@ export class PlayerController {
           </div>
         </div>
 
-        <!-- 右側：4 分頁檢查側欄 -->
+        <!-- 右側檢視與同步幕後 -->
         <aside class="inspector-panel" aria-label="影片檢視面板">
           <div class="inspector-tabs" role="tablist">
             <button type="button" class="inspector-tab is-active" data-tab="subtitles" role="tab" aria-selected="true" id="tab-subtitles">字幕</button>
             <button type="button" class="inspector-tab" data-tab="chapters" role="tab" aria-selected="false" id="tab-chapters">分鏡</button>
+            <button type="button" class="inspector-tab" data-tab="study" role="tab" aria-selected="false" id="tab-study" aria-label="幕後製作">幕後</button>
             <button type="button" class="inspector-tab" data-tab="info" role="tab" aria-selected="false" id="tab-info">創作資訊</button>
             <button type="button" class="inspector-tab" data-tab="source" role="tab" aria-selected="false" id="tab-source">原始碼</button>
           </div>
@@ -505,7 +516,9 @@ export class PlayerController {
     });
 
     q('#player-share-btn').addEventListener('click', () => {
-      this.app.copyText(window.location.href, '已複製影片分享連結');
+      const base = location.href.split('#')[0] + location.hash.split('?')[0];
+      this.app.copyText(this.activeTab === 'study' ? this.study.link() : (this.params?.has('tab') ? base : location.href),
+        '已複製影片分享連結');
     });
 
     q('#preview-mode')?.addEventListener('change', e => {
@@ -520,7 +533,11 @@ export class PlayerController {
     q('#open-export-btn').addEventListener('click', () => this.openExportModal());
 
     // 畫布點擊播放/暫停
-    q('#player-canvas').addEventListener('click', () => this.togglePlay());
+    const canvas = q('#player-canvas');
+    this.study.bindCanvas(canvas);
+    canvas.addEventListener('click', () => {
+      if (!canvas.classList.contains('study-split')) this.togglePlay();
+    });
     q('#play-pause-btn').addEventListener('click', () => this.togglePlay());
     q('#prev-frame-btn').addEventListener('click', () => this.stepFrame(-1));
     q('#next-frame-btn').addEventListener('click', () => this.stepFrame(1));
@@ -768,7 +785,10 @@ export class PlayerController {
     if (!canvas || !this.renderSession) return;
     const session = this.renderSession;
     try {
-      session.paint(canvas.getContext('2d'), t, this.subtitleMode);
+      // 機位圖下方是座標和圖例，該模式的字幕移到幕後側欄。
+      const cameraView = session.env.study?.mode === 'camera';
+      session.paint(canvas.getContext('2d'), t, cameraView ? 'off' : this.subtitleMode);
+      if (cameraView) this.study.showCaption(this.subtitleMode === 'off' ? null : getActiveSubtitle(this.subtitles, t));
     } catch (err) {
       // 當格結束再拆除劇院，避免中斷原本的時間軸或切換到另一部影片。
       if (!this.ready) throw err;
@@ -957,6 +977,7 @@ export class PlayerController {
   }
 
   _syncBgmOverrideUI() {
+    this.study?.updateAudio();
     const overridden = this.audio?.isBgmOverridden() ?? false;
     const badge = this.container.querySelector('#bgm-override-badge');
     const restoreBtn = this.container.querySelector('#restore-original-bgm-btn');
@@ -1074,7 +1095,7 @@ export class PlayerController {
     const label = this.container.querySelector('#play-pause-label');
     if (label) label.textContent = this.isPlaying ? '⏸ 暫停' : '▶ 播放';
     const overlay = this.container.querySelector('#stage-play-overlay');
-    if (overlay) overlay.classList.toggle('is-visible', !this.isPlaying && this.currentTime < 0.01);
+    if (overlay) overlay.classList.toggle('is-visible', this.activeTab !== 'study' && !this.isPlaying && this.currentTime < 0.01);
   }
 
   _syncReadout() {
@@ -1114,6 +1135,8 @@ export class PlayerController {
           else if (row.bottom > panel.bottom) list.scrollTop += row.bottom - panel.bottom;
         }
       }
+    } else if (this.activeTab === 'study') {
+      this.study.sync(ch);
     } else if (this.activeTab === 'chapters') {
       const nextChIdx = ch ? ch.index : -1;
       if (nextChIdx !== this.lastActiveChapterIndex) {
@@ -1126,6 +1149,7 @@ export class PlayerController {
   }
 
   switchTab(tab) {
+    if (tab !== 'study' && this.activeTab === 'study') this.study?.leave();
     this.activeTab = tab;
     this.lastActiveSubIndex = -2;
     this.lastActiveChapterIndex = -2;
@@ -1136,11 +1160,13 @@ export class PlayerController {
     });
     this.renderInspectorTab();
     this._syncReadout();
+    this._syncPlayStateUI();
   }
 
   renderInspectorTab() {
     const body = this.container.querySelector('#inspector-body');
     if (!body) return;
+    if (this.activeTab === 'study') return this.study.render(body);
 
     if (this.activeTab === 'subtitles') {
       if (!this.subtitles.length) {
@@ -1284,7 +1310,12 @@ export class PlayerController {
     }
 
     if (this.activeTab === 'source') {
-      const code = this.activeSourceFile === 'videoJs' ? this.sourceFiles.videoJs : this.sourceFiles.metaJson;
+      const ref = this.activeSourceFile === 'shot' && this.studySource;
+      const code = ref ? ref.code : this.sourceFiles[this.activeSourceFile] || '';
+      const file = ref ? ref.file : this.activeSourceFile === 'videoJs' ? 'video.js' : 'meta.json';
+      const lines = code.split('\n');
+      const html = ref ? lines.map((line, i) => i === ref.line ?
+        `<mark id="study-line">${escapeHtml(line)}</mark>` : escapeHtml(line)).join('\n') : escapeHtml(code);
       body.innerHTML = `
         <div class="inspector-toolbar">
           <div class="pill-group">
@@ -1293,8 +1324,19 @@ export class PlayerController {
           </div>
           <button type="button" class="btn btn-sm" id="copy-source-btn">複製原始碼</button>
         </div>
-        <pre class="source-code-box">${escapeHtml(code)}</pre>
+        ${this.studySource ? `<div class="study-source">
+          <button class="btn btn-sm" data-src="shot">${escapeHtml(this.studySource.file)} · ${escapeHtml(this.studySource.symbol)}()</button>
+          <button class="btn btn-sm" id="source-to-study">回幕後</button>
+        </div>` : ''}
+        <pre class="source-code-box">${html}</pre>
       `;
+      body.querySelector('#source-to-study')?.addEventListener('click', () => this.switchTab('study'));
+      const targetLine = body.querySelector('#study-line');
+      if (targetLine) {
+        const pre = targetLine.parentElement;
+        body.scrollTop = 0;
+        pre.scrollTop = targetLine.getBoundingClientRect().top - pre.getBoundingClientRect().top - 40;
+      }
       body.querySelectorAll('[data-src]').forEach((btn) => {
         btn.addEventListener('click', () => {
           this.activeSourceFile = btn.dataset.src;
@@ -1302,7 +1344,7 @@ export class PlayerController {
         });
       });
       body.querySelector('#copy-source-btn').addEventListener('click', () => {
-        this.app.copyText(code, `已複製 ${this.activeSourceFile === 'videoJs' ? 'video.js' : 'meta.json'}`);
+        this.app.copyText(code, `已複製 ${file}`);
       });
     }
   }

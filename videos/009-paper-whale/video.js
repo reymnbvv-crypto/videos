@@ -1,12 +1,15 @@
-import { shots, shotAt } from './shots.js?v=a2391a5ecd9d';
-import { createStage } from './stage.js?v=a2391a5ecd9d';
-import { pond } from './pond.js?v=a2391a5ecd9d';
-import { alley } from './alley.js?v=a2391a5ecd9d';
-import { heights } from './heights.js?v=a2391a5ecd9d';
-import { workshop } from './workshop.js?v=a2391a5ecd9d';
-import { crossing } from './crossing.js?v=a2391a5ecd9d';
-import { atlas } from './atlas.js?v=a2391a5ecd9d';
+import { shots, shotAt } from './shots.js?v=55483027284a';
+import { createStage } from './stage.js?v=55483027284a';
+import { pond } from './pond.js?v=55483027284a';
+import { alley } from './alley.js?v=55483027284a';
+import { heights } from './heights.js?v=55483027284a';
+import { workshop } from './workshop.js?v=55483027284a';
+import { crossing } from './crossing.js?v=55483027284a';
+import { atlas } from './atlas.js?v=55483027284a';
 
+import { showStudy, studyGuide } from './behind.js?v=55483027284a';
+
+export const study = studyGuide;
 export const chapters = shots;
 export const setup = createStage;
 
@@ -29,6 +32,11 @@ export const audioCues = [
 ];
 
 export function render(ctx, t, env, stage) {
+  if (env.target.purpose === 'preview' && env.study) showStudy(ctx, t, stage, paint);
+  else paint(ctx, t, stage);
+}
+
+function paint(ctx, t, stage) {
   const shot = shotAt(t);
   stage.frame(ctx, t);
   if (['bead', 'shelter', 'thread', 'leave', 'return', 'title'].includes(shot.id)) workshop(ctx, t, stage, shot.id);

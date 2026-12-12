@@ -1,9 +1,9 @@
 // 01:36–01:57.5。t 是這個段落的局部秒數，海面在翻轉前的鏡頭座標內求值。
 import { THREE, createCameraTrack } from '../../engine/three.js';
-import { rise, pulse, lerp, finish } from './art.js?v=a2391a5ecd9d';
-import { createShoal } from './shoal.js?v=a2391a5ecd9d';
-import { createOptics } from './optics.js?v=a2391a5ecd9d';
-import { createTide, wave } from './tide.js?v=a2391a5ecd9d';
+import { rise, pulse, lerp, finish } from './art.js?v=55483027284a';
+import { createShoal } from './shoal.js?v=55483027284a';
+import { createOptics } from './optics.js?v=55483027284a';
+import { createTide, wave } from './tide.js?v=55483027284a';
 
 const { sin, cos, PI, exp } = Math;
 const tracks = [
@@ -93,6 +93,7 @@ export function swim(t, shot, stage) {
   const { camera, whale, rig } = stage;
   const { x, y, setup, roll, tap, recoil, dive } = shot;
   tracks[setup].apply(camera, t);
+  stage.roll = roll;
   camera.rotateZ(roll);
   camera.updateMatrixWorld(true);
   const blink = Math.max(0, 1 - Math.min(...[.63, 2.83, 5.39, 7.56, 10.33, 12.4, 16.01, 19.45].map(a => Math.abs(t - a))) * 8.8);
@@ -155,4 +156,15 @@ export function seascape(c, t, stage, shot, hero) {
   school.shoal(c, t, shot, true);
   tide.passage(c, t, shot);
   finish(c, stage);
+}
+
+// 幕後頁重取原軌跡上的點，不重畫海面或改變播放中的攝影機。
+export function seaPath(t) {
+  const index = t < 3.5 ? 0 : t < 6.5 ? 1 : 2;
+  const camera = new THREE.PerspectiveCamera();
+  const start = [0, 3.5, 6.5][index], end = [3.5, 6.5, 21.5][index];
+  return Array.from({ length: 101 }, (_, i) => {
+    tracks[index].apply(camera, start + (end - start) * i / 100);
+    return camera.position.clone();
+  });
 }

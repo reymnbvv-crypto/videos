@@ -1,12 +1,12 @@
 // 屋脊以上。燕群帶出山城尺度，懸海在遠景才完整露面，降雨後回到同一個山谷。
 import { THREE } from '../../engine/three.js';
 import { TAU, canvas, halo, createPRNG, pulse, rise, wrap, lerp, oval, pen, path, group, wash, palette, soft,
-  finish, dew } from './art.js?v=a2391a5ecd9d';
-import { makeSky, createTide } from './tide.js?v=a2391a5ecd9d';
-import { atlasImage } from './atlas.js?v=a2391a5ecd9d';
-import { house } from './city.js?v=a2391a5ecd9d';
-import { fish } from './fish.js?v=a2391a5ecd9d';
-import { motes, rain, crown, ring, causticLight } from './rain.js?v=a2391a5ecd9d';
+  finish, dew } from './art.js?v=55483027284a';
+import { makeSky, createTide } from './tide.js?v=55483027284a';
+import { atlasImage } from './atlas.js?v=55483027284a';
+import { house } from './city.js?v=55483027284a';
+import { fish } from './fish.js?v=55483027284a';
+import { motes, rain, crown, ring, causticLight } from './rain.js?v=55483027284a';
 
 const { PI, sin, cos, abs, exp, sqrt } = Math;
 function houses() {

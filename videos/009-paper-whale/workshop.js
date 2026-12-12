@@ -1,9 +1,9 @@
 // 修傘舖。傘與紙鯨共用三維空間，景片依距離分開移動，水珠裡還有另一幅倒過來的舖景。
 import { THREE } from '../../engine/three.js';
-import { causticLight, rain, ripples, crown, ring } from './rain.js?v=a2391a5ecd9d';
-import { texture, craft } from './craft.js?v=a2391a5ecd9d';
+import { causticLight, rain, ripples, crown, ring } from './rain.js?v=55483027284a';
+import { texture, craft } from './craft.js?v=55483027284a';
 import { TAU, createPRNG, rise, pulse, lerp, wrap, canvas, oval, group, wash, palette, pen, path,
-  halo, soft, dew, finish } from './art.js?v=a2391a5ecd9d';
+  halo, soft, dew, finish } from './art.js?v=55483027284a';
 
 const { PI, sin, cos, exp, sqrt } = Math;
 const brass = '#fdbf61', red = '#db3624', dark = '#211825', bamboo = '#d68a3c';

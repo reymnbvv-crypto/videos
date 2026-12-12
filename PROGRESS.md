@@ -4,7 +4,7 @@
 - `README.md`：繁體中文專案說明、快速預覽、GitHub Pages 部署、AI 創作範例與驗證指令。
 - `AGENTS.md` / `docs/DIRECTOR.md` / `docs/VOICEOVER.md` / `docs/BGM.md`：專案最高開發規範、AI 導演創作手冊、人聲配音與原創 BGM 曲庫協作規範。
 - `index.html` / `styles.css`：零建置單頁應用入口與亮暗雙主題設計系統（放映室炭黑／編輯桌紙白）。
-- `app/`：`main.js`（路由 `#/`、`#/bgm`、`#/video/:id`、`#/lab/orbit` 與狀態持久化）、`gallery.js`（片庫篩選、真實縮圖與懸停預覽、提示詞彈窗）、`bgm-library.js`（純淨 BGM 曲庫試聽頁）、`player.js`（劇院播放器、混音器即時試配／一鍵還原原片 BGM、4 分頁側欄、瀏覽器匯出）。
+- `app/`：`main.js`（路由 `#/`、`#/bgm`、`#/video/:id`、`#/lab/orbit` 與狀態持久化）、`gallery.js`（片庫篩選、真實縮圖與懸停預覽、提示詞彈窗）、`bgm-library.js`（純淨 BGM 曲庫試聽頁）、`player.js`（劇院播放器、混音器即時試配／一鍵還原原片 BGM、5 分頁側欄、瀏覽器匯出）、`study.js`（跟著時間前進的鏡次說明、視圖、分軌試聽和來源定位）。
 - `engine/`：`core.js`、`themes.js`（6 套美學主題）、`assets.js`（圖片解碼與 CSV/JSON 統一預載）、`components.js`（含 `drawImageFrame`/`drawCalloutPin`/`drawDataTable` 與 6 套預製圖文數據版型）、`audio.js`（三軌混音、曲庫引用、1x 無縫循環＋倍速保調、即時試配／還原原片與母帶保護鏈）、`subtitles.js`、`render-session.js`（狀態與釋放）、`three.js` 與 `glb.js`（選用 3D）、`exporter.js` 與 `export-mp4.js`（瀏覽器匯出）。
 - `library/bgm/`：全站共用固定旋律 BGM 曲庫（`manifest.json` 索引、`scores/*.json` 可編輯多聲部樂譜與 `tracks/*.mp3` 無縫循環母帶；已入庫 5 首原創曲：`maritime-chronicle`、`prism-discovery`、`atelier-breeze`、`apex-overdrive`、`corridor-capers`）。
 - `upload/`：一級外部素材統一收件匣（僅永久保留 `upload/README.md`，素材經取用最佳化移轉後即清空不留存）。
@@ -14,6 +14,7 @@
 - `.gitignore` / `.nojekyll` / `PROGRESS.md`：忽略 Python 快取及 `renders/` 本機算圖成品、停用 GitHub Pages Jekyll 慢速建置與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
+- **第六階段里程碑　劇院幕後**　所有影片可複製鏡次提示詞及連結。《紙鯨》30 鏡支援成片、動態分鏡、左右比對、線框、素模和機位，另有 7 層開關、14 個定位點、聲音分軌和原始碼跳轉。`scripts/verify_study.py` 已驗證交錯載入、真實瀏覽器短樣匯出隔離、舊片與觸控操作。
 - **第五階段里程碑《紙鯨》三分鐘劇院版**　180 秒、30 鏡。共用 3D 場景、修傘舖、金魚、立體街巷、懸海、展紙成地圖和屋瓦降雨。原創混音、三份分軌、14 個即時音效與 41 句聲音字幕。劇院以輕量、自動、原生檢視各做 22 點跨場倒拖，另驗證舊快取及手機畫幅。使用者已確認 Win11 的穿海載入問題解決。
 - **網站載入修復**　重現 Win11 回報的 `./tide.js` 未匯出 `wave`。舊快取僅更新入口，現在 `scripts/version_video.py 009-paper-whale` 將同片靜態相依模組、分鏡和索引同步標記。修改同片 JS 後重跑，再用 `scripts/verify.py` 檢查版號。三種預覽都能在保留舊水面檔的情況下載入。
 - **第五階段里程碑《紙鯨・穿海》第二版**　15 秒獨立預映。尾尖 4.80 秒觸水，7.55 秒穿過水膜。近身跟拍、浪冠、GLSL 折射、魚群與翻轉運鏡。支援原創管弦樂、環境和動作音軌重製，`audio/orchestra.py` 核對 CC0 樂器取樣。完整分鏡仍可用 `--storyboard` 匯出 180 秒。
@@ -48,7 +49,7 @@
 - **`008-dorm-unflushed-life`《宿舍拉屎哥的一生》正式結案（完成）**：新增原創幽默懸疑曲《深夜走廊檔案》（`corridor-capers`，35.56s 無縫循環）與 4 組敘事 SFX（`door-knock`／`cctv-beep`／`tension-sting`／`footstep-sneak`）；完成 17 張高一致度校園漫畫×白圓臉表情包 16:9 WebP 插畫歸檔並清空 `upload/`、親聽複檢修正 8 處發音之 `yunxi` 動態敘事旁白（`170.03s`／27 句一致字幕），以及全 8 幕 `video.js`（開頭 JS「宿舍拉屎哥」超大縮入進場、Canvas 精準對位中英雙語紅紙公告、監視器 `REC` 紅框鎖定、三連敲門物理微震與右下角常駐半透明「虛構劇情，請勿當真」水印）；獲使用者確認結案後已刪除臨時工作區 `workspace/008-dorm-unflushed-life/` 並補齊 `videos/008-dorm-unflushed-life/README.md`。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- [ ] **《紙鯨》第四至六階段**　三分鐘正片已在劇院可播。正在逐格輸出並驗證 1080p60，接著完成低負擔播放、同步幕後、網站製作指南及 AI 導演手冊。
+- [ ] **《紙鯨》第四至六階段**　三分鐘正片已在劇院可播。正在逐格輸出並驗證 1080p60，接著完成低負擔播放、網站製作指南及 AI 導演手冊。
 
 ## 4. 活躍文件導航
 - [009-paper-whale《紙鯨》](workspace/009-paper-whale/PLAN.md)　三分鐘正片、幕後拆解與製作指南進行中。

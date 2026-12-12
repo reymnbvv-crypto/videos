@@ -1,7 +1,7 @@
 // 琉金。背、尾、腹鰭和兩片胸鰭各有自己的曲面，擺動相位由脊椎一路傳到鰭條末端。
 import { THREE } from '../../engine/three.js';
-import { texture } from './craft.js?v=a2391a5ecd9d';
-import { canvas, wash, palette, pen, path, oval, group, createPRNG, rise, TAU } from './art.js?v=a2391a5ecd9d';
+import { texture } from './craft.js?v=55483027284a';
+import { canvas, wash, palette, pen, path, oval, group, createPRNG, rise, TAU } from './art.js?v=55483027284a';
 
 const { sin, cos, PI, pow } = Math;
 function scales(variant) {

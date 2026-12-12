@@ -41,6 +41,13 @@ VALID_STATUSES = {"published", "draft", "archived"}
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def copyfile(self, source, outputfile):
+        # 快速切換分軌會主動中止前一次請求。只忽略用戶端已關閉的連線。
+        try:
+            super().copyfile(source, outputfile)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def log_message(self, format, *args):
         pass
 

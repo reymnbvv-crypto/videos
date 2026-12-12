@@ -1,6 +1,6 @@
 // 室外雨幕、溢水和池底。位置由單顆雨滴的相位回推，倒帶不必重跑粒子狀態。
-import { pulse, wrap, TAU, halo, pen, oval, group } from './art.js?v=a2391a5ecd9d';
-import { caustics } from './tide.js?v=a2391a5ecd9d';
+import { pulse, wrap, TAU, halo, pen, oval, group } from './art.js?v=55483027284a';
+import { caustics } from './tide.js?v=55483027284a';
 const { sin, cos, sqrt, pow } = Math;
 
 export function rain(c, t, intensity, detail, scale = 1, shift = 0) {

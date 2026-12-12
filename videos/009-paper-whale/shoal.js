@@ -1,6 +1,6 @@
 // 魚群從水柱深處游到前景。每尾金魚沿相同三維螺線的鄰近軌道游動，沿切線轉身。
 // 將小魚的魚身、尾絲和金箔高光預繪成不同拍尾幅度，近景主角另用立體網格。
-import { TAU, createPRNG, canvas, rise, clamp, pulse, halo, oval, pen, path, palette, lerp, wrap } from './art.js?v=a2391a5ecd9d';
+import { TAU, createPRNG, canvas, rise, clamp, pulse, halo, oval, pen, path, palette, lerp, wrap } from './art.js?v=55483027284a';
 
 const { sin, cos, atan2, hypot } = Math;
 function fry(tint, sweep) {

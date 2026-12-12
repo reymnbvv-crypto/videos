@@ -4,10 +4,10 @@
  */
 
 import { computeVideoCacheKey, fetchWithRetry } from '../engine/assets.js?v=20261212-3';
-import { loadBgmCatalog } from '../engine/audio.js';
+import { loadBgmCatalog } from '../engine/audio.js?v=20261212-4';
 import { BgmLibraryController } from './bgm-library.js';
 import { GalleryController, renderPromptModalContent } from './gallery.js?v=20261212-3';
-import { PlayerController } from './player.js?v=20261212-3';
+import { PlayerController } from './player.js?v=20261212-4';
 
 const STORAGE_KEYS = {
   theme: 'codereel:theme',
@@ -156,7 +156,9 @@ class CodeReelApp {
 
   async handleRoute() {
     const hash = window.location.hash || '#/';
-    const lab = hash === '#/lab/orbit';
+    const [route, query] = hash.split('?');
+    const params = new URLSearchParams(query);
+    const lab = route === '#/lab/orbit';
     const videoMatch = hash.match(/^#\/video\/([^/?#]+)/);
     const isBgm = /^#\/bgm(?:\/|\?|#|$)/.test(hash);
 
@@ -169,7 +171,7 @@ class CodeReelApp {
         this.bgmEl.classList.add('hidden');
         this.playerEl.classList.remove('hidden');
         this._syncHeaderNav('video');
-        await this.player.mount(videoId, { lab });
+        await this.player.mount(videoId, { lab, params });
         window.scrollTo({ top: 0, behavior: 'instant' });
       } else if (isBgm) {
         this.player.destroy();
