@@ -224,5 +224,5 @@ def rainfall():
         b.key(at, n, .052, pan)
         b.harp(at, n-12, .042, -pan)
     y = b.print(3.96)
-    rest = 1 - .995*smooth((b.t-22.67)/1.38)*(1 - smooth((b.t-24.9)/.42))
+    rest = 1 - .995*smooth((b.t-22.67)/1.38)*(1 - smooth((b.t-25.183)/.49))
     return y * rest * envelope(b.t, .38, 5.17)

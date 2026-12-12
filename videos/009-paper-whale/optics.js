@@ -1,7 +1,7 @@
 // 在同一個 WebGL context 上做第二次合成，輸入是已含紙鯨、山城及倒影的畫幅。
 // 水位沿用 CPU 端的輪廓，分形高度場只補短波、焦散及透鏡的局部曲率。
 import { THREE, disposeObject3D } from '../../engine/three.js';
-import { createPRNG, clamp, lerp } from './art.js?v=47a3895bfe57';
+import { createPRNG, clamp, lerp } from './art.js?v=a2391a5ecd9d';
 
 // 無接縫的六個頻帶。預存高度與曲率，片段著色器沿兩個水流方向重取樣。
 function makeFlow() {

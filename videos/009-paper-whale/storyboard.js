@@ -2,7 +2,7 @@
 // 鏡次表與正片共用，工作線條與色塊獨立繪製，在沒有 WebGL 的機器也能看。
 import { smoothstep as step, createPRNG, lerp, clamp } from '../../engine/core.js';
 import { getTheme, drawThemeBackground } from '../../engine/themes.js';
-import { shotAt, shots } from './shots.js?v=47a3895bfe57';
+import { shotAt, shots } from './shots.js?v=a2391a5ecd9d';
 
 export const chapters = shots;
 const { cos, sin, PI, abs, pow } = Math;

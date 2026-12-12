@@ -1,31 +1,31 @@
 {
   "id": "009-paper-whale",
-  "moduleVersion": "47a3895bfe57",
-  "title": "紙鯨・穿海",
-  "subtitle": "從紙的這一面，游到海的另一面。",
-  "description": "山城上方懸著一片海。怕水的紙鯨，試著把尾鰭伸了進去。新版 15 秒無配音試片，取自《紙鯨》的 01:36–01:51。",
+  "moduleVersion": "a2391a5ecd9d",
+  "title": "紙鯨",
+  "subtitle": "一頭怕水的紙鯨，想替整座山城求一場雨。",
+  "description": "修傘舖外，金魚的池子快乾了。紅傘下的紙鯨第一次離開屋簷，沿著山城的電線往上游。頭頂有一片倒掛的海，身上有一條藍色的河。",
   "status": "draft",
   "featured": false,
   "category": "動畫短片",
-  "tags": ["原創動畫", "摺紙", "3D", "無配音", "穿海試片"],
+  "tags": ["原創動畫", "摺紙", "3D", "無配音", "山城"],
   "aspectRatio": "16:9",
   "width": 1920,
   "height": 1080,
   "renderer": "three",
   "fps": 60,
-  "duration": 15,
-  "storyboardDuration": 180,
-  "posterTime": 12.9,
+  "duration": 180,
+  "posterTime": 108.85,
   "theme": "cinema-dark",
   "hasVoiceover": false,
   "audio": {
-    "bgm": { "src": "audio/crossing.mp3", "volume": 2.4 },
+    "bgm": { "src": "audio/paper-whale.mp3", "volume": 2.4 },
+    "stems": { "score": "audio/score.mp3", "ambience": "audio/ambience.mp3", "foley": "audio/foley.mp3" },
     "voiceover": null
   },
   "createdAt": "2026-12-12",
   "generation": {
     "model": "Codex",
-    "prompt": "重做《紙鯨》15 秒穿海鏡頭，提升動態效果、入水衝擊與聲音的臨場感。",
-    "notes": "尾尖試水、近身破浪、穿過水膜和魚群環繞。鏡頭和浪冠共用同一條波形。原創配樂採用 VSCO 2 CE 的 CC0 樂器取樣，搭配自製紙響、泡沫與鯨歌。字幕可關閉。"
+    "prompt": "用 CodeReel Studio 製作約三分鐘的無配音動畫，充分展現動態、3D、美術、創意與聲效。穿海鏡頭要讓人感到水的重量。",
+    "notes": "30 個鏡頭共用一張時間表。三維摺紙、手繪山城、程序水面與折射。三聲紙響在結尾變成傘上的雨聲。原創配樂採用 VSCO 2 CE 的 CC0 樂器取樣，另有自製環境聲及動作音效。可按 C 切換聲音字幕。"
   }
 }

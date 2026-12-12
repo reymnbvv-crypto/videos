@@ -1,9 +1,25 @@
 /** 摺紙鯨。軀幹以相接的橫剖面構成，所有紙紋、地圖與印記均在初始化時繪製。 */
 import { THREE } from '../../engine/three.js';
-import { createPRNG } from '../../engine/core.js';
+import { createPRNG, lerp, smoothstep as rise } from '../../engine/core.js';
 
 const { sin, cos, PI } = Math;
 const TAU = 2 * PI;
+export const RIVER_LINE = 'M-10 520 Q98 405 217 441 C360 466 335 352 474 358 S689 509 792 409 S822 292 1012 306 S1085 121 1238 122 Q1371 112 1478 -20';
+
+export function stamp(c) {
+  c.save();
+  c.translate(1137, 337);
+  c.rotate(-.15);
+  c.fillStyle = '#b93924';
+  c.fillRect(-46, -60, 92, 120);
+  c.strokeStyle = '#ffe5b8';
+  c.lineWidth = 4;
+  c.strokeRect(-38, -52, 76, 104);
+  c.strokeStyle = '#fff0bd';
+  c.lineWidth = 9;
+  c.stroke(new Path2D('M-21 -31 Q-17 11 -27 31 M0 -27 L0 25 M22 -33 L22 32'));
+  c.restore();
+}
 
 function paperTexture(body) {
   const canvas = document.createElement('canvas');
@@ -70,7 +86,7 @@ function paperTexture(body) {
   c.restore();
 
   const river = body
-    ? 'M-10 520 Q98 405 217 441 C360 466 335 352 474 358 S689 509 792 409 S822 292 1012 306 S1085 121 1238 122 Q1371 112 1478 -20'
+    ? RIVER_LINE
     : 'M-10 842 C135 910 151 614 307 616 S525 691 577 482 S719 524 813 340 S932 192 1038 185';
   stroke(river, '#b49759', 32);
   stroke(river, '#fff1c9', 28);
@@ -96,17 +112,7 @@ function paperTexture(body) {
       c.fill();
       c.stroke();
     }
-    // 赤印以缺角方框、發白的線條與一個「川」字呈現。
-    c.save();
-    c.translate(1137, 337);
-    c.rotate(-0.15);
-    c.fillStyle = '#b93924';
-    c.fillRect(-46, -60, 92, 120);
-    c.strokeStyle = '#ffe5b8';
-    c.lineWidth = 4;
-    c.strokeRect(-38, -52, 76, 104);
-    stroke('M-21 -31 Q-17 11 -27 31 M0 -27 L0 25 M22 -33 L22 32', '#fff0bd', 9);
-    c.restore();
+    stamp(c);
     // 胸腹的平行頁褶以淺邊及深邊模擬壓痕。嘴角隨臉部表面延伸到吻端。
     for (let i = 0; i < 7; i++) {
       const x = 1460 + 78 * i;
@@ -158,11 +164,15 @@ function paperBody(body) {
   // 頂點色三通道分別承載紙面明暗、吸水門檻、入水進度。藍墨優先導水，
   // 將顆粒與經緯紋理加入濕痕邊界，讓暈色在紙面上細碎地往前爬。
   const water = material.userData.water = { value: new THREE.Vector2() };
+  const atlas = material.userData.atlas = { value: null };
+  const spread = material.userData.spread = { value: new THREE.Vector2(0, -.2) };
   material.onBeforeCompile = shader => {
+    shader.uniforms.uAtlas = atlas;
+    shader.uniforms.uSpread = spread;
     shader.uniforms.uPaper = water;
-    shader.vertexShader = 'attribute float hit; varying float vHit;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHit = hit;');
-    shader.fragmentShader = 'varying float vHit; uniform vec2 uPaper;\n' + shader.fragmentShader;
+    shader.vertexShader = 'attribute float hit; attribute vec2 page; varying vec2 vPage; varying float vHit;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHit = hit; vPage = page;');
+    shader.fragmentShader = 'varying float vHit; varying vec2 vPage; uniform vec2 uPaper; uniform vec2 uSpread; uniform sampler2D uAtlas;\n' + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
       float ink = smoothstep(0.02, 0.19, diffuseColor.g - diffuseColor.r);
       float grain = clamp(diffuseColor.r - 0.89, -0.15, 0.10);
@@ -180,6 +190,17 @@ function paperBody(body) {
       diffuseColor.rgb += ink * wet * vec3(0.0, 0.23, 0.31);
       diffuseColor.rgb *= mix(1., .57 + .12 * wet, drop);
       diffuseColor.rgb += uPaper.y * ink * vec3(1.42, .98, .38);
+      if (uSpread.x > .0) {
+        vec3 page = texture2D(uAtlas, vPage).rgb;
+        float channel = smoothstep(.055, .29, page.b - page.r);
+        float fiber = clamp(page.g - .44, -.2, .32);
+        float dx = uSpread.y - vPage.x + .006 * sin(vPage.y * 201.) + fiber * .022;
+        float wetPage = smoothstep(-.013, .03, dx);
+        float front = 1. - smoothstep(.002, .065, abs(dx));
+        page *= mix(vec3(1.), vec3(.84, .96, 1.12), wetPage);
+        page += channel * (wetPage * vec3(.04, .87, 1.36) + front * vec3(1.92, 2.61, 2.34));
+        diffuseColor.rgb = mix(diffuseColor.rgb, page * mix(vColor.r, 1., .43), uSpread.x);
+      }
     `);
   };
   return material;
@@ -194,6 +215,7 @@ function facets(parent, material, points, faces, hit = false) {
   geometry.setAttribute('position', pos);
   geometry.setAttribute('color', color);
   geometry.setAttribute('hit', new THREE.Float32BufferAttribute(new Float32Array(corners.length).fill(+hit), 1));
+  geometry.setAttribute('page', new THREE.Float32BufferAttribute(corners.flatMap(p => [p.u, p.page ?? 0]), 2));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(corners.flatMap(p => [p.u, 1 - p.v]), 2));
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
@@ -219,7 +241,7 @@ function glassEye(parent, sign) {
   function lens(radius, depth, tint, z, x = 0, y = 0, glow = false) {
     const material = glow ? new THREE.MeshBasicMaterial({color: tint, toneMapped: false})
       : new THREE.MeshStandardMaterial({ color: tint, roughness: .23, metalness: .06 });
-    const lens = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14), material);
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 28), material);
     lens.scale.set(radius, radius, depth);
     lens.position.set(x * sign, y, z);
     eye.add(lens);
@@ -274,7 +296,9 @@ export function createWhale(env) {
         // 吻端所有經線匯在同一點，兩側微笑在此共用紋理座標。
         const p = point(x, dy + (top + bottom) * .5, z, u, width ? v : 590 / 1024,
           width ? .115 + .788 * u + .041 * sin(i * 4 + j * 3) : .903);
-        rib.push({ p, dy, z });
+        // 脊背共用著墨面中央的摺線。紙攤平後兩個腹緣分別落在紙張的長邊。
+        p.page = .5 - .5 * side * v;
+        rib.push({ p, dy, z, v });
         points.push(p);
         if (!i || !j) continue;
         const d = points.length - 1, c = d - 1, b = d - steps - 1, a = b - 1;
@@ -282,7 +306,7 @@ export function createWhale(env) {
         if ((i + j) % 2) faces.push([a, b, c, tint], [b, d, c, tint * .93]);
         else faces.push([a, b, d, tint], [a, d, c, tint * .93]);
       }
-      ribs.push({ i, rib });
+      ribs.push({ i, rib, side });
     });
     for (let i = 1; i < steps; i++) faces.push([0, i, i + 1, .8]);
     sheets.push(facets(root, skin, points, faces));
@@ -310,7 +334,60 @@ export function createWhale(env) {
     ], .099);
   }
 
-  function pose(t, { stroke = .5, curl = 0, wet = 0, fold = 0, blink = 0, flap = 0, drop = 0, ink = 0 } = {}) {
+  // 先推平背脊，再逐段轉動紙條。每一段使用前一個摺點的終點，讓左右仍共用背脊。
+  function unfold(amount) {
+    for (const { rib, side, i } of ribs) {
+      const tip = rib[0].p, u = tip.u;
+      const lag = .14 * Math.abs(u - .54) + .062 * (1 - u);
+      const spine = rise(.13 + lag, .71 + lag, amount);
+      let y = lerp(tip.y, 0, spine) + sin(PI * spine) * (.34 * cos(8 * u) + .17 * (i % 2));
+      let z = 0, prevY = tip.y, prevZ = 0;
+      for (const { p, v } of rib) {
+        const delay = lag + .15 * v + (side < 0 ? .047 : 0);
+        const k = rise(.095 + delay, .65 + delay, amount);
+        const dy = p.y - prevY, dz = side * p.z - prevZ;
+        prevY = p.y;
+        prevZ = p.z * side;
+        // 胸腔由上到下依序打開。長度在原本的弧長和展開後的地圖比例之間過渡。
+        if (v) {
+          const len = lerp(Math.hypot(dy, dz), .24, k);
+          const arc = lerp(Math.atan2(Math.min(-1e-7, dy), dz), 0, k)
+            + sin(PI * k) * (.6 + .62 * sin(21 * v + u * 9));
+          y += len * sin(arc);
+          z += len * cos(arc);
+        }
+        p.y = y;
+        p.z = side * z;
+        p.x = lerp(p.x, (u - .5) * 7.68, spine);
+      }
+      if (!i && side > 0) {
+        const k = rise(.28, .59, amount);
+        flukes.position.lerp(new THREE.Vector3(tip.x, tip.y, 0), rise(.13, .33, amount));
+        flukes.rotation.z -= 2.87 * k;
+      }
+    }
+    for (let i = 0; i < 2; i++) {
+      const side = i ? -1 : 1;
+      const open = rise(0, .133, amount);
+      const shut = rise(.178, .54, amount);
+      const arm = wings[i], hinge = ribs[i * sections.length + 6].rib[6].p;
+      arm.position.lerp(new THREE.Vector3(hinge.x, hinge.y - .019, hinge.z), rise(0, .17, amount));
+      arm.rotation.x += side * (shut * 3.37 - open * .71);
+      arm.rotation.y += side * open * .49;
+      const flat = 1 - rise(.33, .54, amount);
+      arm.scale.set(1, flat, side * (.58 + .42 * flat));
+      arm.visible = flat > .01;
+      const tail = 1 - rise(.465, .623, amount);
+      flaps[i].rotation.x += side * .63 * (1 - tail);
+      flaps[i].scale.set(.86 + .14 * tail, tail, side * tail);
+      flaps[i].visible = tail > .01;
+    }
+  }
+
+  function pose(t, { stroke = .5, curl = 0, wet = 0, fold = 0, blink = 0, flap = 0, drop = 0, ink = 0,
+    spread = 0, atlas = null, river = -.2 } = {}) {
+    skin.userData.atlas.value = atlas;
+    skin.userData.spread.value.set(atlas ? rise(.19, .65, spread) : 0, river);
     skin.userData.water.value.set(0, ink);
     fins.userData.water.value.set(drop, ink);
     const phase = t * 3.47;
@@ -337,11 +414,18 @@ export function createWhale(env) {
     }
     for (let i = 0; i < 2; i++) {
       const side = i ? -1 : 1;
-      eyes[i].scale.y = (1 - .92 * blink * blink) * (1 - .135 * curl);
+      const eye = 1 - rise(.09, .259, spread);
+      eyes[i].scale.set(eye, eye * (1 - .92 * blink * blink) * (1 - .135 * curl), eye);
+      eyes[i].visible = eye > .002;
+      wings[i].position.set(.666, -.214, side * .776);
+      wings[i].scale.set(1, 1, side);
+      wings[i].visible = flaps[i].visible = true;
+      flaps[i].scale.set(1, 1, side);
       const reach = .39 + .30 * strength * sin(phase - 1.24 + .41 * i) + .18 * curl + (-.14 + i * .4) * fold;
       wings[i].rotation.set(side * reach, -side * (.147 + .27 * curl + .10 * fold), .154 * wave);
       flaps[i].rotation.x = side * (.14 * strength * sin(phase - .49) + .116 * curl - .064 * fold);
     }
+    if (spread > 0) unfold(spread);
     for (const update of sheets) update(wet);
   }
   pose(0);

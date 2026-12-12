@@ -392,17 +392,20 @@ export function createCity(env) {
     const x = rand() * 2150 - 1075;
     return { x, y: terrace(x) + 37 + 95 * rand(), phase: rand() * tau, r: 12 + 18 * rand() };
   });
-  return function drawCity(ctx, t) {
+  return function drawCity(ctx, t, between) {
     const pan = 0.5 - smoothstep(0, 15, t);
     function show({ canvas, top }, amount) {
       ctx.drawImage(canvas, -extent + amount * pan, top);
     }
     show(hills, 18);
+    between?.(0);
     show(far, 51);
+    between?.(1);
     show(mid, 94);
     for (const { x, y, phase, r } of lights) {
       glow(ctx, x + 94 * pan, y, r, 0.18 + 0.13 * Math.sin(phase + t * 1.7));
     }
+    between?.(2);
     show(near, 182);
     parasol(ctx, 595 + 182 * pan, 17, -0.16 + Math.sin(t * 1.8) * 0.034);
   };

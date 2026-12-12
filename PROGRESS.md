@@ -10,10 +10,11 @@
 - `upload/`：一級外部素材統一收件匣（僅永久保留 `upload/README.md`，素材經取用最佳化移轉後即清空不留存）。
 - `workspace/`：`README.md` 規範與範本；存放製作中影片之專屬臨時工作區 `workspace/<NNN-slug>/`（含 `PLAN.md` 與選配暫存素材），待使用者明確確認完成後刪除並於正式資料夾補上 `README.md`。
 - `scripts/`：`setup_voiceover.sh`、`setup_bgm.sh`、`compose_bgm.py`（FluidSynth＋NumPy 雙引擎離線作曲與外部音樂標準化入庫，含史詩混合交響音色）、`prepare_assets.py`（`upload/` 圖片縮放轉 WebP／數據檔歸檔並自動清除原檔）、`verify*.py`、`tts.py`、`benchmark.py`、`render_mp4.py`（FFmpeg 算圖）、`fixtures/orbit/`（3D 校準場景）。
-- `videos/`：`manifest.json` 索引、`009-paper-whale`（15 秒 3D 動畫試片，草稿）、`008-dorm-unflushed-life`（16:9 虛構敘事・170.5s `yunxi` 動態敘事人聲＋`corridor-capers`＋17 張連環 AI WebP 插畫・`published` 含正式 `README.md`）、`007-f1-2025-title-race`（9:16 炭黑夜賽・116.4s 無旁白＋`apex-overdrive`＋6 張實選圖＋24 站 CSV 滿版動態追焦總分攀升圖 v2・`published` 含正式 `README.md`）、`006-climate-hygiene`（16:9 暖白雜誌風・274.0s `yunxi` 原聲＋`atelier-breeze`・`published` 含正式 `README.md`）、`005-media-bgm-showcase`（16:9 科普藍・56.5s `yunxi` 原聲＋圖片/CSV/6版型/原創 BGM 新系統校準示範片・`draft` 含正式 `README.md`）、`004-sword-duel`（16:9 暗夜剪影流光・34s 劍決動作片 v2・`published` 含正式 `README.md`）、`003-etops-history`（16:9 航空航圖藍・273.5s `published` 含正式 `README.md`）、`001-quantum-superposition`、`002-deep-work-rule`、`000-studio-welcome`。
+- `videos/`：`manifest.json` 索引、`009-paper-whale`（三分鐘 3D 動畫《紙鯨》，草稿）、`008-dorm-unflushed-life`（16:9 虛構敘事・170.5s `yunxi` 動態敘事人聲＋`corridor-capers`＋17 張連環 AI WebP 插畫・`published` 含正式 `README.md`）、`007-f1-2025-title-race`（9:16 炭黑夜賽・116.4s 無旁白＋`apex-overdrive`＋6 張實選圖＋24 站 CSV 滿版動態追焦總分攀升圖 v2・`published` 含正式 `README.md`）、`006-climate-hygiene`（16:9 暖白雜誌風・274.0s `yunxi` 原聲＋`atelier-breeze`・`published` 含正式 `README.md`）、`005-media-bgm-showcase`（16:9 科普藍・56.5s `yunxi` 原聲＋圖片/CSV/6版型/原創 BGM 新系統校準示範片・`draft` 含正式 `README.md`）、`004-sword-duel`（16:9 暗夜剪影流光・34s 劍決動作片 v2・`published` 含正式 `README.md`）、`003-etops-history`（16:9 航空航圖藍・273.5s `published` 含正式 `README.md`）、`001-quantum-superposition`、`002-deep-work-rule`、`000-studio-welcome`。
 - `.gitignore` / `.nojekyll` / `PROGRESS.md`：忽略 Python 快取及 `renders/` 本機算圖成品、停用 GitHub Pages Jekyll 慢速建置與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
+- **第五階段里程碑《紙鯨》三分鐘劇院版**　180 秒、30 鏡。共用 3D 場景、修傘舖、金魚、立體街巷、懸海、展紙成地圖和屋瓦降雨。原創混音、三份分軌、14 個即時音效與 41 句聲音字幕。劇院以輕量、自動、原生檢視各做 22 點跨場倒拖，另驗證舊快取及手機畫幅。使用者已確認 Win11 的穿海載入問題解決。
 - **網站載入修復**　重現 Win11 回報的 `./tide.js` 未匯出 `wave`。舊快取僅更新入口，現在 `scripts/version_video.py 009-paper-whale` 將同片靜態相依模組、分鏡和索引同步標記。修改同片 JS 後重跑，再用 `scripts/verify.py` 檢查版號。三種預覽都能在保留舊水面檔的情況下載入。
 - **第五階段里程碑《紙鯨・穿海》第二版**　15 秒獨立預映。尾尖 4.80 秒觸水，7.55 秒穿過水膜。近身跟拍、浪冠、GLSL 折射、魚群與翻轉運鏡。支援原創管弦樂、環境和動作音軌重製，`audio/orchestra.py` 核對 CC0 樂器取樣。完整分鏡仍可用 `--storyboard` 匯出 180 秒。
 - **Studio 2.0 第四階段**　《紙鯨》30 鏡動態分鏡完成。`scripts/render_mp4.py --storyboard` 採用同時間軸的 `storyboard.js`，無聲、無字幕，1280×720、12 fps、180 秒完整 2,160 格。既有選段、混音與中斷取消測試均通過。依觀片意見，第五階段重做 01:36–01:51 的表演、海面與聲音。
@@ -47,9 +48,9 @@
 - **`008-dorm-unflushed-life`《宿舍拉屎哥的一生》正式結案（完成）**：新增原創幽默懸疑曲《深夜走廊檔案》（`corridor-capers`，35.56s 無縫循環）與 4 組敘事 SFX（`door-knock`／`cctv-beep`／`tension-sting`／`footstep-sneak`）；完成 17 張高一致度校園漫畫×白圓臉表情包 16:9 WebP 插畫歸檔並清空 `upload/`、親聽複檢修正 8 處發音之 `yunxi` 動態敘事旁白（`170.03s`／27 句一致字幕），以及全 8 幕 `video.js`（開頭 JS「宿舍拉屎哥」超大縮入進場、Canvas 精準對位中英雙語紅紙公告、監視器 `REC` 紅框鎖定、三連敲門物理微震與右下角常駐半透明「虛構劇情，請勿當真」水印）；獲使用者確認結案後已刪除臨時工作區 `workspace/008-dorm-unflushed-life/` 並補齊 `videos/008-dorm-unflushed-life/README.md`。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- [ ] **《紙鯨》第四至六階段**　全片製作中，已完成動態分鏡及新版穿海鏡頭，須完成正式影音、幕後、網站製作指南及 AI 導演手冊。
+- [ ] **《紙鯨》第四至六階段**　三分鐘正片已在劇院可播。正在逐格輸出並驗證 1080p60，接著完成低負擔播放、同步幕後、網站製作指南及 AI 導演手冊。
 
 ## 4. 活躍文件導航
-- [009-paper-whale《紙鯨》（暫名）](workspace/009-paper-whale/PLAN.md)　三分鐘正片、幕後拆解與製作指南進行中。
+- [009-paper-whale《紙鯨》](workspace/009-paper-whale/PLAN.md)　三分鐘正片、幕後拆解與製作指南進行中。
 
 

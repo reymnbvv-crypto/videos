@@ -1,6 +1,6 @@
 // 魚群從水柱深處游到前景。每尾金魚沿相同三維螺線的鄰近軌道游動，沿切線轉身。
 // 將小魚的魚身、尾絲和金箔高光預繪成不同拍尾幅度，近景主角另用立體網格。
-import { TAU, createPRNG, canvas, rise, clamp, pulse, halo, oval, pen, path, palette, lerp, wrap } from './art.js?v=47a3895bfe57';
+import { TAU, createPRNG, canvas, rise, clamp, pulse, halo, oval, pen, path, palette, lerp, wrap } from './art.js?v=a2391a5ecd9d';
 
 const { sin, cos, atan2, hypot } = Math;
 function fry(tint, sweep) {
@@ -48,7 +48,8 @@ export function createShoal(stage) {
 
   function shoal(ctx, t, shot, near) {
     if (t < 7.7 || !stage.show('particles')) return;
-    const gain = rise(7.74, 8.61, t) * (1 - rise(19.7, 21.68, t));
+    const gain = rise(7.74, 8.61, t) * (1 - rise(19.85, 21.51, t));
+    const stream = rise(16.41, 19.73, t), narrow = rise(19.26, 21.35, t);
     const swirl = rise(8.4, 10.65, t), release = rise(10.14, 14.9, t);
     const approach = rise(14.7, 21.1, t);
     const spin = shot.roll * .61 + 1.94 * release - approach * .67;
@@ -76,7 +77,12 @@ export function createShoal(stage) {
       const limit = 381 + 64 * q + 25 * sin(.0045 * sx + t);
       // 揭露山城後，魚群開始沿水面游。接近海面時逐漸轉向，保留前景的視差。
       const k = Math.max(0, limit + 139 - sy);
-      return { x: sx, y: sy + rise(10.8, 12.2, t) * k * k / (k + 138), z, zoom };
+      const height = sy + rise(10.8, 12.2, t) * k * k / (k + 138);
+      const px = lerp(-186, 2196 - 1221 * narrow, v) + 44 * cos(p);
+      const py = lerp(826, 156 + 207 * narrow, v) + (112 - 91 * narrow) * sin(14 * v + t) +
+        (d * 139 + 81 * sin(p) - 52 * layer) * (1 - .91 * narrow);
+      return { x: lerp(sx, px, stream), y: lerp(height, py, stream), z: lerp(z, 1.14 - layer, stream),
+        zoom: lerp(zoom, (.61 + .67 * q) * (1 - .94 * narrow), stream) };
     };
     ctx.save();
     const stride = stage.detail ? 1 : 2;
@@ -95,7 +101,7 @@ export function createShoal(stage) {
       const size = (.082 + .35 * fish.size) * scale * zoom / (1 + .4 * layer);
       const r = 1.17 * size;
       const sparkle = (1 + cos(p + 4 * t)) * .48;
-      const avoid = near ? rise(92, 324, hypot(x - shot.x, y - shot.y)) : 1;
+      const avoid = near ? lerp(rise(92, 324, hypot(x - shot.x, y - shot.y)), .81, stream) : 1;
       const dist = clamp(zoom * 1.5, .48, 1);
       ctx.globalAlpha = clamp(k * dist * avoid * 1.39);
       if (size < .079 || i % 4 === 1 || (i % 6 === 0 && q < .5)) {

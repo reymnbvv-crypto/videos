@@ -24,6 +24,27 @@ def ring(b, at, f, gain, pan, material='wood', decay=.45, room=0):
     b.put(at, y*envelope(t, .0017, .41*decay), gain, pan, .38, room)
 
 
+def spatter(b, at, seconds, gain, pan, density, low, high, direction=0, decay=.011, send=.28):
+    """小水點敲擊硬表面。每一次先有寬頻的接觸聲，再由材料的一小段餘振接手。"""
+    t = clock(seconds)
+    pulse = np.zeros_like(t)
+    random = b.rng
+    for i in range(density):
+        start = int(len(t) * random.beta(1.15, 2.41)) if i else 0
+        life = decay*random.uniform(.37, 1.42)
+        s = t[:min(len(t)-start, round(5.1*life*SR))]
+        pitch = random.uniform(low, high)
+        attack = random.standard_normal(len(s))
+        attack *= .47 + .96*np.exp(-s/(life*.19))
+        hit = attack + .67*np.sin(TAU*pitch*(s+.0003*np.exp(-s/.003)))
+        hit *= np.exp(-s/life) * smooth(s/.0004)
+        pulse[start:start+len(s)] += hit*random.uniform(.17, 1.08)**2
+    pulse = band(pulse, low*.59, min(16300, high*1.64), 3)
+    pulse /= max(.001, 1.36 * np.std(pulse), np.max(np.abs(pulse)) / 7.5)
+    pan = pan + direction * smooth(t/(.89*seconds))
+    b.put(at, pulse * envelope(t, .001, min(.06, seconds*.27)), gain, pan, send, 0)
+
+
 def calls(b, positions):
     for at, pan, f, gain in positions:
         for j in range(3):
@@ -84,7 +105,7 @@ def first():
     b.rush(1.99, .43, .019, .15, 2300, 5540, .27, 2.3)
     b.bubble(2.108, 553, .221, -.17, .043)
     b.bubble(2.113, 1335, .094, -.093, .025)
-    b.spray(2.107, .25, .044, -.18, 1.41, 68, .13)
+    spatter(b, 2.107, .25, .027, -.18, 51, 421, 5770, .13, .004)
     ring(b, 2.118, 181, .124, -.13, 'paper', .32)
     t = clock(1.96)
     y = b.noise(t, 1370, 7320)*(.42 + .61*np.abs(b.noise(t, 36, 93)))
@@ -103,14 +124,20 @@ def first():
     for at, f, vol in [(18.62, 214, .086), (19.79, 257, .066), (20.56, 183, .079),
                        (21.21, 217, .093), (22.46, 165, .067), (23.63, 271, .119), (24.35, 190, .083)]:
         ring(b, at, f, vol, -.34, 'iron', .29)
-        b.spray(at+.018, .45, .043, -.31, 2.83, 143, -.21)
-    b.spray(20.14, 2.97, .031, -.39, 4.61, 2018, .37)
-    b.bubble(21.69, 563, .189, -.42, .047)
+        # 管道先震出幾下顆粒狀的乾響，水量不足後只剩馬達聲。
+        t = clock(.43)
+        spin = TAU*(43*t + 15*t**2 + .041*b.noise(t, 4, 19))
+        air = (b.noise(t, 234, 858) + .28*b.noise(t, 1850, 5850)) * (.43 + .74*np.sin(spin)**4)
+        b.put(at+.009, air * envelope(t, .023, .36), vol*.51, -.31, .33, 0)
+    b.spray(20.14, 2.87, .012, -.39, 3.11, 1058, .37)
+    spatter(b, 20.22, 3.32, .018, -.37, 631, 220, 2730, .29)
+    spatter(b, 23.59, .55, .022, -.34, 82, 373, 3180, -.21)
+    b.bubble(21.69, 563, .123, -.42, .047)
     b.fold(23.2, 1.24, .056, .51)
     b.fold(24.7, .87, .054, -.6)
     # 張嘴吸水，每次的間隔都縮短。最後拍到淺灘的硬面。
     for i, at in enumerate([26.39, 27.98, 29.23, 30.31, 31.21]):
-        b.spray(at-.09, .37, .049, .28, 5.92, 96, -.19)
+        b.spray(at-.09, .37, .029, .28, 4.82, 96, -.19)
         b.bubble(at, 311+34*i, .137, .33, .053)
         b.bubble(at+.054, 726+87*i, .068, .21, .025)
     for at in [27.32, 28.91, 30.64, 31.72]:
@@ -120,13 +147,14 @@ def first():
     b.fold(32.65, .42, .077, -.49)
     b.bubble(34.36, 703, .103, .36, .035)
     surf(b, 35.55, .047, .21, .42, 101)
-    b.spray(35.559, .67, .079, .57, 2, 439, -.81)
+    spatter(b, 35.554, .62, .057, .57, 208, 266, 5930, -.81)
+    b.spray(35.579, .67, .031, .45, 2, 439, -.81)
     b.rush(35.83, .61, .057, -.59, 450, 2070)
     b.fold(35.94, .27, .154, -.35)
     b.fold(36.21, .26, .092, -.51)
     b.bubble(37.07, 1482, .062, .11, .032)
     b.bubble(39.02, 665, .143, .23, .055)
-    b.spray(39.06, .92, .029, .24, 1.45, 208, -.72)
+    b.spray(39.06, .92, .012, .24, 1.45, 208, -.72)
     for j in range(3):
         b.rush(40.01+j*1.37, 2.27, .037+.01*j, (-1)**j*.46, 92, 830, .64, .46)
     for j in range(4):
@@ -168,10 +196,10 @@ def flight():
     for j, at in enumerate([.34, 1.33, 2.72, 3.83, 4.74, 5.91, 6.89, 7.6, 8.51, 9.64, 10.73,
                             11.86, 12.71, 13.62, 15.04, 16.34, 17.99, 19.4]):
         sign = (-1)**j
-        gain = [.046, .038, .092, .054, .047, .084, .041][j % 7]
+        gain = [.036, .024, .087, .041, .032, .078, .024][j % 7]
         b.rush(at, .72+.37*np.cos(j), gain, sign*.83, 90+13*j, 1210+310*(j%3), .24, .77+j*.044)
         if j % 3 != 1:
-            b.fold(at+.127, .18+.15*(j%2), .071, -.67*sign)
+            b.fold(at+.127, .18+.15*(j%2), .035+.032*abs(np.sin(j*1.17)), -.67*sign)
         if j < 13:
             ring(b, at+.11, 283+72*(j%4), .067, -.73*sign, 'wood' if j%3 else 'iron', .28)
     for j in range(9):
@@ -189,7 +217,7 @@ def flight():
     b.rush(38.9, 2.44, .044, .54, 77, 810, .51, .54)
     ring(b, 40.97, 233, .049, .21, 'iron', .35, 1)
     b.bubble(41.54, 563, .091, .04, .056)
-    b.spray(41.59, .49, .023, .08, 1.32, 126)
+    b.spray(41.59, .49, .009, .08, 1.32, 126)
     b.fold(43.38, .25, .059, .12)
     b.rush(45.92, 1.47, .039, -.38, 90, 690, .31, .61)
     return b.print(3.56, .86)*envelope(b.t, .06, 1.29)
@@ -222,9 +250,10 @@ def rain():
             hit *= np.exp(-s*b.rng.uniform(221, 1670))*smooth(s/.00051)
             grain[index:index+len(s)] += hit*b.rng.uniform(.03, 1.72)**2
         b.put(25, grain*high, .038, .89*side, .37, 0)
-    b.spray(31.54, 5.73, .022, -.73, 1.36, 2949, 1.15)
-    b.spray(37.52, 7.43, .026, .77, 2.8, 4092, -1.43)
-    b.spray(51.16, 4.73, .021, -.41, 1.16, 1576, .68)
+    spatter(b, 31.54, 5.73, .025, -.73, 3231, 571, 4773, 1.15, .009)
+    b.spray(37.52, 7.43, .014, .77, 2.8, 3285, -1.43)
+    spatter(b, 37.52, 5.77, .016, .41, 3086, 148, 2225, -1.03)
+    spatter(b, 51.04, 6.84, .022, -.41, 1071, 167, 2576, .68, .007)
     return b.print(3.1, .87) * envelope(b.t, .21, 4.36)
 
 
@@ -238,12 +267,16 @@ def atlas():
         b.rush(at+.12, .73+.18*j, .048+.002*j, pan, 116, 737, .36, .54)
         b.spray(at, .38, .034, pan, 1.61, 93)
     # 墨沿印刷線進入，從高音轉向由街區抬起的木製共鳴。
+    t = clock(6.84)
+    wick = b.noise(t, 1273, 3471) + .44*b.noise(t, 3623, 11562)
+    fiber = .43+.47*np.abs(b.noise(t, 14, 73))
+    b.put(7.01, wick*fiber*envelope(t, .31, 1.58), .013, -.72+1.49*smooth(t/6.46), .17, 0)
     for j in range(19):
         u = j/18
         at = 7.06+6.41*u
         pan = -.78+1.47*u
-        b.spray(at, .92, .014+.009*np.sin(np.pi*u), pan, .7+1.51*u, 131)
-        b.bubble(at+.032, 740+1010*np.sin(4.28*u)**2, .048, pan, .016)
+        spatter(b, at, .72, .008+.005*np.sin(np.pi*u), pan, 139, 743, 5073, .14, .005)
+        b.bubble(at+.032, 1100+1384*np.sin(4.28*u)**2, .033, pan, .009)
         if j%3 == 0:
             ring(b, at+.072, tone([81, 78, 76, 74, 71, 69, 66][j//3]), .037, pan, 'glass', .94, 1)
     for j in range(32):
@@ -254,13 +287,15 @@ def atlas():
         if j % 3 == 0:
             b.fold(at, .35, .081, pan)
     b.rush(18.65, 1.89, .053, .68, 71, 522, .48, .43)
-    b.spray(19.55, .94, .018, .14, 1.42, 136)
+    spatter(b, 19.55, .94, .012, .14, 71, 1240, 6904, .14, .007)
     b.bubble(20.22, 842, .072, .22, .038)
     b.bubble(21.37, 531, .083, .18, .052)
-    b.bubble(23.91, 418, .163, .04, .076)
+    b.bubble(23.91, 574, .109, .04, .041)
     b.rush(24.17, .61, .043, -.35, 463, 4586, .13, 1.13)
-    ring(b, 25, 249, .193, -.34, 'tile', .68, 1)
-    b.spray(25.03, .48, .076, -.36, 1.91, 163, .59)
+    ring(b, 25, 323, .218, -.34, 'tile', .74, 1)
+    ring(b, 25.007, 767, .089, -.39, 'tile', .32, 1)
+    spatter(b, 25.006, .412, .052, -.37, 100, 582, 8124, .25, .007, .43)
+    spatter(b, 25.048, .638, .019, -.16, 132, 550, 4188, .56, .008)
     t = clock(6.21)
     b.put(25.04, b.noise(t, 29, 98)*envelope(t, 2.2, 2.17), .052, -.33, .16)
     for j in range(181):
@@ -271,7 +306,10 @@ def atlas():
         ring(b, at, tone(int(b.rng.uniform(48, 87))), b.rng.uniform(.009, .067), pan, material,
              .18+.18*b.rng.random())
     for i, at in enumerate([31.5, 32.07, 33.24, 34.39, 35.55, 36.44, 37.67, 39.15, 41.86, 43.52]):
-        b.spray(at, .67, .053, (-1)**i*.65, 2.06, 196, .39)
+        if at < 37.57:
+            spatter(b, at, .47, .034, (-1)**i*.65, 196, 369, 6634, .37, .013)
+        else:
+            b.spray(at, .67, .025, (-1)**i*.65, 2.06, 196, .39)
         if i % 3 == 0:
             b.rush(at+.094, 1.29, .052, -.57, 108, 779)
     for j in range(40):
@@ -281,10 +319,17 @@ def atlas():
     b.rush(47.35, 1.51, .069, .83, 62, 523)
     whale_call(b, 46.23, .068, -1)
     ring(b, 51.19, 182, .113, .34, 'paper', .68)
-    for j in range(68):
-        at = 51.12+b.rng.uniform(0, 5.16)
-        ring(b, at, b.rng.uniform(165, 670), b.rng.uniform(.011, .069), b.rng.uniform(-.64, .64),
-             'paper', b.rng.uniform(.086, .29))
+    # 濕掉的傘面只回彈幾個週期。共鳴隨積水變低，給最後三個單獨的音高留位置。
+    for j in range(142):
+        age = b.rng.uniform(0, 5.84)
+        at = 51.12 + age
+        t = clock(.103)
+        pan = b.rng.uniform(-.77, .77)
+        freq = b.rng.uniform(171, 368) * (1-.058*age)
+        ringout = np.sin(TAU*freq*(t-.0017*np.exp(-t/.003))) * np.exp(-t*119)
+        body = b.noise(t, 156, 909)*np.exp(-t*163) + .48*b.noise(t, 1000, 7160)*np.exp(-t*413)
+        y = (.79*ringout + body) * envelope(t, .0009, .06)
+        b.put(at, y, b.rng.uniform(.012, .082)*(1.-.101*age), pan, .23, 0)
     b.rush(53.97, 1.91, .031, .61, 66, 443)
     b.fold(55.41, .38, .066, .43)
     # 收回開場 0.45 秒、0.65 秒的間距。最後只讓傘面和水圈唱完。
@@ -292,6 +337,6 @@ def atlas():
         pan = -.39+.35*j
         ring(b, at, tone(n), .173-.011*j, pan, 'paper', .46+.093*j, 1)
         b.bubble(at+.007, 2*tone(n), .169-.016*j, pan, .052)
-        b.spray(at+.01, .173, .023, pan, 1.87, 39)
+        spatter(b, at+.01, .173, .017, pan, 26, 484, 4162, .073, .005)
         ring(b, at+.019, tone(n+12), .056, pan, 'glass', 1.53, 1)
     return b.print(3.13, .68) * envelope(b.t, .11, 1.09)
