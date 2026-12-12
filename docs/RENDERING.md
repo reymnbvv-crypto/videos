@@ -50,6 +50,18 @@ python3 scripts/render_mp4.py --video 002-deep-work-rule \
 - 畫布逐格送入 FFmpeg，使用 H.264、CRF 16、BT.709、yuv420p 及 faststart。有聲時加入 48 kHz 立體聲 AAC，目標 192 kbps。記憶體仍需容納場景、貼圖與離線混音。
 - 輸出位置限專案內的 `.mp4`。建議放在 Git 忽略的 `renders/`。完成後以 ffprobe 解碼，核對尺寸、時長、格數與音軌規格，再取代同名成品。中途按 Ctrl+C 可保留既有檔案。
 
+### 《雲山巨城》的連續航線
+
+在專案根目錄執行下列指令。第一行需要 Node.js 22.7 以上，依每秒 60 格的時間取出相機姿態，量測與分鏡表面最近的距離。這項測量只涵蓋比例模型，加入吊索、樹冠和輪葉後仍要看實際輸出。第二行用同一條航線製作 12 fps 無聲動態分鏡。第三行從原生場景抽格到 `renders/look/`。
+
+```bash
+node scripts/verify_flight.mjs
+python3 scripts/render_mp4.py --video 010-cloud-city --storyboard --scale 0.666667 --output renders/010-animatic.mp4
+python3 scripts/cloud_frames.py --width 1920 --out look 4 12.8 16 27.5 33 42.1 51
+```
+
+無獨立顯示卡的 Linux 機器可以在後兩行加上 `--gl-egl`，讓本機離線 Chromium 透過 ANGLE 使用 EGL。雲端測試環境的後端是 Mesa llvmpipe。這個選項會略過該次算圖瀏覽器的 GPU 驅動封鎖清單，限使用已知相容的本機驅動與自己信任的場景。先用幾秒片段比較時間與畫面。若 EGL 無法啟動，移除選項即可使用原本的瀏覽器設定。
+
 ## 交付有章節的原畫質 MP4
 
 先依照上一節匯出原生全片，保留混音並用 `--no-subtitles` 關掉字幕燒錄。若要給剪接師或觀眾一個能跳鏡、自由開關聲音字幕的單一 MP4，執行以下指令。

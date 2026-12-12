@@ -109,7 +109,7 @@ class RenderHandler(QuietHandler):
 
 
 @asynccontextmanager
-async def render_page():
+async def render_page(*, gl_egl=False):
     handler = functools.partial(RenderHandler, directory=str(REPO_ROOT))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
         server.origin = f"http://127.0.0.1:{server.server_port}"
@@ -118,7 +118,9 @@ async def render_page():
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             async with async_playwright() as playwright:
-                browser = await playwright.chromium.launch(executable_path=CHROME_PATH)
+                # 在本機離線算圖時可選用 EGL，Linux 無獨顯的環境可藉 Mesa 平行運算。
+                graphics = ["--use-gl=angle", "--use-angle=gl-egl", "--ignore-gpu-blocklist"] if gl_egl else []
+                browser = await playwright.chromium.launch(executable_path=CHROME_PATH, args=graphics)
                 page = await browser.new_page()
                 errors = []
                 page.on("pageerror", lambda exc: errors.append(str(exc)))
@@ -269,7 +271,7 @@ async def render(args):
     with TemporaryDirectory(prefix=".codereel-", dir=output.parent) as tmp:
         path = Path(tmp, "render.mp4")
         audio = None
-        async with render_page() as (page, server):
+        async with render_page(gl_egl=getattr(args, "gl_egl", False)) as (page, server):
             await page.evaluate(SETUP, {**job, "sink": server.sink})
             if not args.no_audio and not job["storyboard"]:
                 print("  混合 48 kHz 雙聲道音訊…", flush=True)
@@ -294,6 +296,7 @@ def main():
     parser.add_argument("--start", type=float, default=0, help="起始秒數，預設 0")
     parser.add_argument("--duration", type=float, help="選段長度（秒），預設到片尾")
     parser.add_argument("--scale", type=float, default=1, help="輸出尺寸倍率，預設 1，寬高取最近偶數")
+    parser.add_argument("--gl-egl", action="store_true", help="選用本機 EGL 後端離線算圖，需已安裝相容驅動")
     parser.add_argument("--storyboard", action="store_true", help="改繪同目錄的 storyboard.js，12 fps 無聲無字幕")
     parser.add_argument("--no-audio", action="store_true", help="省略混音與 AAC 音軌")
     parser.add_argument("--no-subtitles", action="store_true", help="不燒錄字幕，保留分鏡及混音原有的字幕時間")
