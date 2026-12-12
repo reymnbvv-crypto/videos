@@ -1,20 +1,34 @@
 import { THREE as T, createThreeLayer } from '../../engine/three.js?v=20261213-1';
-import { atmosphere } from './atmosphere.js?v=5b0028bcc2bb';
-import { forest } from './pines.js?v=5b0028bcc2bb';
-import { skeins } from './cranes.js?v=5b0028bcc2bb';
-import { pilot } from './flight.js?v=5b0028bcc2bb';
-import { sunlight } from './daylight.js?v=5b0028bcc2bb';
-import { stoneForest } from './karst.js?v=5b0028bcc2bb';
-import { harbour } from './harbour.js?v=5b0028bcc2bb';
-import { airships } from './fleet.js?v=5b0028bcc2bb';
-import { shipping } from './shipping.js?v=5b0028bcc2bb';
-import { aqueduct, freight } from './aqueduct.js?v=5b0028bcc2bb';
-import { workshops, skyroads } from './workshops.js?v=5b0028bcc2bb';
-import { metropolis } from './city.js?v=5b0028bcc2bb';
-import { waterworks } from './mill.js?v=5b0028bcc2bb';
-import { river } from './cascade.js?v=5b0028bcc2bb';
-export { chapters } from './shots.js?v=5b0028bcc2bb';
-export const audioCues=[];
+import { atmosphere } from './atmosphere.js?v=22a1e077d36b';
+import { forest } from './pines.js?v=22a1e077d36b';
+import { skeins } from './cranes.js?v=22a1e077d36b';
+import { pilot } from './flight.js?v=22a1e077d36b';
+import { sunlight } from './daylight.js?v=22a1e077d36b';
+import { stoneForest } from './karst.js?v=22a1e077d36b';
+import { harbour } from './harbour.js?v=22a1e077d36b';
+import { airships } from './fleet.js?v=22a1e077d36b';
+import { shipping } from './shipping.js?v=22a1e077d36b';
+import { aqueduct, freight } from './aqueduct.js?v=22a1e077d36b';
+import { workshops, skyroads } from './workshops.js?v=22a1e077d36b';
+import { metropolis } from './city.js?v=22a1e077d36b';
+import { waterworks } from './mill.js?v=22a1e077d36b';
+import { river } from './cascade.js?v=22a1e077d36b';
+export { chapters } from './shots.js?v=22a1e077d36b';
+// 極近的棘爪、窗鈴和水珠另留給播放器。距離、長尾與都卜勒聲已隨三條分軌輸出。
+export const audioCues=[
+  {at:9.968,sfx:'pop',gain:.024,pitch:1.41},
+  {at:13.229,sfx:'pop',gain:.032,pitch:1.78},
+  {at:13.448,sfx:'tick',gain:.039,pitch:.52},
+  {at:14.036,sfx:'tick',gain:.03,pitch:.46},
+  {at:26.454,sfx:'tick',gain:.051,pitch:.64},
+  {at:26.957,sfx:'tick',gain:.05,pitch:.49},
+  {at:27.932,sfx:'chime',gain:.03,pitch:.56123},
+  {at:30.868,sfx:'tick',gain:.057,pitch:.59},
+  {at:31.608,sfx:'tick',gain:.044,pitch:.43},
+  {at:32.848,sfx:'tick',gain:.042,pitch:.82},
+  {at:34.962,sfx:'tick',gain:.052,pitch:.67},
+  {at:51.899,sfx:'chime',gain:.024,pitch:1.12246},
+];
 
 export async function setup(env){
   const fine=env.target.purpose==='export'||env.target.quality==='high';

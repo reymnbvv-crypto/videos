@@ -92,6 +92,22 @@ blender -b -t 4 --factory-startup -P videos/010-cloud-city/models/watermill.py
 blender -b -t 4 --factory-startup -P videos/010-cloud-city/models/airship.py
 ```
 
+### 《雲山巨城》的混音與試片
+
+片中原創配樂《引水入雲》共 24 小節。重製會用到 Node.js、NumPy、SciPy 和 FFmpeg。沿用《紙鯨》的取樣讀取器與 [VSCO 2 CE 的 CC0 樂器索引](../videos/009-paper-whale/audio/instruments.json)，只使用單音和打擊取樣。錄音為 Sam Gossner、Simon Dalzell，取樣剪輯為 Elan Hickler / Soundemote。詳見[來源與授權](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e)。
+
+電影混音及配樂、環境、動作三條試聽軌已在影片目錄中。若要從樂譜重製，請執行前兩行，會核對或下載樂器並重寫 MP3，在 `renders/` 另存 24 位元 WAV。改動音樂或算圖後，以後三行檢查混音、轉場與選段。所有秒數均從原片起點計算。
+
+```bash
+python3 videos/009-paper-whale/audio/orchestra.py
+python3 videos/010-cloud-city/audio/compose.py
+python3 scripts/render_mp4.py --video 010-cloud-city --gl-egl --no-subtitles --start 7 --duration 15 --frame-cache renders/m3-frames --crf 14 --output renders/010-trial.mp4
+python3 scripts/cloud_motion.py renders/010-trial.mp4 --start 7 --duration 15
+python3 scripts/verify_cloud_audio.py renders/010-trial.mp4 --start 7 --duration 15
+```
+
+`acoustics.py` 從航線和場景資料每秒取 120 組位置，回推聲音發出時的位置與左右耳的到達時間。水輪、鋼索、飛艇的位置或速率改動後，要重製混音。幾個近距離的接觸聲另由 `video.js` 的 `audioCues` 疊入。總輸出經過 Web Audio 母帶保護器，可能有數毫秒固定前視延遲。`verify_cloud_audio.py` 會比對解碼後的聲道、取樣數和峰值，並沿時間軸取多個視窗交叉比對波形，分辨固定差值和音訊逐漸漂移。檢查全片時，去掉選段參數。
+
 ## 交付有章節的原畫質 MP4
 
 先依照上一節匯出原生全片，保留混音並用 `--no-subtitles` 關掉字幕燒錄。若要給剪接師或觀眾一個能跳鏡、自由開關聲音字幕的單一 MP4，執行以下指令。

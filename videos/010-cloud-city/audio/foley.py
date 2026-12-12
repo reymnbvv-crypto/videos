@@ -1,0 +1,307 @@
+"""水輪、火車、飛艇、絞索和鶴群的動作聲。短響按發聲時刻排入同一張攝影機時間表。"""
+import numpy as np
+
+from acoustics import CONTROL, Valley
+from ambience import gust, arch_echo
+from orchestration import Ensemble, SR, TAU, clock, curve, envelope, phase, smooth, tone
+
+
+def strike(b, hz, material, size=1):
+    """每種材料有自己的非整比共振模態和衰減，保留接觸時短促的噪聲。"""
+    modes = {
+        'cedar': [(1,1,.146),(1.48,.81,.116),(2.86,.36,.091),(4.13,.33,.079),(6.13,.31,.044)],
+        'iron': [(1,1,.43),(1.67,.59,.29),(2.18,.49,.39),(3.43,.28,.25),(4.77,.23,.17),(8.47,.18,.14)],
+        'bronze': [(1,.78,.94),(1.48,.36,1.15),(2.004,.82,1.06),(2.448,.31,.71),
+                   (3.094,.27,.56),(4.517,.34,.37),(5.716,.22,.35),(7.86,.18,.27)]
+    }[material]
+    decay = max(m[-1] for m in modes)*size
+    t = clock(min(6.3,decay*5.1))
+    y = np.zeros_like(t)
+    for k,a,d in modes:
+        f = hz*k*b.rng.uniform(.993,1.007)
+        phi = TAU*f*(t+.000317*np.exp(-t*61)) + b.rng.uniform(-.5,.5)
+        y += a*np.sin(phi)*np.exp(-t/(d*size))
+        if material=='bronze':
+            y += a*.42*np.sin(1.004*phi)*np.exp(-t/(d*size))
+    v = b.noise(t,311,2176,3) + .39*b.noise(t,2011,7837)
+    y += v * np.exp(-t*(68 if material=='cedar' else 131))
+    return y*envelope(t,.0018,.29*decay)
+
+
+def calls(b,v):
+    # 飛鶴的氣囊與喉音。遇見機位之前偶爾短促對鳴，振翼越過左耳。
+    flock = v.project(v.crane())
+    for at,length,f,g in [(2.446,.486,543,.027),(3.74,.36,631,.021),
+                          (4.322,.481,589,.019),(6.005,.291,512,.014)]:
+        t = clock(length)
+        u = t/length
+        glide = curve(u,(0,.714),(.163,1.024),(.41,1),(.83,.89),(1,.669))
+        reed = 1+.017*np.sin(118*t)+.0069*b.noise(t,9,61)
+        phi = phase(f*glide*reed)
+        rasp = sum(a*np.sin(i*phi) for i,a in enumerate([0,.61,.84,.44,.36,.26,.19,.147,.073,.111]))
+        cry = (rasp+.287*b.noise(t,914,3538,3))*envelope(u,.149,.448)
+        flock.moving(b,at,cry,g*1.69,84,.68)
+    for j,(x,y,z) in enumerate([(-11,-.65,2.33),(-5,1.2,-.9),(5.89,-.52,-3.6),(11.46,-1.84,-2.73)]):
+        p = v.project(v.crane()+np.array([x,y,z])[:,None])
+        close,d,pan = p.nearest()
+        for k in range(5):
+            t = clock(.37)
+            pulse = np.exp(-((t-.138)/.092)**2)
+            whoof = (.93*b.noise(t,69,311,3) + .61*b.noise(t,311,993) + .34*b.noise(t,878,5691))
+            feathers = .69+.26*np.sin(39*t)+.14*np.cos(126*t)
+            u = close-2.64+.548*k-.115*j
+            p.moving(b,u,pulse*whoof*feathers,.016 if k<3 else .029,29,.37,.78)
+
+
+def hydraulic(b,v):
+    # 水斗每次到達槽口下方就濺水，輪齒和軸承在稍後受力。與場景共用八座輪的相位。
+    for i in [0,1,4,5,6]:
+        x,y,z,r,a,w = v.mills[i]
+        p = v.project(v.rotor(i,1.51))
+        axle = v.project([x,y,z])
+        mouth = v.project(v.rotor(i,.799))
+        when = p.nearest()[0]
+        lo = when - (8.14 if i in (0,1) else 5.24)
+        hi = when + (6.48 if i in (0,1) else 4.27)
+        gain = {0:1,1:.71,4:.93,5:.8,6:.87}[i]
+        step = TAU/48
+        t = clock(hi-lo)
+        omega = abs(w)
+        a0 = i*.43*np.sign(w)
+        u = ((lo+t)*omega + a0-.799)*48
+        motion = .69+.197*np.cos(u) + .063*np.sin(2*u)
+        scratches = b.noise(t,182,756,3)*gust(b,t,47,.43)
+        hull = b.noise(t,45,98,3) + .57*b.noise(t,83,214)
+        drone = (np.sin(u*47+.19*np.sin(.28*u))+.42*np.sin(u*138+.29*np.sin(.61*u)))
+        y = (.58*scratches + hull + drone*.61) * motion
+        axle.moving(b,lo,y*envelope(t,3.26,2.94),.051*gain,94,.49,.52)
+        # 木軸的吱聲隨負載顫動，靠近時才有連串齒響。
+        for k in range(-3,4):
+            at = when+.078+k*1.893+i*.44
+            q = clock(.92+b.rng.uniform(-.187,.31))
+            amp = (.71+.214*np.sin(q*46)+.084*b.noise(q,24,153))*envelope(q,.247,.56)
+            strain = phase((133+21*np.sin(k))*(1+.12*np.sin(5*q)+.095*q+.047*np.sin(29*q)))
+            creak = (.714*np.sin(strain) + .46*np.sin(strain*1.89) + .21*np.sin(strain*4.41))
+            wave = (creak+.39*b.noise(q,241,1243))*amp
+            p.moving(b,at,wave,.023*gain,59,.54)
+        k0 = int(np.ceil((lo*omega+a0-.799)/step))
+        k1 = int(np.floor((hi*omega+a0-.799)/step))
+        for k in range(k0,k1+1):
+            impact = (.799+step*k-a0)/omega
+            at = mouth.at_ear(impact)
+            pan,atten = mouth.where(at,84)
+            u = (at-when)
+            g = gain*np.exp(-.074*u*u)*b.rng.uniform(.74,1.176)
+            b.spray(at-.011,.459,.0127*g*atten,pan*.81,2.23,552,-pan*.18)
+            knock = strike(b,b.rng.uniform(63,94),'cedar',.964)
+            mouth.moving(b,impact-.023,knock,.078*g,83,.47)
+            for n in range(2):
+                pitch = b.rng.uniform(124,169) if not n else b.rng.uniform(255,288)
+                clank = strike(b,pitch,'iron',.433 if n else .75)
+                axle.moving(b,impact+.119+n*.058,clank,g*(.034 if not n else .02),102,.47)
+        # 耳邊掠過下行的輪緣時，風壓、水滴、低頻的重心並不同時抵達。
+        if i!=1:
+            pan,att = p.where(when,44)
+            t = clock(1.796)
+            wave = (1.27*b.noise(t,29,92,3)+.69*b.noise(t,116,421)+.21*b.noise(t,376,2333))
+            wake = wave*np.exp(-((t-.823)/.45)**2)*envelope(t,.26,.32)
+            p.moving(b,when-.957,wake,gain*.073,43,.464,.633)
+            for j in range(4):
+                at = when-.893+j*.219+b.rng.uniform(-.064,.066)
+                d,a = p.where(at,49)
+                b.spray(at,.511,gain*a*.026,d*.77,.867+.514*j,793,-.237*d)
+                q = clock(.331)
+                front = b.noise(q,119,547,2) + .581*b.noise(q,810,4981)
+                y = front * np.exp(-((q-.154)/.057)**2)
+                p.moving(b,at-.222,y*envelope(q,.061,.121),.048*gain,46,.249)
+            # 軸榫與弧形鐵條的兩級撞擊。聽見的節距取自 72 齒大輪與 24 齒副輪。
+            contact = v.project(v.rotor(i,1.944))
+            rate = TAU/(72*omega)
+            origin = (1.944-a0)/omega
+            for m in range(-4,4):
+                beat = origin+(round((when-origin)/rate)+m)*rate
+                strength = gain*np.exp(-.561*(beat-when)**2)
+                contact.moving(b,beat,strike(b,79.4,'iron',.79),.069*strength,64,.58)
+                latch = strike(b,234+m*.37,'cedar',.61)
+                contact.moving(b,beat+.046,latch,.067*strength,63,.44)
+                ring = strike(b,457,'iron',.38)
+                contact.moving(b,beat+.080,ring,.036*strength,59,.57)
+            b.put(when+.011,strike(b,56.3,'cedar',1.33),.051*gain*att,.84*pan,.558)
+
+
+def bridge(b,v):
+    loco = v.project(v.train)
+    # 貨車越過對岸。汽笛不是畫面切點，三根發聲管依蒸氣壓力先後開啟。
+    for start,dur in [(18.448,.711),(19.478,1.586)]:
+        t = clock(dur)
+        frequency = 1-.039*np.exp(-29*t)-.042*smooth((t-dur+.22)/.223)+.00144*np.sin(t*41)
+        vapor = b.noise(t,902,4347,3)
+        whistle = 0.
+        for j,f in enumerate((294.2,440.1,585.74)):
+            phi = phase(f*frequency)
+            wave = np.sin(phi)+.33*np.sin(2*phi)+.131*np.sin(3*phi)
+            whistle += wave*envelope(t,.107+j*.027,.198)*(.59-.112*j)
+        whistle += .119*vapor*envelope(t,.061,.43)
+        loco.moving(b,start,whistle,.091,219,.72,.753)
+    t = clock(10.71)
+    cadence = (13.76/.815)*t*2.0
+    steam = np.maximum(0,np.cos(cadence))**2.76
+    chuff = b.noise(t,99,439)+.283*b.noise(t,503,2219)
+    carriage = b.noise(t,127,446)*gust(b,t,31,.37)
+    loco.moving(b,16.6,(.66*steam*chuff+.237*carriage)*envelope(t,1.51,3.44),.065,216,.337)
+    for i in range(6):
+        for k in [0,.117]:
+            at = 19.39+i*12.7/13.76+k
+            clack = strike(b,153+16*i,'iron',.237)
+            loco.moving(b,at,clack,.032,175,.527)
+    # 掠過兩盞鏈燈，兩耳依拱孔實際位置錯開。接著是穿拱聲和出洞的尾流。
+    x = v.bridge['x']
+    z = v.bridge['z']
+    for s in [-1,1]:
+        lantern = v.project([x+33.4*s,81,z+18.32])
+        when,d,p = lantern.nearest()
+        t = clock(.994)
+        buffeting = .911*b.noise(t,41,194)+.754*b.noise(t,255,1230)+.32*b.noise(t,942,4199)
+        pulse = .477*np.exp(-((t-.336)/.127)**2)+.619*np.exp(-((t-.679)/.149)**2)
+        lantern.moving(b,when-.647,buffeting*envelope(t,.23,.31)*pulse,.069,47,.31,.89,room=0)
+        for j in range(4):
+            ring = strike(b,442+119*j,'iron',.219)
+            lantern.moving(b,when-.228+.09*j,ring,.0118,54,.61,.87,room=0)
+        bell = strike(b,tone(66 if s>0 else 62),'bronze',.789)
+        lantern.moving(b,when-.089 if s>0 else when+.088,bell,.049,42,.83,.913)
+    b.rush(28.039,1.09,.067,-.35,41,239,.44,.41)
+    b.rush(28.391,1.22,.046,.77,186,1006,.49,.69)
+    t = clock(1.561)
+    psi = phase(39+43*np.exp(-t*3.86))
+    mod = .683*np.sin(psi) + .412*np.sin(2.013*psi)
+    b.put(27.827,mod*envelope(t,.14,.863),.094,0,.231)
+    b.spray(28.166,1.61,.013,-.32,1.23,689,.77)
+
+def ascent(b,v):
+    # 兩道鋼索以 6.5 公尺半徑收放。以貨廂和導軌所在的每一個孔格求出兩種碰撞時刻。
+    car = v.project(v.cage)
+    pulley = v.project(v.shaft)
+    theta = v.cage[1]/6.5
+    t = clock(11)
+    angle = v.at(t+28,theta)
+    spin = 1.29*np.sin(32*angle)+.51*np.sin(32*angle*2.018)
+    air = (.944*b.noise(t,70,181)+.45*b.noise(t,256,1140)+.184*b.noise(t,1573,5961))
+    rumble = air*(.81+.261*np.cos(24*angle))+.5*spin
+    rumble *= envelope(t,3.41,3.66)
+    car.moving(b,28,rumble,.046,57,.31)
+    winch = b.noise(t,119,604,3)*(.51+.25*np.cos(angle*94))
+    chain = np.sin(angle*718+.33*np.sin(angle*21))
+    y = (winch + .39*chain + .196*np.sin(angle*1526))*envelope(t,3.12,2.91)
+    pulley.moving(b,28,y,.051,73,.62)
+    for j in range(11,17):
+        level = -7+14.36*j
+        emitted = np.interp(level,v.cage[1]-5.9,v.t)
+        if 28<emitted<38:
+            car.moving(b,emitted,strike(b,80,'cedar',1.06),.086,51,.38)
+            car.moving(b,emitted+.091,strike(b,217,'iron',.79),.054,46,.471)
+            car.moving(b,emitted+.139,strike(b,608,'iron',.42),.023,46,.377)
+        # 另一個時鐘是相機向上掠過橫桁，遠快於貨物。
+        when = np.interp(level,v.pos[1,30*CONTROL:],v.t[30*CONTROL:])
+        if 32.37<when<35.41:
+            r = v.project([v.rail[0]-14,level,v.rail[1]])
+            s = clock(.44)
+            y = (b.noise(s,83,477,3) + .46*b.noise(s,771,5631))
+            y *= np.exp(-((s-.189)/.076)**2)
+            r.moving(b,when-.226,y,.052,32,.36,.84)
+    for at,f in [(32.831,183),(33.294,230),(33.937,167),(34.761,211)]:
+        t = clock(.553)
+        u = t/.553
+        freq = f*(.82+.39*np.sin(u*3.47)+.033*np.sin(138*t))
+        psi = phase(freq)
+        wire = sum(np.sin(psi*k)*k**-.78 for k in [1,2.027,3.113,4.17,5.29])
+        wire *= envelope(t,.041,.396) * gust(b,t,35,.486)
+        car.moving(b,at,wire,.027,29,.68)
+    for k in range(18):
+        t = 32.17+.1561*k
+        sound = strike(b,[462,772,613][k%3],'iron',.257)
+        weight = np.exp(-.93*(t-33.989)**2)
+        car.moving(b,t,sound,.046*weight,49,.54)
+        if k%3==0:
+            car.moving(b,t+.047,strike(b,132,'cedar',.76),.072*weight,49,.54)
+    b.rush(34.052,1.52,.076,.57,41,226,.43,.47)
+
+
+def engine(b,v,i,first,last,level):
+    """五葉槳的通過頻率、引擎機匣、齒輪箱和排氣。左右主機不是同相訊號。"""
+    t = clock(last-first)
+    lift = envelope(t,min(3.27,t[-1]*.44),min(4.44,t[-1]*.41))
+    scale = [1,.694,0,0,.253,.653][i]
+    for side in (-1,1):
+        x = side*16.24*scale
+        shaft = v.project(v.vessel(i,x,-27.6*scale,27.27*scale))
+        omega = 5.67+.21*i
+        spin = ((t+first)*omega+.29*27.27)*5
+        slip = spin+side*.22+.06*np.sin(t*2.03)
+        # 葉片掠過，低音來自包絡而非低於人耳的槳軸基頻。
+        blade = (.63+.34*np.sin(slip)+.09*np.sin(2*slip-.761))
+        turbulence = b.noise(t,42,128) + .35*b.noise(t,125,516) + .129*b.noise(t,372,942)
+        motor = 0
+        for n,p in [(9,1),(13,.73),(17,.51),(27,.43),(33,.41),(55,.19),(77,.131)]:
+            motor += p*np.sin(n*slip*(1+side*.00216)*scale**-.383 + side*n*.133)
+        wake = b.noise(t,686,5723,3)*gust(b,t,41,.41)
+        drive = (.519*motor+blade*turbulence+.099*blade**2*wake)
+        # 從側後方接近時，靠近鏡頭的左機先變得突出。
+        power = curve(t+first,(31,.24),(37,.64),(40,1.24),(42,1.09),(44.29,1.08),(47,.49),(51,.21)) if i==0 else 1.
+        wave = drive*lift*power*gust(b,t,2.22,.12)
+        shaft.moving(b,first,wave,level,93 if i==0 else 108,.314,.68)
+        if i==0:
+            port = v.project(v.vessel(i,side*16.24,-25.68,-13.93))
+            release = .893*np.maximum(0,np.sin(slip*.5+.718*side))**4
+            y = (b.noise(t,56,235)+.48*b.noise(t,417,1937))*release*lift*power
+            port.moving(b,first,y,.028,104,.47)
+
+
+def skyport(b,v):
+    engine(b,v,1,12.3,28.739,.021)
+    engine(b,v,4,26.5,35.1,.021)
+    engine(b,v,0,30.7,52.11,.046)
+    engine(b,v,5,45.0,56,.017)
+    for j,t0 in enumerate([36.39,37.782,42.36]):
+        # 港鐘的三組泛音在絞索與槳風之上。讓對岸晚幾百毫秒傳回來。
+        dock = v.project([321,321,-1246-(j//2)*48])
+        metal = strike(b,tone(62 if j<2 else 57),'bronze',1.7)
+        dock.moving(b,t0,metal,[.083,.054,.047][j],147,.82,.91)
+        b.put(dock.at_ear(t0)+.447,metal,.011,-.615,.94)
+    tail = v.project(v.vessel(0,-22,12,56))
+    for at in [38.809,39.62,40.063,41.417,42.234,42.647,43.646,44.265,44.701,45.38]:
+        t = clock(.63)
+        f = b.rng.uniform(61,144)
+        # 索具拉緊、帆布回彈，先有低拍，再散成短促的細響。
+        flap = b.noise(t,109,609,3)*.83 + b.noise(t,1023,4381)*.296
+        pop = .61*b.noise(t,42,159,3)+.463*np.sin(TAU*f*t)
+        thud = (pop*.83+flap*gust(b,t,29,.61))*np.exp(-((t-.138)/.086)**2)
+        thud += flap*gust(b,t,49,.59)*.34*np.exp(-((t-.31)/.162)**2)
+        tail.moving(b,at,thud*envelope(t,.027,.16),.043,52,.48)
+    # 汽笛以低八度呼應旋律。讓銅管共鳴有微弱的拍頻與暖機滑音。
+    horn = v.project(v.vessel(0,-7,-31,36))
+    for t0,dur,g in [(39.873,.879,.064),(41.029,2.306,.079)]:
+        t = clock(dur)
+        y = np.zeros_like(t)
+        sag = 1-.106*np.exp(-t*24)-.053*smooth((t-dur+.34)/.34)
+        for k,n in enumerate((33,40,45)):
+            f = tone(n)*sag*(1+.00152*np.sin(14.703*t+k)+k*.0012)
+            pipe = phase(f)
+            y += sum(np.sin(i*pipe)/(i**1.14) for i in range(1,8))*envelope(t,.117+.094*k,.312)*(.94-.23*k)
+        steam = (.47*b.noise(t,79,208)+.13*b.noise(t,266,1310)) * envelope(t,.17,.361)
+        horn.moving(b,t0,.67*y+steam,g,127,.79,.79)
+    b.rush(44.718,2.93,.043,-.59,34,274,.437,.352)
+    # 在山中殘留一聲細遠的鐘。遠方水聲和林鳥仍由環境軌演奏。
+    island = v.project(v.isles[0][:3])
+    for at,pitch,level in [(46.98,62,.059),(49.439,69,.05),(50.71,74,.039)]:
+        island.moving(b,at,strike(b,tone(pitch),'bronze',1.242),level,439,1.14,.59)
+
+
+def compose():
+    b = Ensemble(54,52143)
+    v = Valley()
+    calls(b,v)
+    hydraulic(b,v)
+    bridge(b,v)
+    ascent(b,v)
+    skyport(b,v)
+    return arch_echo(b.print(decay=3.47,room=.59),v)

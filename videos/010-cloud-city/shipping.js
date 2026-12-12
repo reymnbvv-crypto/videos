@@ -1,8 +1,8 @@
 // 河上是小型帆船和運礦駁船，船行方向正好交代水面到橋面的距離。
 import { THREE as T } from '../../engine/three.js';
-import { Shop, colors as C, roof, lantern } from './architecture.js?v=5b0028bcc2bb';
-import { tide } from './layout.js?v=5b0028bcc2bb';
-import { air } from './daylight.js?v=5b0028bcc2bb';
+import { Shop, colors as C, roof, lantern } from './architecture.js?v=22a1e077d36b';
+import { tide } from './layout.js?v=22a1e077d36b';
+import { air } from './daylight.js?v=22a1e077d36b';
 
 const wakeVert=/* glsl */`
 varying vec2 coord;
