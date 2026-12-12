@@ -88,6 +88,8 @@ CHECK = """async ()=>{
    }
  }
  const sphere=new T.Sphere(),solution=new T.Vector3();
+ const flock=window.valley.birds.flock.children;
+ const habitat={near:12,far:12,spacing:Infinity,tests:0,hits:[]};
  let min=limit;
  for(let frame=0;frame<=54*fps;frame++){
    const t=frame/fps;
@@ -95,7 +97,7 @@ CHECK = """async ()=>{
    scene.updateMatrixWorld(true);
    for(const person of crew)person.sample(t);
    banner();
-   const pos=camera.position;
+   let pos=camera.position;
    let d=limit,tag=null;
    function test(m,M){
      const g=m.geometry;
@@ -120,21 +122,44 @@ CHECK = """async ()=>{
        }
      }
    }
-   for(const m of groups){
-     if(!m.isInstancedMesh){test(m,m.matrixWorld);continue}
-     if(!m.boundingSphere)m.computeBoundingSphere();
-     if(sphere.copy(m.boundingSphere).applyMatrix4(m.matrixWorld).distanceToPoint(pos)>d)continue;
-     for(let i=0;i<m.count;i++){
-       m.getMatrixAt(i,itemMatrix);
-       test(m,matrix.multiplyMatrices(m.matrixWorld,itemMatrix));
+   function scan(birds){
+     for(const m of groups){
+       if(birds&&m.parent===window.valley.birds.flock)continue;
+       if(!m.isInstancedMesh){test(m,m.matrixWorld);continue}
+       if(!m.boundingSphere)m.computeBoundingSphere();
+       if(sphere.copy(m.boundingSphere).applyMatrix4(m.matrixWorld).distanceToPoint(pos)>d)continue;
+       for(let i=0;i<m.count;i++){
+         m.getMatrixAt(i,itemMatrix);
+         test(m,matrix.multiplyMatrices(m.matrixWorld,itemMatrix));
+       }
      }
    }
+   scan(false);
    const row=table[chapters.findIndex(c=>t<=c.end)];
    if(d<row.metres)Object.assign(row,{metres:d,when:t,part:tag,at:solution.toArray()});
    min=Math.min(min,d);
    if(d<2 && checks.length<5)checks.push({t,d,tag});
+   // 離開前景後不納入第一群。中心間距逐格量測，外側以半徑 3 m 每 0.1 秒掃一次。
+   // 其中翼展半徑含身長小於 1.7 m，額外 1.3 m 可涵蓋半個取樣間隔的飛行距離。
+   if(t<=8||t>=44){
+     const field=t<=8?'near':'far';
+     const list=t<=8?flock.slice(0,6):flock.slice(6);
+     for(let i=0;i<list.length;i++){
+       const bird=list[i];
+       pos=bird.getWorldPosition(new T.Vector3());
+       for(let j=0;j<i;j++){
+         const gap=pos.distanceTo(list[j].getWorldPosition(pt));
+         habitat.spacing=Math.min(habitat.spacing,gap);
+       }
+       if(frame%6)continue;
+       d=12;tag=null;scan(true);
+       habitat[field]=Math.min(habitat[field],d);
+       habitat.tests++;
+       if(d<3 && habitat.hits.length<6)habitat.hits.push({i,t,d,tag});
+     }
+   }
  }
- return {table,checks,min,flags,groups:groups.length,signals:crew.map(c=>c.record)}
+ return {table,checks,min,flags,habitat,groups:groups.length,signals:crew.map(c=>c.record)}
 }"""
 
 
@@ -190,6 +215,11 @@ async def verify(gl):
     if any(lanes):
         raise ValueError(f"檢查飛艇航道 {lanes}")
     print(f"{len(lanes)} 條航道掃掠盒和山體、樹木及建築無交集，飛艇間距通過")
+    birds = report['habitat']
+    if birds['hits'] or birds['spacing'] < 3.4:
+        raise ValueError(f"檢查鶴群 {birds}")
+    print(f"鶴群 {birds['tests']} 點離場景幾何至少 {min(birds['near'],birds['far']):.2f} m，"
+          f"逐格比對中心點間距至少 {birds['spacing']:.2f} m")
     if report['min'] < 3:
         raise ValueError(f"檢查近掠 {report['min']} m {report['checks']}")
 

@@ -18,13 +18,19 @@ def flight_data():
     js = """
         import {flight,length} from './flight.js';
         import {lift,cageHeight,mills,cataracts,sluices,tide,release,viaduct,fleet,voyage,isles} from './layout.js';
+        import {formation} from './cranes.js';
         const hz = +process.argv[1];
-        const rows=[];
+        const near = formation().filter(b=>b.first);
+        const rows=[],birds=[];
         for(let i=0; i<=Math.round(length*hz); i++) {
           const t=i/hz,p=flight(t),ships=fleet.map((_,i)=>voyage(i,t));
+          birds.push(near.map(b=>{
+            const q=b.pose(t);
+            return [q.x,q.y,q.z,q.wing,q.power];
+          }));
           rows.push([t,p.x,p.y,p.z,p.speed,p.yaw,p.pitch,p.bank,p.distance,cageHeight(t),...ships.flat()]);
         }
-        console.log(JSON.stringify({lift,mills,cataracts,sluices,tide,release,viaduct,isles,rows}));
+        console.log(JSON.stringify({lift,mills,cataracts,sluices,tide,release,viaduct,isles,birds,rows}));
     """
     raw = subprocess.check_output(['node','--input-type=module','-e',js,str(CONTROL)],cwd=HERE.parent)
     return json.loads(raw)
@@ -72,6 +78,7 @@ class Valley:
                               np.full_like(self.t,Z+np.cos(a)*13.68)])
         self.shaft = np.array([X,H+5.41,Z])
         self.rail = [X,Z]
+        self.birds = np.asarray(data['birds']).transpose(1,2,0)
         self.vessels = records[10:].reshape(-1,4,len(self.t))
         bridge = data['viaduct']
         self.bridge = bridge
@@ -110,11 +117,12 @@ class Valley:
         u = (side*.5+.108*np.sqrt(ratio))*width
         return np.array([x+d*np.sin(a)+u*np.cos(a),y-h,z+d*np.cos(a)-u*np.sin(a)])
 
-    def crane(self,far=False):
-        t = self.t - (51 if far else 5)
-        if far:
-            return np.stack([-49+11.21*t,353+1.022*t,-1634-9.43*t])
-        return np.stack([65.4-4.76*t,337.8-2.136*t,278-15.21*t])
+    def downstrokes(self,index):
+        # 肩部與腕部由不同相位決定，兩者之間是整片翼面向下最快的時刻。
+        phase,power = self.birds[index,3:]
+        peak = np.arange(np.pi+.4,phase[-1],2*np.pi)
+        peak = peak[peak>phase[0]]
+        return np.interp(peak,phase,self.t),np.interp(peak,phase,power)
 
 
 class Source:

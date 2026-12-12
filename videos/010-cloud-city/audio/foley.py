@@ -30,9 +30,9 @@ def strike(b, hz, material, size=1):
 
 def calls(b,v):
     # 飛鶴的氣囊與喉音。遇見機位之前偶爾短促對鳴，振翼越過左耳。
-    flock = v.project(v.crane())
-    for at,length,f,g in [(2.446,.486,543,.027),(3.74,.36,631,.021),
-                          (4.322,.481,589,.019),(6.005,.291,512,.014)]:
+    for index,at,length,f,g in [(1,2.446,.486,543,.027),(3,3.74,.36,631,.021),
+                                (4,4.322,.481,589,.019),(5,6.005,.291,512,.014)]:
+        bird = v.project(v.birds[index,:3])
         t = clock(length)
         u = t/length
         glide = curve(u,(0,.714),(.163,1.024),(.41,1),(.83,.89),(1,.669))
@@ -40,17 +40,19 @@ def calls(b,v):
         phi = phase(f*glide*reed)
         rasp = sum(a*np.sin(i*phi) for i,a in enumerate([0,.61,.84,.44,.36,.26,.19,.147,.073,.111]))
         cry = (rasp+.287*b.noise(t,914,3538,3))*envelope(u,.149,.448)
-        flock.moving(b,at,cry,g*1.69,84,.68)
-    for j,(x,y,z) in enumerate([(-11,-.65,2.33),(-5,1.2,-.9),(5.89,-.52,-3.6),(11.46,-1.84,-2.73)]):
-        p = v.project(v.crane()+np.array([x,y,z])[:,None])
-        close,d,pan = p.nearest()
-        for k in range(5):
+        bird.moving(b,at,cry,g*1.69,84,.68)
+    for index in (2,0,4,5):
+        p = v.project(v.birds[index,:3])
+        times,power = v.downstrokes(index)
+        # 最後五次下拍。滑翔時只留羽梢漏風的輕響。
+        end = np.searchsorted(times,p.emit[np.argmin(p.distance)])
+        for k,(at,strength) in enumerate(zip(times[end-5:end],power[end-5:end])):
             t = clock(.37)
             pulse = np.exp(-((t-.138)/.092)**2)
             whoof = (.93*b.noise(t,69,311,3) + .61*b.noise(t,311,993) + .34*b.noise(t,878,5691))
             feathers = .69+.26*np.sin(39*t)+.14*np.cos(126*t)
-            u = close-2.64+.548*k-.115*j
-            p.moving(b,u,pulse*whoof*feathers,.016 if k<3 else .029,29,.37,.78)
+            gain = (.021 if k<3 else .037)*strength**1.26
+            p.moving(b,at-.138,pulse*whoof*feathers,gain,29,.37,.78)
 
 
 def hydraulic(b,v):

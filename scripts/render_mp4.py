@@ -229,7 +229,10 @@ async def encode(page, server, job, audio, path, cache=None, crf=16, aac_kbps=19
         command += ["-f", "f32le", "-ar", "48000", "-ac", "2", "-i", str(audio),
                     "-c:a", "aac", "-b:a", f"{aac_kbps}k"]
     command += ["-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-fps_mode", "passthrough",
-                "-vf", "scale=out_color_matrix=bt709", "-pix_fmt", "yuv420p", "-colorspace", "bt709",
+                # 新版 FFmpeg 可能沿用輸入影格的未知原色與轉換特性。縮放後也明訂三項 BT.709 標記。
+                "-vf", "scale=out_color_matrix=bt709,"
+                       "setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709",
+                "-pix_fmt", "yuv420p", "-colorspace", "bt709",
                 "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", str(path)]
     with subprocess.Popen(command, stdin=subprocess.PIPE) as process:
         try:
@@ -273,6 +276,9 @@ def check_output(path, job, audio_seconds):
             or [video["width"], video["height"]] != [job["width"], job["height"]]
             or abs(float(video["duration"]) - seconds) > 0.001):
         raise ValueError("輸出影片的編碼、格數、尺寸或片長不符")
+    if (video.get("color_range") != "tv" or any(video.get(key) != "bt709"
+            for key in ("color_space", "color_primaries", "color_transfer"))):
+        raise ValueError("影片色彩標記必須完整指定 BT.709 和有限範圍")
     audio = streams.get("audio")
     if audio_seconds is None:
         if audio:

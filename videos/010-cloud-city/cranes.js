@@ -1,6 +1,6 @@
 // 丹頂鶴的長頸和雙足在飛行時伸直。翼展約 2.36 公尺，肩、腕、指羽依振翅相位依次轉動。
 import { THREE as T } from '../../engine/three.js';
-import { Block, value } from './masonry.js?v=52b9dfd6ff21';
+import { Block, value } from './masonry.js?v=bdf37eb261b2';
 import { createPRNG } from '../../engine/core.js';
 
 const tau=2*Math.PI;
@@ -89,35 +89,52 @@ function crane(light,fine) {
   return {mesh,beat};
 }
 
-export function skeins(light,fine) {
-  const rng=createPRNG(73);
-  const flock=new T.Group();flock.name='山間飛鳥';
-  const birds=[];
+// 近處六羽的軌跡、振翅相位與滑翔時段也交給聲音。以每一羽的世界位置計算到達兩耳的時間。
+export function formation() {
+  const rng=createPRNG(73),birds=[];
   function add(index,first,dx,dy,dz){
-    const {mesh,beat}=crane(light,first&&fine);
     const phi=2.72*index+1.71*rng(),rate=tau*(1.72+.17*rng());
-    mesh.scale.setScalar(.947+.128*rng());
-    flock.add(mesh);
-    birds.push(t=>{
+    const scale=.947+.128*rng();
+    const delay=first&&index===5 ? .45 : 0;
+    function pose(t){
       const age=t-(first?5:51);
       const q=phi+.13*age;
       const wing=rate*t+phi;
-      const flap=T.MathUtils.smoothstep(Math.sin(1.28*t+phi*.48),-.71,.48);
+      const flap=T.MathUtils.smoothstep(Math.sin(1.28*(t-delay)+phi*.48),-.71,.48);
       const yaw=first?.317:-.879;
       const lift=.71*Math.sin(.86*age+phi*.19)+.052*flap*Math.sin(wing+.76);
       const x=first?65.4-4.76*age:-49+11.21*age;
       const y=first?337.8-2.136*age:353+1.022*age;
       const z=first?278-15.21*age:-1634-9.43*age;
-      mesh.position.set(x+dx+1.38*Math.sin(q),y+dy+lift,z+dz+.91*Math.cos(q));
-      mesh.rotation.set((first?-.127:.049)+.034*Math.cos(wing)*flap,yaw+.029*Math.sin(q),.083*Math.cos(q)+.105*Math.sin(.69*t),'YXZ');
-      beat(wing,.117+.883*flap);
-    });
+      return {x:x+dx+1.38*Math.sin(q),y:y+dy+lift,z:z+dz+.91*Math.cos(q),
+        pitch:(first?-.127:.049)+.034*Math.cos(wing)*flap,yaw:yaw+.029*Math.sin(q),
+        roll:.083*Math.cos(q)+.105*Math.sin(.69*t),wing,power:.117+.883*flap};
+    }
+    birds.push({first,scale,pose});
   }
-  for(const [i,p] of [[0,.7,-5],[-5,1.231,-.9],[-11.2,-.65,2.33],[-15.47,.43,6.45],[5.89,-.52,-3.6],[11.46,-1.84,-2.73]].entries())add(i,true,...p);
+  const near=[[0,.7,-5],[-5,1.231,-.9],[-11.2,-.65,2.33],[-15.47,.43,6.45],
+    [5.63,-3.71,-2.8],[7.97,-9.76,-.13]];
+  for(const [i,p] of near.entries())add(i,true,...p);
   for(let i=0;i<14;i++){
     const j=i-5;
     add(i,false,3.26*j-Math.abs(j)*4.183+2.13*rng(),6.43*rng(),5.61*j+Math.abs(j)*2.44+1.427*rng());
   }
+  return birds;
+}
+
+export function skeins(light,fine) {
+  const flock=new T.Group();flock.name='山間飛鳥';
+  const birds=formation().map(({first,scale,pose})=>{
+    const {mesh,beat}=crane(light,first&&fine);
+    mesh.scale.setScalar(scale);
+    flock.add(mesh);
+    return t=>{
+      const p=pose(t);
+      mesh.position.set(p.x,p.y,p.z);
+      mesh.rotation.set(p.pitch,p.yaw,p.roll,'YXZ');
+      beat(p.wing,p.power);
+    };
+  });
   light.moving.add(flock);
   return {flock,advance(t){for(const move of birds)move(t);}};
 }

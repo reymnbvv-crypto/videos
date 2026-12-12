@@ -18,12 +18,15 @@ def render(output, args, expected, audio):
                     "--scale", "0.25", *args], cwd=REPO_ROOT, check=True, timeout=180)
     info = json.loads(subprocess.check_output([
         "ffprobe", "-v", "error", "-show_frames", "-show_entries",
-        "frame=media_type,best_effort_timestamp_time", "-of", "json", str(output)
+        "frame=media_type,best_effort_timestamp_time,color_range,color_space,color_primaries,color_transfer",
+        "-of", "json", str(output)
     ]))
     frames = [f for f in info["frames"] if f["media_type"] == "video"]
     assert any(f["media_type"] == "audio" for f in info["frames"]) == audio
     count, fps = expected
     assert len(frames) == count
+    assert all(f.get("color_range") == "tv" and all(f.get(k) == "bt709" for k in
+               ("color_space", "color_transfer", "color_primaries")) for f in frames)
     assert all(abs(float(f["best_effort_timestamp_time"]) - i / fps) < 0.001 for i, f in enumerate(frames))
     decode = ["ffmpeg", "-v", "error", "-xerror", "-i", str(output)]
     if audio:

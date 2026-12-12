@@ -1,8 +1,8 @@
 // 從水源到浪花的同一拋物線。v 是水離開邊緣後經過的秒數比例，等時條紋會隨落差加速。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { air } from './daylight.js?v=52b9dfd6ff21';
-import { tide, mills, isles, spring, cataracts } from './layout.js?v=52b9dfd6ff21';
+import { air } from './daylight.js?v=bdf37eb261b2';
+import { tide, mills, isles, spring, cataracts } from './layout.js?v=bdf37eb261b2';
 
 // 不透明幾何先在主緩衝區寫入 1。透明層各自將剩餘能看見牆面的比例乘到 A。
 // 這樣最後的接觸陰影才不會隔著厚實的水簾勾出背後的窗戶和欄杆。
