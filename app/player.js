@@ -12,7 +12,7 @@ import { exportVideoToFile, getSupportedExportFormat } from '../engine/exporter.
 import { createRenderSession } from '../engine/render-session.js';
 import { FONT_FAMILIES } from '../engine/components.js';
 import { exportToSRT, getActiveSubtitle } from '../engine/subtitles.js';
-import { StudyPanel } from './study.js?v=20261213-1';
+import { StudyPanel } from './study.js?v=20261213-3';
 import { mountScreening, screeningPath } from './screening.js?v=20261213-2';
 import { getTheme } from '../engine/themes.js';
 
@@ -127,6 +127,7 @@ export class PlayerController {
     this.params = params;
     this.lab = lab;
     this.previewMode = 'auto';
+    this.resumeAfterPreview = false;
     this.previewLevel = PREVIEW_LIMITS.length - 1;
     this.lastDrawTime = null;
     this.fastFrames = 0;
@@ -208,7 +209,9 @@ export class PlayerController {
         subtitles: this.subtitles,
       };
       this.theme = getTheme(this.meta.theme);
-      const session = await createRenderSession(mod, env, { signal });
+      if (this.meta.renderer === 'three' && params.get('quality') === 'high') this.previewMode = 'high';
+      const quality = this.previewMode === 'high' ? 'high' : 'preview';
+      const session = await createRenderSession(mod, env, { signal, quality });
       if (token !== this._mountToken) {
         session.dispose();
         return;
@@ -379,7 +382,7 @@ export class PlayerController {
             <select class="filter-select" id="preview-mode" aria-label="3D 預覽品質" title="只調整 3D 預覽，不影響匯出">
               <option value="auto">自動預覽</option>
               <option value="lite">輕量預覽</option>
-              <option value="high">原生檢視</option>
+              <option value="high" ${this.previewMode === 'high' ? 'selected' : ''}>原生檢視</option>
             </select>
           ` : ''}
           <button type="button" class="btn btn-star ${this.lab ? 'hidden' : ''} ${fav ? 'is-active' : ''}" id="player-fav-btn" aria-pressed="${fav}">
@@ -569,14 +572,7 @@ export class PlayerController {
         '已複製影片分享連結');
     });
 
-    q('#preview-mode')?.addEventListener('change', e => {
-      this.previewMode = e.target.value;
-      this.env.target.quality = this.previewMode === 'high' ? 'high' : 'preview';
-      this.env.target.previewLimit = this.previewMode === 'lite' ? 480 : PREVIEW_LIMITS[this.previewLevel];
-      this.lastDrawTime = null;
-      this.slowFrames = this.fastFrames = 0;
-      this.resizeCanvas();
-    });
+    q('#preview-mode')?.addEventListener('change', e => this.changePreviewMode(e.target));
 
     q('#open-export-btn').addEventListener('click', () => this.openExportModal());
 
@@ -796,6 +792,58 @@ export class PlayerController {
     }
   }
 
+  async changePreviewMode(select) {
+    if (select.disabled || !this.renderSession) return;
+    const mode = select.value;
+    const quality = mode === 'high' ? 'high' : 'preview';
+    const old = this.renderSession;
+    const rebuild = this.meta.rebuildPreviewOnQualityChange && quality !== old.env.target.quality;
+    if (!rebuild) return this._applyPreviewMode(mode, quality);
+
+    // 有些模型在 setup 時已決定面數。沿用時間、素材和音軌，成功後才釋放舊場景。
+    const { signal } = this.mountController;
+    const choice = select.selectedOptions[0];
+    const label = choice.textContent;
+    select.disabled = true;
+    choice.textContent = '載入模型中…';
+    this.resumeAfterPreview = this.isPlaying;
+    this.pause();
+    let next;
+    try {
+      next = await createRenderSession(this.videoModule, old.env, { signal, quality });
+    } catch (error) {
+      if (signal.aborted) return;
+      select.value = this.previewMode;
+      this.app.showToast('模型載入失敗，已保留原畫質。' + error.message);
+    } finally {
+      choice.textContent = label;
+      select.disabled = false;
+    }
+    if (signal.aborted || this.renderSession !== old) {
+      next?.dispose();
+      return;
+    }
+    if (next) {
+      // 載入期間觀眾仍可換分頁或改變分層。
+      next.env.study = old.env.study;
+      this.renderSession = next;
+      this.env = next.env;
+      this.renderState = next.state;
+      old.dispose();
+      this._applyPreviewMode(mode, quality);
+    }
+    if (this.resumeAfterPreview && this.currentTime < this.env.duration) this.play();
+  }
+
+  _applyPreviewMode(mode, quality) {
+    this.previewMode = mode;
+    this.env.target.quality = quality;
+    this.env.target.previewLimit = mode === 'lite' ? 480 : PREVIEW_LIMITS[this.previewLevel];
+    this.lastDrawTime = null;
+    this.slowFrames = this.fastFrames = 0;
+    this.resizeCanvas();
+  }
+
   _setupCanvasSizing() {
     const frame = this.container.querySelector('#theater-frame');
     const canvas = this.container.querySelector('#player-canvas');
@@ -919,6 +967,7 @@ export class PlayerController {
   }
 
   async play() {
+    this.resumeAfterPreview = false;
     if (this.isPlaying) return;
     if (this.currentTime >= this.env.duration) this.currentTime = 0;
     this.isPlaying = true;
@@ -1398,6 +1447,7 @@ export class PlayerController {
   }
 
   openExportModal() {
+    this.resumeAfterPreview = false;
     if (this.isPlaying) this.pause();
     const modal = document.querySelector('#export-modal');
     const body = document.querySelector('#export-modal-body');

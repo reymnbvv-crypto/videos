@@ -12,6 +12,8 @@
 
 左上角「3D」旁顯示本格實際算圖尺寸。自動模式連續四次繪製間隔超過 1/24 秒就降一級，連續 90 次低於 22 ms 才升一級。這只改變預覽細節，時間軸仍跟隨音訊。慢速裝置可能略過部分預覽畫面。若裝置無法建立 WebGL 2，劇院會提供重試及返回片庫的選項，舊有 2D 影片仍可使用。
 
+《雲山巨城》在原生檢視中還會載入細部模型。可從 [33.08 秒的貨廂](https://reymnbvv-crypto.github.io/videos/#/video/010-cloud-city?tab=study&t=33.0833&hide=glass&quality=high) 和 [42.30 秒的船艉](https://reymnbvv-crypto.github.io/videos/#/video/010-cloud-city?tab=study&t=42.3&hide=glass&quality=high) 找兩名揮旗的工人。這兩個連結都已暫時關閉「鏡頭效果」。打開效果能看回原有的快門模糊。原生檢視適合停格和逐格觀察，正式離線成片還有額外的超取樣。
+
 匯出會建立獨立的高品質場景，預覽尺寸不會帶入成片。瀏覽器中可分別選擇解析度與編碼模式。
 
 | 編碼模式 | 原生／快速目標位元率 | 瀏覽器無法逐格編碼時 |
@@ -286,6 +288,7 @@ export function render(ctx, t, env, { layer, ring, track }) {
 
 - 攝影機的 `time` 以秒為單位，`position` 和 `target` 為世界座標，`fov` 以度數表示，`roll` 以弧度表示。鏡頭在關鍵點之間平滑移動，在範圍外停留於首尾姿勢。使用絕對時間設定物件位置和角度，避免依賴上一格或真實時鐘。
 - 邏輯尺寸為 `env.width`、`env.height`。每格的 `env.target` 另提供合成畫布像素 `width`、`height`，用途 `purpose` 為 `thumbnail`、`preview` 或 `export`。縮圖長邊最多 560 像素。`quality` 為 `preview` 或 `high`，在同一次播放中可能切換。可在 `render` 內據此調整星塵數、陰影與材質。匯出時兩種編碼模式皆為 `high`。
+- 如果必須在 `setup` 時依畫質決定幾何細節，可以在 `videos/manifest.json` 對應影片加入 `"rebuildPreviewOnQualityChange": true`。劇院切入或離開原生檢視會暫停計時，建立新場景，保留分層和音軌後釋放舊場景。模型下載失敗時會沿用原場景。自動與輕量之間只調整畫布上限。使用原生檢視時，幕後連結會附上 `quality=high`。可執行 `python3 scripts/verify_cloud_native.py --gl-egl` 檢查切換和連結還原。
 - `setup(env)` 可非同步預載，`render` 必須同步完成。劇院、縮圖、懸停及匯出各自持有狀態。切換場景或取消時 `env.signal` 會中止。圖層和模型會自動回收，其他資源可於建立時登記 `env.onDispose(() => resource.dispose())`，或匯出 `dispose(state, env)`。同一資源只需登記一次。場景外自建的貼圖、材質和計時器也需要處理。
 - 要載入模型時，於非同步 `setup` 中從 `../../engine/glb.js` 匯入 `loadGLB`，使用 `const model = await loadGLB(env, 'assets/model.glb')` 和 `layer.scene.add(model.scene)`，並讓狀態包含 `model`。每格合成前呼叫 `model.sample(t, 0)`，第二個參數是 `model.clips` 內的循環片段索引。靜態模型無須取樣。
 - 使用同源、自帶貼圖與緩衝資料的 GLB 2.0。外連資源與重新導向會被拒絕，請於製作端先將 Draco、Meshopt 或 KTX2 等需另外解碼的內容轉成一般幾何與 PNG/JPEG 貼圖。

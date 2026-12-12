@@ -52,6 +52,7 @@ export class StudyPanel {
   link() {
     const p = this.player, s = this.settings;
     const q = new URLSearchParams({ tab: 'study', t: String(+p.currentTime.toFixed(4)) });
+    if (p.previewMode === 'high') q.set('quality', 'high');
     if (this.guide && s.mode !== 'film') q.set('mode', s.mode);
     if (s.mode === 'split') q.set('split', Math.round(s.split * 100));
     if (s.mode === 'camera') q.set('orbit', s.orbit);
