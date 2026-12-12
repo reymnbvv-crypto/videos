@@ -1,9 +1,11 @@
 // 天河渡槽。兩側石拱承重，內弧另有木楔、箍條與銅管。中間的拱口就是航線穿越的位置。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { viaduct, tide } from './layout.js?v=cdc22981e638';
-import { Shop, colors as C, roof, lantern, pavilion, rail, pinnacle } from './architecture.js?v=cdc22981e638';
-import { value } from './masonry.js?v=cdc22981e638';
+import { viaduct, tide } from './layout.js?v=52b9dfd6ff21';
+import { Shop, colors as C, roof, lantern, pavilion, rail, pinnacle } from './architecture.js?v=52b9dfd6ff21';
+import { value } from './masonry.js?v=52b9dfd6ff21';
+import { worker } from './trade.js?v=52b9dfd6ff21';
+import { air } from './daylight.js?v=52b9dfd6ff21';
 
 const pi=Math.PI,tau=pi*2;
 const {span,cap,rise,base}=viaduct;
@@ -99,7 +101,26 @@ function pier(b,x,central,fine) {
     if(central) {
       b.block(1,x,base+21,z+3.44*sign,11.26,.75,4.8,C.cedar);
       rail(b,x,base+21.2,z+5.81*sign,11.38,1.19,fine?2:1);
-      roof(b,x,base+26,z+2.05*sign,16,10.43,5.1,C.tile,2,.5);
+      roof(b,x,base+26,z+2.05*sign,16,10.43,5.1,C.tile,fine?3:2,.5);
+      // 燈下巡檢台的窗櫺和上渠的階口。
+      if(fine)b.place(x,base,z,sign<0?pi:0,()=>{
+        b.block(0,0,23.23,2.66,7.86,3.76,.41,C.soot);
+        b.block(1,0,23.14,2.75,1.87,3.36,.38,C.cedar);
+        b.block(3,0,23.11,2.97,.12,3.54,.095,C.iron);
+        for(const k of [-1,1]){
+          const u=2.31*k;
+          b.block(5,u,23.55,2.82,1.93,1.31,.126,0xb6541a);
+          for(let n=-2;n<=2;n++)b.block(1,u+.456*n,23.53,2.99,.156,2.03,.159,C.cypress);
+          for(let j=0;j<3;j++)b.block(1,u,22.79+.692*j,2.99,2.372,.122,.172,C.red);
+          b.block(2,.248*k,22.734,2.99,.135,.309,.14,C.brass);
+          b.block(1,4.82*k,23.48,4.54,.396,4.62,.39,C.red);
+          b.block(2,4.82*k,25.51,4.54,.64,.61,.62,C.bronze);
+        }
+        if(sign>0) {
+          worker(b,x>viaduct.x?-2.46:1.83,21.38,4.641,x>viaduct.x?-.431:.266,C.chalk,1);
+          if(x>viaduct.x)worker(b,.079,21.38,3.581,.145,C.turquoise,2);
+        }
+      });
       for(const u of [-1,1])lantern(b,x+4*u,base+19,z+5.44*sign,2.01);
     }
   }
@@ -220,7 +241,15 @@ function channel(b,x,q) {
       if(q===2)lantern(b,u,cap-3.78,s*19.7,1.45);
     }
   }
-  dial(b,x,cap-12.71,17.82,7.85,q);
+  // 日輪背後的交叉抱箍和兩道穿牆梁，承托離牆的輪軸。
+  const y=cap-12.71;
+  for(const side of [-1,1]) {
+    b.block(3,x+side*4.77,y+.34,15.17,1.82,11.31,4.67,C.iron);
+    b.block(1,x+side*4.77,y+.42,15.48,1.42,12.96,4.31,C.red);
+    b.beamOf(2,[x-5.71,y-side*4.83,16.13],[x+5.73,y+side*4.83,16.13],1.48,C.bronze,1.25);
+  }
+  b.block(2,x,y,15.07,4.17,4.17,4.66,C.copper);
+  dial(b,x,y,17.82,7.85,q);
 }
 
 function gate(b,x,main,fine) {
@@ -264,10 +293,36 @@ function chains(b,side){
   const elevation=base+rise*Math.sqrt(1-(33.4/half)**2);
   const h=elevation-21;
   const z=18.32;
-  b.block(2,x,elevation,z,2.97,2.53,4.61,C.copper);
-  for(let k=0;k<19;k++){
+  // 臂座穿入石拱。斜撐向上吃進胸牆，鏈環從外端的銅叉間落下。
+  const a=elevation;
+  b.block(3,x,a+1.97,14.05,3.91,5.87,2.24,C.iron);
+  b.block(1,x,a+1.24,16.37,2.77,2.51,8.09,C.cypress);
+  b.block(1,x,a+1.28,17.198,2.791,.56,6.87,C.red);
+  for(const k of [-1,1]){
+    b.beamOf(3,[x+k*1.01,a+1.74,19.23],[x+k*1.12,a+6.63,13.01],.45,C.iron,.65);
+    b.beamOf(2,[x+k*1.09,a+2.53,19.53],[x+k*1.09,a+6.75,13.41],.21,C.brass,.28);
+    b.block(3,x+k*.777,a-.34,z,.44,1.77,1.37,C.iron);
+    b.block(2,x+k*.774,a-1.08,z,.59,.57,1.29,C.copper);
+    b.column(2,x+k*1.062,a+2.537,z,[[.321,-.319],[.29,.152],[.147,.269],[0,.437]],9,C.brass);
+  }
+  b.beamOf(2,[x-1.326,a-1.021,z],[x+1.326,a-1.021,z],.478,C.copper);
+  for(const d of [15.68,18.31,20.069]){
+    b.block(2,x,a+1.24,d,2.934,2.59,.391,d===18.31?C.copper:C.bronze);
+    for(const r of [-1,1]){
+      b.block(2,x+1.48*r,a+1.51,d,.097,.258,.256,C.brass);
+      b.block(2,x+1.48*r,a+.697,d,.097,.258,.256,C.brass);
+    }
+  }
+  // 端面用三圈同心的銅鉚盤封住榫頭。
+  b.mode=2;
+  b.grid(24,7,(u,v,i,j)=>{
+    const r=[0,1.276,1.24,.929,.78,.38,.24,0][j];
+    const d=[.0,.02,.26,.18,.34,.29,.56,.58][j];
+    return [x+r*Math.cos(tau*u),a+1.241+r*Math.sin(tau*u),20.45+d];
+  },(u,v,p,i,j)=>[C.bronze,C.bronze,C.brass,C.iron,C.copper,C.brass,C.brass,C.gold][j],false,true);
+  for(let k=1;k<19;k++){
     const y=elevation-k*1.04;
-    const sin=k%2?.955:.113;
+    const sin=k%2?.113:.955;
     b.mode=3;
     b.grid(12,4,(a,l,i,j)=>{
       const u=a*tau, v=l*tau;
@@ -299,6 +354,121 @@ function chains(b,side){
     b.beamOf(2,[x+1.1*Math.sin(u),h-3,z+1.1*Math.cos(u)],
               [x+1.83*Math.sin(u),h+.17,z+1.83*Math.cos(u)],.146,C.iron);
   }
+}
+
+// 拱門正面的織錦。邊飾收成波紋，日輪與飛艇側面的印記相呼應。
+const silkVert=/* glsl */`
+varying vec3 land;
+varying vec3 N;
+varying vec2 mark;
+void main(){
+  mark=uv;
+  N=mat3(modelMatrix)*normal;
+  land=(modelMatrix*vec4(position,1.)).xyz;
+  gl_Position=projectionMatrix*viewMatrix*vec4(land,1.);
+}
+`;
+const silkFrag=air+/* glsl */`
+varying vec3 N;
+varying vec2 mark;
+float line(float d,float halfWidth,float pixel){
+  return 1.-smoothstep(halfWidth-.46*pixel,halfWidth+.57*pixel,abs(d));
+}
+void main(){
+  vec2 q=vec2(mark.x-.5,mark.y*3.247);
+  float width=clamp(length(fwidth(q)),.002,.135);
+  float edge=.5-abs(q.x);
+  float braid=max(line(edge-.071,.017,width),line(edge-.039,.005,width));
+  braid=max(braid,line(q.y-.124,.029,width));
+  vec2 p=q-vec2(0.,.824);
+  float r=length(p);
+  float wheel=line(r-.315,.019,width)+line(r-.171,.032,width);
+  wheel+=line(r-.056,.062,width)+line(r-.366,.012,width);
+  float turn=atan(p.y,p.x+.0001)*1.909859;
+  float vane=abs(fract(turn+.5)-.5)*.136+.195-r*.11;
+  wheel+=line(vane-.17,.023,width)*line(r-.251,.060,width);
+  vec2 mountain=vec2(q.x,q.y-1.823);
+  float fold=mountain.y+.863*abs(mountain.x);
+  float trail=line(fold,.017,width)+line(fold+.142,.037,width);
+  float tide=line(fract(q.y*4.4-.31*cos(q.x*14.)+.5)-.5,.089,width*4.4)*smoothstep(2.235,2.367,q.y);
+  float medal=max(braid,min(1.,wheel+trail+tide)*smoothstep(.074,.109,edge));
+  vec4 dyeLot=texture(grain,q*vec2(.822,.186));
+  float pleat=sin(20.31*q.x+1.13*q.y+.14*dyeLot.a);
+  float silk=(.67+.39*texture(grain,q*vec2(.17,.58)).g+.171*dyeLot.r)*(.91+.11*pleat);
+  vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
+  float gild=sat(medal*silk);
+  vec3 dye=mix(vec3(.436,.029,.015),vec3(.199,.009,.006),step(edge,.085))*(1.-.35*smoothstep(1.306,2.242,q.y));
+  dye=mix(dye,vec3(1.,.474,.069),gild)*silk;
+  float lamp=1./(1.+sq(4.-abs(q.x*4.64))*.13+sq(q.y*4.64)*.032);
+  float lightness=.412+.35*abs(n.z)+.29*n.y+.06*pleat;
+  vec3 lit=surface(dye,land,n,.67-.26*gild,.31*gild,.93,.0);
+  lit+=dye*vec3(.388,.186,.055)*(.30+1.63*lamp)*lightness*(1.-clay);
+  gl_FragColor=vec4(film(scatter(lit,land)),1.);
+}
+`;
+
+// 各縱線由懸桿往下積分。先固定每小段的弧長，再沿法線添出細褶。
+export function standards(bridge,light,fine) {
+  const rail=new Shop(),b=new Shop(),flags=[],uv=[];
+  const nx=fine?26:12,ny=fine?52:18,W=4.64,L=15.066,z=24.06,y=89.48;
+  for(const side of [-1,1]){
+    const x=viaduct.x+span*.5*side;
+    rail.beamOf(1,[x-3.35,y,z],[x+3.35,y,z],.277,C.oiled);
+    for(const k of [-1,1]){
+      const u=x+2.822*k;
+      rail.beamOf(3,[u,y,z],[u,y+.36,z-4.31],.241,C.iron,.31);
+      rail.beamOf(2,[u,y,z],[u,y+1.44,z-2.04],.249,C.brass,.23);
+      rail.block(2,u,y,z,.416,.523,.547,C.bronze);
+      rail.block(2,x+k*3.32,y,z,.34,.511,.483,C.brass);
+    }
+    for(let i=0;i<7;i++){
+      const a=x+W*((i+.27)/6.54-.5);
+      rail.block(6,a,y-.186,z,.36,.761,.33,C.scarlet);
+      rail.block(2,a,y-.11,z+.179,.11,.156,.053,C.gold);
+    }
+    flags.push({x,side,first:b.mat.length});
+    b.mode=6;
+    b.grid(nx,ny,(u,v)=>{
+      uv.push(u,v*(1.-(1.-2.*Math.abs(u-.5))*1.96/L));
+      return [x+(u-.5)*W,y-.47-v*L,z];
+    },C.red,true);
+  }
+  const rods=rail.mesh(light.solid);
+  rods.name='掛幡橫桿';bridge.add(rods);
+  const silk=b.mesh(light.build(silkVert,silkFrag,{side:T.DoubleSide}));
+  const g=silk.geometry,p=g.attributes.position;
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  p.setUsage(T.DynamicDrawUsage);
+  g.attributes.normal.setUsage(T.DynamicDrawUsage);
+  silk.position.z=viaduct.z;silk.name='水門日輪幡';light.moving.add(silk);
+  const sin=Math.sin,cos=Math.cos;
+  function sway(t){
+    for(const {x,side,first} of flags){
+      const time=t+.718*side;
+      const gust=.88+.37*sin(time*1.483)+.249*cos(time*2.33);
+      for(let i=0;i<=nx;i++){
+        const u=i/nx-.5,dx=u*W;
+        const length=L-(1-2*Math.abs(u))*1.96;
+        const section=length/ny;
+        let X=x+dx,Y=y-.477,Z=z;
+        p.setXYZ(first+i,X,Y,Z);
+        for(let j=1;j<=ny;j++){
+          const f=(j-.5)*section/L;
+          const phase=9.37*f-time*2.06;
+          const fold=.033*sin(20.31*u+.56*sin(phase)+3.12*f)*(1-Math.exp(-14.1*f));
+          const tilt=.037+.211*gust*f+.399*f*sin(phase)+.10*f*cos(phase*1.93);
+          const sway=.003*gust*f+.005*f*sin(.68*phase+1.14);
+          const len=section*cos(tilt);
+          X+=len*sin(sway);Y-=len*cos(sway);Z+=section*sin(tilt);
+          p.setXYZ(first+j*(nx+1)+i,X,Y+fold*sin(tilt),Z+fold*cos(tilt));
+        }
+      }
+    }
+    p.needsUpdate=true;
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+  }
+  sway(0);return sway;
 }
 
 export function aqueduct(world,light,fine) {

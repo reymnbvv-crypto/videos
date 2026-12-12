@@ -1,7 +1,7 @@
 async () => {
   const {THREE:T}=await import('./engine/three.js');
   const {fleet,voyage}=await import('./videos/010-cloud-city/layout.js');
-  const {layer,world,grove,islands}=window.valley;
+  const {layer,world,grove,islands,town}=window.valley;
   const pt=new T.Vector3(),item=new T.Matrix4(),m=new T.Matrix4(),local=new T.Matrix4();
   const s=new T.Sphere(),tri=new T.Triangle();
   const records=fleet.map(()=>({}));
@@ -50,6 +50,21 @@ async () => {
   }
   layer.scene.updateMatrixWorld(true);
   world.traverseVisible(check);grove.trees.traverseVisible(check);
+  // 子午圈與銅柱已列入固定建築。兩個轉軸同心，徑向距離不受黃道圈及窺衡角度影響。
+  let reach=0;
+  const clock=town.clock.moving;
+  clock.traverseVisible(obj=>{
+    if((obj!==clock && obj.position.lengthSq()>0)||obj.scale.distanceToSquared(new T.Vector3(1,1,1))>0)throw Error('請重新檢查渾儀軸心');
+    if(!obj.isMesh)return;
+    const p=obj.geometry.attributes.position;
+    for(let i=0;i<p.count;i++)reach=Math.max(reach,pt.fromBufferAttribute(p,i).length());
+  });
+  if(reach<=20||reach>=24.7)throw Error('渾儀轉動部件過小或可能碰到外圈 '+reach);
+  for(const {i,hull,transform} of lanes){
+    s.center.setFromMatrixPosition(clock.matrixWorld).applyMatrix4(transform);
+    s.radius=reach*clock.matrixWorld.getMaxScaleOnAxis();
+    if(hull.some(box=>box.intersectsSphere(s)))records[i][clock.name]='進入渾儀的轉動範圍';
+  }
   // 齒環繞 Y 軸旋轉。用涵蓋全週期的包圍球測航道，用最內半徑檢查岩根淨空。
   if(islands)for(const [j,belt] of islands.rings.children.entries()){
     const bp=belt.geometry.attributes.position;

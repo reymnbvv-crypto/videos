@@ -1,11 +1,12 @@
 // 山城沿等高線生長。每個街坊保留下層的擋土牆、外廊、街屋與上層的殿堂，並讓出轉輪的機坑。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { flight } from './flight.js?v=cdc22981e638';
-import { fbm, noise } from './erosion.js?v=cdc22981e638';
-import { mills, tide, wards, viaduct, lift } from './layout.js?v=cdc22981e638';
-import { Shop, colors as C, roof, pavilion, dwellings, pagoda, pinnacle, rail, lantern } from './architecture.js?v=cdc22981e638';
-import { value } from './masonry.js?v=cdc22981e638';
+import { flight } from './flight.js?v=52b9dfd6ff21';
+import { fbm, noise } from './erosion.js?v=52b9dfd6ff21';
+import { mills, tide, wards, viaduct, lift } from './layout.js?v=52b9dfd6ff21';
+import { Shop, colors as C, roof, pavilion, dwellings, pagoda, pinnacle, rail, lantern } from './architecture.js?v=52b9dfd6ff21';
+import { value } from './masonry.js?v=52b9dfd6ff21';
+import { dial } from './aqueduct.js?v=52b9dfd6ff21';
 
 const tau=Math.PI*2,pi=Math.PI;
 const path=Array.from({length:109},(_,i)=>flight(i*.5));
@@ -191,7 +192,59 @@ function reservoir(b,x,y,z,az,w,h,d,id,j,k,q) {
   }
 }
 
-// 正殿前有伸出山壁的石階。三進屋頂和左右角樓做出山頂的輪廓。
+// 水運儀象臺。逐層引水的銅管藏在兩側抱廈旁，天文臺在最上面一層。
+const orbitZ=-9,orbitY=113,orbitAngle=-1.01;
+function skyHall(b,q){
+  b.place(0,0,orbitZ,0,()=>{
+    b.block(7,0,6,0,79,11,52,C.stone,68,45);
+    b.block(7,0,10,0,74,2,48,C.plinth);
+    for(const [y,w,d,h,span] of [[11,66,42,15.69,94],[28,55,35,13.76,79],
+      [43.5,46,31.7,13.48,71],[58.42,40,29.87,12.8,65]]){
+      const tile=y===11||y>56?C.turquoise:C.tile;
+      b.block(1,0,y-1,0,w+1,4.23,d+1,C.red);
+      b.block(2,0,y+.37,0,w+4,.69,d+4,C.bronze);
+      pavilion(b,y,w,d,h,q,C.scarlet,y===28?C.oiled:C.chalk);
+      roof(b,0,y+.711*h,0,span,d*1.45,h*.63,tile,q,.47,C.brass);
+      if(y===11)roof(b,0,y+6.32,0,81,57,6.63,C.black,q,.58,C.copper);
+      for(const s of [-1,1]){
+        rail(b,0,y+1.14,s*(d*.5+1.34),w+4.3,1.47);
+        for(let i=-2;i<=2;i++){
+          const x=.177*w*i;
+          b.beamOf(2,[x,y+h*.548,s*d*.47],[x,y+h*.736,s*d*.64],.68,C.brass);
+          lantern(b,x,y+h*.661,s*d*.604,1.64);
+        }
+      }
+    }
+    // 平座、檐下斗拱、傳水管。觀星臺開口保留給子午圈的下緣。
+    b.column(3,0,71,0,[[21,-3],[23,4.57],[25,5.22],[28,8.2],[27,9.73],[0,9.73]],12,C.iron);
+    b.column(2,0,79,0,[[26,-1.44],[29,-.756],[29,.25],[27,.64]],12,C.brass);
+    b.column(7,0,80,0,[[28,0],[29,1.81],[29,2.56],[0,2.56]],12,C.plinth);
+    b.column(2,0,82,0,[[17,-1],[17.6,1.32],[0,1.32]],16,C.bronze);
+    for(let k=0;k<12;k++)b.place(0,0,0,(k+.5)*pi/6,()=>{
+      b.block(1,0,77,24,4.1,4.74,2.73,C.red);
+      b.block(2,0,78.24,24.72,6,1.21,3.61,C.copper);
+      rail(b,0,82.57,27.42,14.8,1.36);
+      if(k%3===1) {
+        pinnacle(b,5.732,82.65,27.1,8.46,1);
+        pinnacle(b,-5.732,82.65,27.1,8.46,1);
+      }
+    });
+    for(const s of [-1,1]) {
+      // 立管的弧彎沿山牆層層退進。
+      const path=[[44,-1],[44,21.3],[36,28.5],[36,40.8],[31.47,46.45],[31.47,56],
+                  [28,61.6],[28,66.93],[24,73.83],[23.18,79.3]];
+      const pt=([u,h])=>[u*s,h,1.66];
+      for(let i=1;i<path.length;i++) {
+        const [x,y,z]=pt(path[i]);
+        b.beamOf(2,pt(path[i-1]),[x,y,z],2.41,C.copper,2.51);
+        b.column(2,x,y,z,[[1.77,-1.6],[1.99,-1.1],[1.99,1.17],[1.72,1.55]],10,C.brass);
+        b.block(3,x,y,z,4.29,1.14,4.27,C.iron);
+      }
+    }
+  });
+}
+
+// 正殿前有伸出山壁的石階，左右角樓和觀象臺夾出山頂的輪廓。
 function palace(b,high) {
   const detail=high?3:2;
   for(let i=0;i<4;i++){
@@ -209,7 +262,7 @@ function palace(b,high) {
       roof(b,0,6.27,0,46,12,5.88,C.black,1,.88);
     });
   }
-  pagoda(b,0,2,-9,104,6,detail,1);
+  skyHall(b,detail);
   b.place(0,2.14,32,0,()=>{
     pavilion(b,0,61,21,13.6,2,C.scarlet,C.chalk);
     roof(b,0,12.93,0,69,26,10,C.turquoise,2,.64,C.brass);
@@ -308,6 +361,27 @@ function citadel(b,id,cx,h,cz,r,a,q,trees){
             }
           }
           if(high&&layer<2)rail(b,0,y+depth*.592,Z+ext+1,w*1.06,1.18);
+          if(id===0&&layer===0&&i===1) {
+            // 青銅漏刻對準宮前的階口，兩側立管延伸到下方機房。
+            const z=Z+7.76;
+            b.block(1,0,-29,z-4.79,32.62,20.67,6.21,C.cypress);
+            b.block(3,0,-28,z-.94,15.64,19.91,2.36,C.iron);
+            b.block(1,0,-27,z-1.07,39.27,15.21,1.51,C.red);
+            b.block(2,0,-18.12,z-1.49,42.81,.83,4.63,C.bronze);
+            b.block(4,0,-17.91,z-3.48,42.33,2.38,9.32,C.tile,40.18,3.16);
+            dial(b,0,-27.5,z+.86,7.31,true);
+            for(const s of [-1,1]){
+              const w=16.78*s;
+              b.column(2,w,-32,z+.078,[[1.14,-25.61],[1.14,13.27]],12,C.copper);
+              for(let j=0;j<5;j++){
+                b.column(2,w,-20.71-j*8.26,z+.078,[[1.41,-1.12],[1.86,-.84],[1.86,.69],[1.24,1.34]],10,C.brass);
+              }
+              b.block(1,s*11.27,-26.79,z+.156,3.27,16.61,1.27,C.scarlet);
+              b.block(2,s*11.27,-23.16,z+.77,.682,8.52,.64,C.brass);
+              lantern(b,s*11.27,-28.61,z+.883,2.38);
+              b.beamOf(1,[s*14.21,-40.56,Z+.92],[s*14.21,-33.81,z],1.24,C.red);
+            }
+          }
           if(layer===0&&i%2===0){
             // 小門樓出挑於環廊，打破主體規則的多邊形。
             const e=Math.min(13.6,w*.324);
@@ -359,6 +433,92 @@ function citadel(b,id,cx,h,cz,r,a,q,trees){
   });
 }
 
+// 外層子午圈和地平圈都固定在銅柱上。黃道圈與窺衡的軸線相交於天球中心。
+function armillary(city,light,fine) {
+  const [x,z,y]=wards[0];
+  const moving=new T.Group();
+  const fixed=new T.Group();
+  for(const root of [fixed,moving]){
+    root.position.set(x+orbitZ*Math.sin(orbitAngle),y+orbitY,z+orbitZ*Math.cos(orbitAngle));
+    root.rotation.y=orbitAngle+.277;
+    root.name='水運儀象臺';
+  }
+  city.add(fixed);light.moving.add(moving);
+  const pi2=Math.PI*.5;
+  function ring(b,r,w,h,tilt,color,marks=0){
+    const n=fine?96:48;
+    const point=(a,R,u)=>{
+      const fy=R*Math.sin(a),c=Math.cos(tilt),s=Math.sin(tilt);
+      return [R*Math.cos(a),fy*c-u*s,fy*s+u*c];
+    };
+    b.mode=2;
+    const widths=[-.91,-1,-1,-.91,.91,1,1,.91,-.91];
+    const offsets=[.99,.77,-.77,-1,-1,-.77,.77,.99,.99];
+    b.grid(n,8,(u,v,i,j)=>point(tau*u,r+widths[j]*w,h*offsets[j]),
+      (u,v,p,i,j)=>j===7||j===4||j===1?C.brass:color,false,true);
+    if(marks){
+      for(let i=0;i<marks;i++){
+        const a=tau*i/marks;
+        const l=i%6===0?1.71:i%3===0?1.07:.438;
+        b.beamOf(2,point(a,r+w-.35,0),point(a,r+w+l,0),i%3===0?.81:.43,C.brass,.92*h);
+      }
+    }
+  }
+  const base=new Shop();
+  ring(base,25.86,1.05,1.28,.0,C.bronze,72);
+  ring(base,25.79,.93,1.28,pi2,C.copper,48);
+  for(let k=0;k<4;k++){
+    base.place(0,0,0,k*pi2,()=>{
+      base.column(2,0,0,25.81,[[2.98,-30.63],[2.19,-29.13],[1.43,-26],[.82,-3.12],
+        [2.24,-2.54],[2.15,.18],[1.44,1.69],[0,2.78]],12,C.copper);
+      for(const h of [-28.73,-25.76,-14.77,-3.64]){
+        base.column(2,0,h,25.81,[[1.1,-1.3],[2.09,-.69],[2.066,.61],[1.09,1.41]],12,C.brass);
+      }
+      for(const s of [-1,1]){
+        base.beamOf(3,[0,-24,25.81],[s*12,-.27,22.57],.628,C.iron);
+        base.beamOf(2,[0,-28.78,25.81],[s*8.4,-.48,24.55],.453,C.brass);
+      }
+    });
+  }
+  for(const s of [-1,1])base.column(3,0,s*23.86,0,[[.57,-2.75],[.57,2.78],[0,3.16]],12,C.iron);
+  base.column(2,0,0,0,[[3.85,-30.03],[4.97,-28.82],[2.78,-26.44],[1.19,-23.85]],16,C.copper);
+  pinnacle(base,0,26.64,0,5.55,2);
+  const steady=base.mesh(light.solid);
+  steady.name='子午圈與銅柱';fixed.add(steady);
+  const ball=new Shop();
+  ring(ball,20.74,.928,.78,.421,C.copper);
+  ring(ball,20.74,.72,.87,pi2+.37,C.brass,36);
+  ring(ball,20.78,.69,.86,0,C.bronze);
+  ball.beamOf(2,[-23.12,0,0],[23.12,0,0],.775,C.brass);
+  for(const s of [-1,1]){
+    ball.column(2,0,s*21.35,0,[[1.91,-2.08],[2.14,0],[1.97,2.24],[0,2.4]],12,C.brass);
+    ball.column(2,s*21.42,0,0,[[1.4,-1.72],[1.87,-.63],[1.87,.63],[1.4,1.63],[0,1.92]],12,C.brass);
+  }
+  const ecliptic=ball.mesh(light.solid);
+  ecliptic.name='黃道圈';moving.add(ecliptic);
+  const sight=new Shop();
+  ring(sight,15.85,.689,.72,0,C.brass);
+  const globe=[];
+  for(let j=0;j<=20;j++){
+    const a=pi*j/20;
+    globe.push([5.62*Math.sin(a),-5.62*Math.cos(a)]);
+  }
+  sight.column(14,0,0,0,globe,32,0xffb83b);
+  ring(sight,6.04,.47,.4,pi2,C.brass);
+  for(const s of [-1,1]) {
+    sight.beamOf(2,[s*5.31,0,0],[s*14.75,0,0],.946,C.copper);
+    sight.beamOf(3,[0,s*5.6,0],[0,s*15.82,0],.621,C.iron);
+  }
+  const spy=sight.mesh(light.solid);
+  spy.name='天球與窺衡';ecliptic.add(spy);
+  const update=t=>{
+    ecliptic.rotation.y=(t-16)*.146+.87;
+    spy.rotation.x=(t-16)*.341-.512;
+  };
+  update(0);
+  return {moving,update};
+}
+
 export function metropolis(world,light,fine) {
   const city=new T.Group();city.name='山城';
   const houses=dwellings(city,light,fine);
@@ -371,7 +531,7 @@ export function metropolis(world,light,fine) {
     const offset=r()*tau,lean=r()*.46,phase=r()*tau;
     const step=R*.849/n;
     const gap=.798/n;
-    const toward=cx<0?1.16:cx>240?-1.01:-.48;
+    const toward=cx<0?1.16:cx>240?orbitAngle:-.48;
     const land=(u,t,a)=>{
       const sn=Math.sin(u),cs=Math.cos(u);
       const weather=fbm(sn*2.11+id*4.8+t*.32,cs*2.54+t*.53,3);
@@ -443,5 +603,5 @@ export function metropolis(world,light,fine) {
     mesh.name='街坊 '+id;
     city.add(mesh);
   }
-  return {city,count:houses.finish(),places,trees,chimneys};
+  return {city,count:houses.finish(),places,trees,chimneys,clock:armillary(city,light,fine)};
 }

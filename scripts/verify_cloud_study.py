@@ -1,6 +1,7 @@
 """《雲山巨城》幕後回歸。實際開劇院比較六種視圖、九層、聲音與十個時間點。"""
 import argparse
 import base64
+import json
 from pathlib import Path
 
 from verify import CHROME_PATH, REPO_ROOT, start_temp_server, sync_playwright
@@ -22,7 +23,11 @@ def desktop(browser, url):
     visit(page, url + "?tab=study&t=27.85&mode=camera")
     assert page.input_value('#study-shot') == '6'
     assert 'F1671' in page.inner_text('.study-frame')
-    assert '拱下' in page.inner_text('.study-caption')
+    # 逐字比對這一格對應的聲音字幕，改編時不用在兩處同步維護字幕。
+    cues = json.loads((REPO_ROOT/'videos/010-cloud-city/subtitles.json').read_text())
+    expected, = [c['text'].replace('**','') for c in cues if c['start'] <= 27.85 < c['end']]
+    assert page.is_visible('.study-caption')
+    assert page.inner_text('.study-caption') == expected, page.inner_text('.study-caption')
     assert '航跡' in page.inner_text('.study-hint')
     assert loaded == ['cloud-city.mp3'], loaded
     page.evaluate("""() => {
@@ -40,6 +45,7 @@ def desktop(browser, url):
     page.click('#source-to-study')
     assert page.evaluate("p.env.study.mode==='camera' && p.currentTime===27.85")
     page.select_option('#subtitle-mode-select', 'off')
+    assert not page.is_visible('.study-caption')
     page.select_option('#study-mark','40.75')
     page.evaluate("""() => {
       const first=snapshot();

@@ -64,6 +64,29 @@ CHECK = """async ()=>{
    }
    return {sample,record};
  });
+ // 以裁片長寬換算未變形時的三角形邊長，再量測幡面在風中伸縮的幅度。
+ const silk=scene.getObjectByName('水門日輪幡').geometry;
+ const edges=[],seen=new Set(),uv=silk.attributes.uv;
+ const flags={min:Infinity,max:0};
+ for(let j=0;j<silk.index.count;j+=3){
+   for(let k=0;k<3;k++){
+     const a=silk.index.getX(j+k),b=silk.index.getX(j+(k+1)%3);
+     const id=Math.min(a,b)*uv.count+Math.max(a,b);
+     if(seen.has(id))continue;
+     seen.add(id);
+     const len=Math.hypot((uv.getX(b)-uv.getX(a))*4.64,(uv.getY(b)-uv.getY(a))*15.066);
+     if(!(len>0))throw Error('垂幡版型有重複點');
+     edges.push([a,b,1/len]);
+   }
+ }
+ function banner(){
+   const q=silk.attributes.position;
+   for(const [a,b,r] of edges){
+     const ratio=p0.fromBufferAttribute(q,a).distanceTo(p1.fromBufferAttribute(q,b))*r;
+     flags.min=Math.min(flags.min,ratio);
+     flags.max=Math.max(flags.max,ratio);
+   }
+ }
  const sphere=new T.Sphere(),solution=new T.Vector3();
  let min=limit;
  for(let frame=0;frame<=54*fps;frame++){
@@ -71,6 +94,7 @@ CHECK = """async ()=>{
    advance(t);
    scene.updateMatrixWorld(true);
    for(const person of crew)person.sample(t);
+   banner();
    const pos=camera.position;
    let d=limit,tag=null;
    function test(m,M){
@@ -110,7 +134,7 @@ CHECK = """async ()=>{
    min=Math.min(min,d);
    if(d<2 && checks.length<5)checks.push({t,d,tag});
  }
- return {table,checks,min,groups:groups.length,signals:crew.map(c=>c.record)}
+ return {table,checks,min,flags,groups:groups.length,signals:crew.map(c=>c.record)}
 }"""
 
 
@@ -149,6 +173,10 @@ async def verify(gl):
         raise ValueError(f"檢查河船航道 {barges}")
     print(f"{len(barges['checks'])} 條河道的外廓兩側和首尾各多留 6 m 後仍未碰到岸邊或橋墩，"
           f"離主水流範圍最少 {space:.2f} m，船間最少 {barges['distance']:.2f} m 在 {barges['time']:.3f} s")
+    flags = report['flags']
+    if not .96 < flags['min'] <= 1 <= flags['max'] < 1.04:
+        raise ValueError(f"檢查垂幡的布面伸縮 {flags}")
+    print(f"兩面垂幡的三角形邊長介於平面裁片的 {flags['min']:.3%} 和 {flags['max']:.3%}")
     for m in report['signals']:
         if m['continuous'] < 24 or not 0 < m['speed'] < 6:
             raise ValueError(f"檢查信號工 {m}")

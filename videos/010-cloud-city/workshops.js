@@ -1,8 +1,8 @@
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { Shop, colors as C, lantern, roof, rail, pinnacle } from './architecture.js?v=cdc22981e638';
-import { wards, tide, release, sluices } from './layout.js?v=cdc22981e638';
-import { value } from './masonry.js?v=cdc22981e638';
+import { Shop, colors as C, lantern, roof, rail, pinnacle } from './architecture.js?v=52b9dfd6ff21';
+import { wards, tide, release, sluices } from './layout.js?v=52b9dfd6ff21';
+import { value } from './masonry.js?v=52b9dfd6ff21';
 
 const tau=2*Math.PI;
 

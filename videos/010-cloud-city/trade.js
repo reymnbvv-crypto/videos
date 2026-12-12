@@ -1,7 +1,7 @@
 // 隨船、貨架與港台移動的工人，足底為各自的局部原點。身高約 1.7 公尺。
 import { smoothstep } from '../../engine/core.js';
 import { THREE as T } from '../../engine/three.js';
-import { Shop, colors as C } from './architecture.js?v=cdc22981e638';
+import { Shop, colors as C } from './architecture.js?v=52b9dfd6ff21';
 
 export function worker(b,x,y,z,yaw,coat=C.scarlet,job=0) {
   const skin=0xb16c42,cloth=0x32333b;
