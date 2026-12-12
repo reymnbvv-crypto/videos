@@ -157,6 +157,47 @@ def check_quality(output, source):
             raise AssertionError((movie, ref, first))
 
 
+def check_screening_source(output, cache):
+    from mp4_tracks import stream_hash
+    from inspect_quality import measure
+    from screening_mp4 import checked_frames, inspect, screening_inputs, transcode
+
+    meta = dict(width=480, height=270, fps=24, duration=.375)
+    frames = checked_frames(cache, meta, 9)
+    reference = output.with_name("lossless.mp4")
+    # 多執行緒 x264 的位元分配可能有別。核對進入編碼器前的全部 YUV 樣本以及封裝後的 AAC。
+    def raw(source, size, images=None):
+        inputs, vf, _ = screening_inputs(source, size, images)
+        return subprocess.check_output([
+            "ffmpeg", "-nostdin", "-v", "error", "-xerror", *inputs, "-map", "0:v:0", "-vf", vf,
+            "-fps_mode", "passthrough", "-pix_fmt", "yuv420p", "-c:v", "rawvideo", "-f", "rawvideo", "-",
+        ])
+
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-framerate", "24", "-i",
+                    str(cache / "%06d.png"), "-i", str(output), "-map", "0:v:0", "-map", "1:a:0",
+                    "-vf", "scale=out_color_matrix=bt709", "-colorspace", "bt709", "-c:v", "libx264",
+                    "-crf", "0", "-pix_fmt", "yuv420p", "-c:a", "copy", str(reference)], check=True)
+    for w, h in [(480, 270), (224, 126)]:
+        before = raw(output, [w, h], frames)
+        assert len(before) == w * h * 9 * 3 // 2 and before == raw(reference, [w, h])
+        direct = output.with_name(f"direct-{w}.mp4")
+        transcode(output, direct, [w, h], 440, detailed=True, frames=frames)
+        assert stream_hash(direct, audio_only=True) == stream_hash(output, audio_only=True)
+        assert min(measure(direct, cache, 0, False)[2]["ssim"]) > .90
+        inspect(direct, meta, w / 480)
+    print("網站版從 PNG 直接轉檔的原始像素與無損封裝相符，AAC 沿用母帶")
+
+
+def bad_screening_source(folder, count=9, width=480):
+    from screening_mp4 import checked_frames
+
+    try:
+        checked_frames(folder, dict(width=width, height=270, fps=24), count)
+    except ValueError:
+        return
+    raise AssertionError("網站轉檔接受了有誤的快取")
+
+
 def check_resume(output, reference):
     original = output.read_bytes()
     root = REPO_ROOT / "renders"
@@ -185,10 +226,16 @@ def check_resume(output, reference):
         assert render(output, args, (9, 24), True) == reference
         assert len(list(cache.glob("*/*.png"))) == 9 and first.stat().st_mtime_ns == saved
 
+        check_screening_source(output, first.parent)
+        bad_screening_source(first.parent, count=8)
+        bad_screening_source(first.parent, width=482)
+        bad_screening_source(cache)
+
         # 刻意模擬中間一格截斷，另一格錯置，檢查兩段缺口與後續影格的時間。
         lost = first.with_name("000002.png")
         misplaced = first.with_name("000006.png")
         lost.write_bytes(lost.read_bytes()[:51])
+        bad_screening_source(first.parent)
         misplaced.write_bytes(first.read_bytes())
         last = first.with_name("000008.png")
         untouched = last.stat().st_mtime_ns

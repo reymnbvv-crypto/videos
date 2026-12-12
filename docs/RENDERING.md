@@ -259,10 +259,11 @@ python3 scripts/verify_screening.py --full
 
 ```bash
 python3 scripts/screening_mp4.py --video 010-cloud-city --input renders/010-cloud-city.mp4 \
-  --bitrate 6700 --hd-bitrate 14100 --detailed
+  --png-source renders/master-frames/*/ --bitrate 6700 --hd-bitrate 14100 --detailed
 python3 scripts/verify_cloud_screening.py --gl-egl --full
 ```
 
+- `--png-source` 可以直接從原生無損快取製作網站版，避免先壓成母帶再壓一次。參數指向含有 `000000.png` 的資料夾。上例的萬用字元只適用於只有一種快取的情況。有多種時，請用原生算圖日誌內的完整快取路徑。程式逐張核對數量、長寬、序號、快取識別碼與 PNG 校驗碼。音訊取自 `--input`。請選擇同一版的全長、無燒錄字幕畫格，避免混用格數相同的舊鏡位或舊片。省略這項時，仍會由母帶轉檔。
 - `--detailed` 會採用較慢的 x264 預設值，把動態搜尋範圍擴到 32 像素，預讀 96 格。1080p60 用 H.264 Level 4.2，上限四個參考影格。網站檔採 BT.709、4:2:0、一般電視範圍。各檔要小於 100 MiB。估算檔案大小時，把視訊和音訊的 kb/s 相加，乘以秒數再除以 8,000，得到約略的 MB，另留封裝及編碼誤差空間。
 - `screening.src` 指向基本版，`screening.hd.src` 指向 `media/screening-1080.mp4`。索引、下載檔名、尺寸和大小跟著選擇的畫質變動。分鏡與字幕共用，兩個 MP4 和兩份 WebVTT 一起決定媒體版號。
 - 桌機優先載入 1080p。窄螢幕、橫拿的小型觸控裝置、開啟節省流量或瀏覽器回報慢速連線時，優先用 720p。只會請求選定的畫質。切換時保留秒數、音量、字幕與倍速。若裝置要求手動啟播，按播放繼續。

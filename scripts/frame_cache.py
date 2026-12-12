@@ -23,6 +23,21 @@ def sources(files):
     return result
 
 
+def valid_frame(path, shape, index):
+    """核對每格的尺寸、快取識別碼、序號與 PNG 內容。"""
+    if path.is_symlink() or not path.is_file():
+        return False
+    try:
+        with Image.open(path, formats=['PNG']) as image:
+            if (image.size != shape or image.mode != 'RGBA'
+                    or image.info.get('CodeReel') != f'{path.parent.name}/{index}'):
+                return False
+            image.verify()  # 驗證 PNG 資料塊校驗碼，含 IDAT
+        return True
+    except (EOFError, OSError, ValueError, SyntaxError, struct.error):
+        return False
+
+
 class FrameCache:
     def __init__(self, parent, job, files, setup, chromium, egl):
         root = (REPO_ROOT / 'renders').resolve()
@@ -45,18 +60,7 @@ class FrameCache:
         return self.folder / f'{index:06d}.png'
 
     def valid(self, index):
-        path = self.frame(index)
-        if path.is_symlink() or not path.is_file():
-            return False
-        try:
-            with Image.open(path, formats=['PNG']) as image:
-                if (image.size != self.shape or image.mode != 'RGBA'
-                        or image.info.get('CodeReel') != f'{self.key}/{index}'):
-                    return False
-                image.verify()  # 驗證 PNG 資料塊校驗碼，含 IDAT
-            return True
-        except (EOFError, OSError, ValueError, SyntaxError, struct.error):
-            return False
+        return valid_frame(self.frame(index), self.shape, index)
 
     def gaps(self):
         start = None

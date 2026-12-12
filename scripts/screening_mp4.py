@@ -65,7 +65,38 @@ def inspect(path, meta, scale):
     return stats
 
 
-def transcode(source, output, size, bitrate, *, detailed=False):
+def checked_frames(path, meta, count):
+    from frame_cache import valid_frame
+
+    folder = (REPO_ROOT / path).resolve()
+    root = (REPO_ROOT / "renders").resolve()
+    if (not root.is_relative_to(REPO_ROOT) or not folder.is_relative_to(root)
+            or not re.fullmatch(r"[0-9a-f]{64}", folder.name) or not folder.is_dir()
+            or len(list(folder.glob("*.png"))) != count):
+        raise ValueError("請指定 renders 下存放 000000.png 的完整快取，格數需與影片一致")
+    for i in range(count):
+        frame = folder / f"{i:06d}.png"
+        if not valid_frame(frame, (meta["width"], meta["height"]), i):
+            raise ValueError(f"快取的第 {i} 格來源、完整性、序號或尺寸有誤")
+    print(f"將從 {count} 張無損 PNG 編碼畫面，沿用 MP4 音軌", flush=True)
+    return folder, meta["fps"]
+
+
+def screening_inputs(source, size, frames=None):
+    # 依照 render_mp4.py 與 inspect_quality.py 的色彩與縮放順序，避開母帶的有損壓縮。
+    inputs, convert, audio = ["-i", str(source)], "", "0:a:0"
+    if frames:
+        folder, fps = frames
+        inputs = ["-f", "image2", "-framerate", str(fps), "-start_number", "0", "-start_number_range", "1",
+                  "-i", str(folder / "%06d.png"), "-i", str(source)]
+        convert = "scale=out_color_matrix=bt709,format=yuv420p,"
+        audio = "1:a:0"
+    vf = (f"{convert}scale={size[0]}:{size[1]}:flags=lanczos,"
+          "setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709")
+    return inputs, vf, audio
+
+
+def transcode(source, output, size, bitrate, *, detailed=False, frames=None):
     # 分析整部片的動作，把更多位元分給雨絲與泡沫。每兩秒至少有一格可供跳轉。
     # animation 預設會倍增參考影格數。在 720p60 下限制為五格，避免要求 H.264 Level 5。
     full = max(size) > 1280
@@ -79,13 +110,13 @@ def transcode(source, output, size, bitrate, *, detailed=False):
         opts += ["-level:v", "4.2"]
     elif detailed:
         maxrate, bufsize = min(maxrate, 24000), min(bufsize, 30000)
+    inputs, vf, audio = screening_inputs(source, size, frames)
     for n in (1, 2):
         print(f"{size[0]} × {size[1]} 網站播放檔　第 {n} 遍", flush=True)
         command = [
-            "ffmpeg", "-nostdin", "-loglevel", "error", "-xerror", "-i", str(source),
+            "ffmpeg", "-nostdin", "-loglevel", "error", "-xerror", *inputs,
             "-map", "0:v:0", "-map_metadata", "-1", "-map_chapters", "-1",
-            "-vf", f"scale={size[0]}:{size[1]}:flags=lanczos,"
-                   "setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709",
+            "-vf", vf,
             "-c:v", "libx264",
             *opts, "-refs", "4" if full else "5", "-bf", "4",
             "-b:v", f"{bitrate}k", "-maxrate", f"{maxrate}k",
@@ -97,7 +128,7 @@ def transcode(source, output, size, bitrate, *, detailed=False):
         if n == 1:
             command += ["-an", "-f", "null", "-"]
         else:
-            command += ["-map", "0:a:0", "-c:a", "copy", "-movflags", "+faststart", str(output)]
+            command += ["-map", audio, "-c:a", "copy", "-movflags", "+faststart", str(output)]
         subprocess.run(command, check=True)
 
 
@@ -132,9 +163,10 @@ def main():
     mode.add_argument("--offline", type=Path, help="只製作原畫質離線 MP4，指定新檔名，不更改網站")
     parser.add_argument("--hd-bitrate", type=int, help="另做 1080p 網站版，指定平均視訊位元率 kb/s")
     parser.add_argument("--detailed", action="store_true", help="網站版加長動作搜尋和預讀，適合密集材質與長鏡頭")
+    parser.add_argument("--png-source", type=Path, help="直接從相同的原生逐格 PNG 快取編碼網站版，音訊取自 --input")
     args = parser.parse_args()
-    if args.offline and (args.hd_bitrate is not None or args.detailed):
-        parser.error("--hd-bitrate 和 --detailed 僅供網站版使用")
+    if args.offline and (args.hd_bitrate is not None or args.detailed or args.png_source):
+        parser.error("--hd-bitrate、--detailed 和 --png-source 僅供網站版使用")
     if args.hd_bitrate is not None and not (args.bitrate < args.hd_bitrate <= 40000):
         parser.error("請將 1080p 平均位元率設為高於 720p 且不超過 40000 kb/s")
     source = (REPO_ROOT / args.input).resolve()
@@ -158,7 +190,8 @@ def main():
         dest = (REPO_ROOT / args.offline).resolve()
         if not dest.is_relative_to(REPO_ROOT) or dest.suffix.lower() != ".mp4" or dest.exists():
             parser.error("離線版請指定專案內尚不存在的 .mp4 檔案")
-    inspect(source, meta, 1)
+    native = inspect(source, meta, 1)
+    frames = checked_frames(args.png_source, meta, native["frames"]) if args.png_source else None
     subs = root / "subtitles.json"
     cues = json.loads(subs.read_text(encoding="utf-8")) if subs.exists() else []
     scenes = chapters(args.video)
@@ -189,7 +222,7 @@ def main():
         original = stream_hash(source, audio_only=True)
 
         def encode(path, track, factor, bitrate):
-            transcode(source, path, [track["width"], track["height"]], bitrate, detailed=args.detailed)
+            transcode(source, path, [track["width"], track["height"]], bitrate, detailed=args.detailed, frames=frames)
             stats = inspect(path, meta, factor)
             if original != stream_hash(path, audio_only=True):
                 raise ValueError(f"{path.name} 音軌與原生檔不同")
