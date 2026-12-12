@@ -1,7 +1,8 @@
 // 從相機出發到真實表面為止，積分谷霧與陽光。每次由絕對秒數求前後光軸，不讀前一幀。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { pilot } from './flight.js?v=a265bf1715bf';
+import { shutter } from './shutter.js?v=a88a839bd3c8';
+import { pilot } from './flight.js?v=a88a839bd3c8';
 
 function weather() {
   const n=96, data=new Uint8Array(n*n*n), r=createPRNG(15937);
@@ -139,29 +140,7 @@ void main(){
   gl_FragColor=vec4(c/12.,1.);
 }
 `;
-const finish=header+/* glsl */`
-uniform sampler2D fog;
-uniform mat4 motionVP;
-uniform float blur;
-uniform float glass;
-uniform sampler2D halo;
-uniform sampler2D aura;
-vec4 cloud(vec2 p,float z) {
-  vec2 xy=tc/cell-.5;
-  vec2 base=(floor(xy)+.5)*cell;
-  vec2 f=fract(xy);
-  vec4 c=vec4(0.);
-  float ws=0.;
-  for(int i=-1;i<=2;i++) for(int j=-1;j<=2;j++) {
-    vec2 offset=vec2(float(i),float(j)), uv=base+offset*cell;
-    vec2 q=offset-f;
-    float k=1.-min(1.,abs(z-distanceZ(uv))/(z*.23+1.2));
-    float w=exp(-dot(q,q)*.82)*(.003+k*k);
-    ws+=w;
-    c+=texture(fog,uv)*w;
-  }
-  return c/max(.00001,ws);
-}
+const contact=/* glsl */`
 // 取深度較連續的鄰點重建表面。朝六個方向找遮擋地平線，限制範圍以避免遠處山影染黑近物。
 vec3 slopeAt(vec3 p,vec2 offset) {
   vec3 a=direction(tc+offset)*distanceZ(tc+offset)-p;
@@ -199,30 +178,110 @@ float ambient(float z) {
   }
   return 1.-occ*.104*(1.-smoothstep(74.,611.,z));
 }
+`;
+const finish=header+contact+/* glsl */`
+uniform sampler2D fog;
+uniform mat4 motionVP;
+#ifdef SHUTTER
+  uniform sampler2D velocity;
+#endif
+uniform float blur;
+uniform float glass;
+uniform sampler2D halo;
+uniform sampler2D aura;
+vec4 cloud(vec2 p,float z) {
+  vec2 xy=tc/cell-.5;
+  vec2 base=(floor(xy)+.5)*cell;
+  vec2 f=fract(xy);
+  vec4 c=vec4(0.);
+  float ws=0.;
+  for(int i=-1;i<=2;i++) for(int j=-1;j<=2;j++) {
+    vec2 offset=vec2(float(i),float(j)), uv=base+offset*cell;
+    vec2 q=offset-f;
+    float k=1.-min(1.,abs(z-distanceZ(uv))/(z*.23+1.2));
+    float w=exp(-dot(q,q)*.82)*(.003+k*k);
+    ws+=w;
+    c+=texture(fog,uv)*w;
+  }
+  return c/max(.00001,ws);
+}
+vec2 trajectory(vec2 p,float z){
+  vec3 ray=direction(p);
+  vec4 past=motionVP*vec4(ray*z,1.);
+  vec2 span=(past.xy/past.w*.5+.5-p)*blur;
+  #ifdef SHUTTER
+    vec4 flow=texture(velocity,p);
+    vec3 bytes=round(flow.rgb*255.);
+    vec2 travel=(bytes.xy*16.+vec2(mod(bytes.z,16.),floor(bytes.z/16.))-2048.)/32.;
+    span=mix(span,travel*delta*blur,flow.a);
+  #endif
+  return span;
+}
+#ifdef SHUTTER
+// 取鄰近最前面的輪緣和飛羽，沿它在快門開啟期間的路徑取樣。
+// 只將實際掃過當前像素的部分帶到後景，不用當前像素的速度拉長遠處的山。
+vec3 crossing(vec3 base,float z){
+  float closest=z;
+  vec2 at=tc;
+  vec2 reach=delta*4.17;
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
+    vec2 point=tc+vec2(float(i),float(j))*reach;
+    float d=distanceZ(point);
+    if(d<closest){closest=d;at=point;}
+  }
+  float amount=1.-smoothstep(.61,.94,closest/z);
+  if(amount<=0.)return base;
+  vec2 d=trajectory(at,closest);
+  float len=length(d/delta);
+  amount*=smoothstep(1.67,5.,len);
+  if(amount<=0.)return base;
+  d*=min(1.,19./len);
+  float weight=0.;
+  vec3 sum=vec3(0.);
+  for(int i=0;i<12;i++){
+    vec2 sampleUV=tc+d*((float(i)+.5)/12.-.5);
+    float depth=distanceZ(sampleUV);
+    float cover=(1.-smoothstep(.07,.39,abs(closest-depth)/closest))*(1.-smoothstep(.82,1.,depth/z));
+    sum+=texture(frame,sampleUV).rgb*cover;weight+=cover;
+  }
+  return mix(base,sum/max(.001,weight),amount*weight*(.876/12.));
+}
+#endif
 void main() {
   float z=distanceZ(tc);
   vec4 front=texture(frame,tc);
   vec3 rgb=front.rgb;
-  vec3 ray=direction(tc);
-  vec4 past=motionVP*vec4(ray*z,1.);
-  vec2 span=(past.xy/past.w*.5+.5-tc)*blur;
+  vec2 span=trajectory(tc,z);
   float pixels=length(span/delta);
   span*=min(1.,19./max(pixels,.01));
   // 只對瞬間近掠和散景邊緣取樣，在景深落差較大的位置拒絕背景漏色。
   float defocus=(1.-smoothstep(3.,26.,z))*glass;
   if (pixels+defocus>.48){
     float ws=1.;
-    for(int i=0;i<8;i++) {
-      float u=float(i)*.125-.438;
+    #ifdef SHUTTER
+      int taps=pixels>7.5?16:8;
+    #else
+      int taps=8;
+    #endif
+    for(int i=0;i<taps;i++) {
+      float u=(float(i)+.5)/float(taps)-.5;
       vec2 uv=tc+span*u+defocus*delta*3.*vec2(cos(42.*u),sin(42.*u));
-      float w=1.-.94*smoothstep(.1,.6,abs(z-distanceZ(uv))/z);
+      float rel=(distanceZ(uv)-z)/z;
+      float w=1.-.94*smoothstep(.1,.6,abs(rel));
+      #ifdef SHUTTER
+        w+=.831*smoothstep(.11,.71,rel)*smoothstep(1.67,5.,pixels);
+      #endif
       rgb+=texture(frame,uv).rgb*w;ws+=w;
     }
     rgb/=ws;
   }
-  float shade=ambient(z);
   vec4 vap=cloud(tc,z);
-  vec3 c=rgb*mix(1.,shade,glass*front.a);
+  #ifdef SHUTTER
+    vec3 c=crossing(rgb,z);
+  #else
+    float shade=ambient(z);
+    vec3 c=rgb*mix(1.,shade,glass*front.a);
+  #endif
   c=c*(1.-vap.a)+vap.rgb;
   // 光學柔化與高光溢出，保留亮部的顏色。
   vec3 glow=texture(halo,tc).rgb*.046+texture(aura,tc).rgb*.047;
@@ -242,10 +301,9 @@ void main() {
 
 // 直接從高解析主場景縮回影片尺寸。利用雙線性插值，四次讀取可覆蓋 3×3 或 4×4 樣本。
 // 僅混合同一時刻的顏色，景深、光暈和霧沿用原生畫格的像素半徑。
-const downsample=/* glsl */`
-varying vec2 tc;
+const downsample=header+contact+/* glsl */`
 uniform highp sampler2D full;
-uniform vec2 delta;
+uniform float glass;
 void main(){
   #if GRID == 2
     vec4 rgba=texture(full,tc);
@@ -258,6 +316,8 @@ void main(){
     vec2 q=vec2(d.x,-d.y);
     vec4 rgba=(texture(full,tc+d)+texture(full,tc-d)+texture(full,tc+q)+texture(full,tc-q))*.25;
   #endif
+  // 先合成接觸陰影，再一起進入快門。避免移動時窗框的暗線比窗框本身清楚。
+  rgba.rgb*=mix(1.,ambient(distanceZ(tc)),glass*rgba.a);
   gl_FragColor=rgba;
 }
 `;
@@ -277,11 +337,14 @@ export function atmosphere(layer,light,env,fine){
     clipZ:{value:new T.Vector2()},delta:{value:new T.Vector2()},cell:{value:new T.Vector2()},
     blur:{value:1},glass:{value:1},halo:{value:diffuse[1].texture},aura:{value:diffuse[2].texture},
     radiance:{value:null},spread:{value:new T.Vector2()}};
+  const motion=grid>1?shutter(light.moving,env,uniforms):null;
+  if(motion)uniforms.velocity={value:motion.texture};
   const material=(frag)=>new T.ShaderMaterial({vertexShader:vertex,fragmentShader:frag,uniforms,
     defines:{STEPS:fine?42:17},depthTest:false,depthWrite:false});
   const clouds=material(vapour),lens=material(finish),lamps=material(bright),diffusion=material(soften);
+  if(motion)lens.defines.SHUTTER=1;
   const resolve=grid>1?new T.ShaderMaterial({vertexShader:vertex,fragmentShader:downsample,defines:{GRID:grid},
-    uniforms:{full:{value:base.texture},delta:uniforms.delta},depthTest:false,depthWrite:false}):null;
+    uniforms:{...uniforms,full:{value:base.texture}},depthTest:false,depthWrite:false}):null;
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),clouds);
   const camera=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const old=layer.camera.clone(),rotation=new T.Matrix4(),diff=new T.Vector3();
@@ -312,6 +375,7 @@ export function atmosphere(layer,light,env,fine){
       quad.material=resolve;
       renderer.render(quad,camera);
     }
+    motion?.render(renderer,scene,eye,w,h);
     renderer.setRenderTarget(mist);
     quad.material=clouds;
     renderer.render(quad,camera);
@@ -333,6 +397,7 @@ export function atmosphere(layer,light,env,fine){
     renderer.render(quad,camera);
   }
   compose.stats=stats;
+  compose.capture=motion?.capture;
   env.onDispose(()=>{
     if(resolve){resolve.dispose();resolved.dispose();}
     base.dispose();mist.dispose();map.dispose();quad.geometry.dispose();

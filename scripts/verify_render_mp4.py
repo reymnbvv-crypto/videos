@@ -2,6 +2,7 @@
 
 import array
 import json
+import math
 import signal
 import subprocess
 import sys
@@ -30,6 +31,43 @@ def render(output, args, expected, audio):
         samples.frombytes(subprocess.check_output(decode + ["-vn", "-ac", "1", "-f", "f32le", "-"]))
         assert max(map(abs, samples)) > 0.001, "混音不應全為靜音"
     return subprocess.check_output(decode + ["-an", "-vf", "scale=96:54", "-pix_fmt", "gray", "-f", "rawvideo", "-"])
+
+
+def check_original_mix(output):
+    # 片頭兩秒用 439 Hz，之後改為 997 Hz，能同時檢查選段、中文檔名和混音來源。
+    wav = output.with_name("測試 # 音.wav")
+    subprocess.run([
+        "ffmpeg", "-loglevel", "error", "-f", "lavfi",
+        "-i", "sine=frequency=439:duration=2:sample_rate=48000",
+        "-f", "lavfi", "-i", "sine=frequency=997:duration=178:sample_rate=48000",
+        "-filter_complex", "[0:a][1:a]concat=n=2:v=0:a=1", "-ac", "2", "-c:a", "pcm_s24le", str(wav),
+    ], check=True, timeout=30)
+    original = output.read_bytes()
+    film = ["--video", "009-paper-whale"]
+    for args, reason in [
+        (["--fixture"], "沒有可替換的自帶配樂"),
+        (film + ["--no-audio"], "無聲模式"),
+        (film + ["--storyboard"], "無聲模式"),
+        (["--video", "010-cloud-city"], "與原片等長"),
+    ]:
+        proc = subprocess.run([sys.executable, "scripts/render_mp4.py", "--bgm-wav", str(wav),
+                               "--output", str(output), "--duration", ".2", *args],
+                              cwd=REPO_ROOT, capture_output=True, text=True, timeout=30)
+        assert proc.returncode and reason in proc.stderr, proc.stderr
+        assert output.read_bytes() == original
+    render(output, film + ["--start", "2", "--duration", ".2", "--bgm-wav", str(wav),
+                            "--aac-kbps", "320"], (12, 60), True)
+    samples = array.array("f")
+    samples.frombytes(subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", str(output), "-vn", "-ac", "1", "-f", "f32le", "-"
+    ]))
+    segment = samples[1440:8640]
+    energy = sum(x*x for x in segment)
+    def power(frequency):
+        omega = 2 * math.pi * frequency / 48000
+        return sum(sum(x * wave(i*omega) for i, x in enumerate(segment)) ** 2
+                   for wave in (math.sin, math.cos)) / (len(segment) * energy)
+    assert power(997) > .4 and power(439) < .01, "配樂來源或起始時間錯誤"
 
 
 def check_sample_grid(output):
@@ -130,6 +168,8 @@ def main():
 
         check_resume(path, orbit)
         print("中止後從 PNG 續算、偵測截斷及錯置、補格不重畫、設定分離通過")
+        check_original_mix(path)
+        print("全長 PCM 母帶、編碼音調、選段和無聲限制通過")
         check_sample_grid(path)
         print("不支援的場景和超限尺寸拒絕超取樣且保留原檔")
         check_cancel(path)

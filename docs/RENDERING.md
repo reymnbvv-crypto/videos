@@ -47,7 +47,8 @@ python3 scripts/render_mp4.py --video 002-deep-work-rule \
 
 - `--start` 和 `--duration` 的單位是秒，預設從頭算到片尾。取樣時間為 `start + i / fps`，影格數向上取整。選段起訖對齊影格可避免影音尾端相差不到一格。保留原片時間與字幕資料，音軌自片頭混到選段終點再裁切，包含剪輯點前的延音。
 - `--scale` 預設為 1，寬高各取最接近的偶數。離線版本使用系統字型和原片音量設定。請先確認目標電腦有需要的中文字型，字寬與網站下載的字型可能略有差異。
-- 畫布逐格送入 FFmpeg，使用 H.264、BT.709、yuv420p 及 faststart。`--crf` 預設 16，可用 0 到 51 之間的整數。數值愈小，編碼品質通常愈高，檔案也愈大。有聲時加入 48 kHz 立體聲 AAC，目標 192 kbps。記憶體仍需容納場景、貼圖與離線混音。
+- 畫布逐格送入 FFmpeg，使用 H.264、BT.709、yuv420p 及 faststart。`--crf` 預設 16，可用 0 到 51 之間的整數。數值愈小，編碼品質通常愈高，檔案也愈大。有聲時加入 48 kHz 立體聲 AAC，目標 192 kbps。用 `--aac-kbps` 可選 128、160、192、224、256 或 320。記憶體仍需容納場景、貼圖與離線混音。
+- 片內配樂用 `audio.bgm.src` 時，可加 `--bgm-wav renders/原片混音.wav`，直接從無損檔混音，避免從 MP3 再壓成 AAC。請準備專案內與原片完整等長的 48 kHz 雙聲道 PCM WAV（16、24、32 位元整數或 32 位元浮點數）。選段也要給全長。原來的音量、音效、時間點和母帶保護器都會保留。這個選項不適用曲庫曲目、無聲選段和分鏡，也不會替換劇院的音檔。
 - 輸出位置限專案內的 `.mp4`。建議放在 Git 忽略的 `renders/`。完成後以 ffprobe 解碼，核對尺寸、時長、格數與音軌規格，再取代同名成品。中途按 Ctrl+C 可保留既有檔案。
 
 ### 中斷後續算
@@ -62,7 +63,7 @@ python3 scripts/render_mp4.py --video 010-cloud-city --no-subtitles \
 
 - 每格獨立寫成無損 RGBA PNG，成功後才改成正式檔名。下次啟動會先核對尺寸、編號、識別碼與 PNG 校驗碼，再以原片時間補缺格。程式會保留 PNG，可作畫質比對，長片建議先預留每千格數 GB 的磁碟空間。完成驗收後可自行清理。
 - 快取依算圖設定、片庫資料、字幕、Chromium 版本、EGL 選項及場景初始化時本機伺服器收到的資產請求分開。修改模型或程式後會另開資料夾。適用於預先載入同源素材、任意秒數都能直接重畫的場景。更換系統字型、驅動或外部資產時也請換一個目錄。
-- 更換 `--crf`、輸出檔名或 `--no-audio` 可沿用影格。有聲輸出每次重新混音。若音效含隨機雜訊，不同次算圖的聲音位元組可能略有差異。
+- 更換 `--crf`、`--bgm-wav`、`--aac-kbps`、輸出檔名或 `--no-audio` 可沿用影格。有聲輸出每次重新混音。若音效含隨機雜訊，不同次算圖的聲音位元組可能略有差異。
 - 可用 `python3 scripts/verify_render_mp4.py` 檢查取消及續算。它會在測試目錄刻意截斷一格、放錯一格，檢查補格結果和完整輸出是否吻合。
 
 ### 《雲山巨城》的連續航線
@@ -128,6 +129,8 @@ python3 scripts/cloud_flow.py renders/gridclip.mp4 --start 9.25 --width 1920 --c
 
 最後一行需額外安裝 OpenCV Python，測試版本為 `opencv-python-headless==4.13.0.92`。程式從中間畫格抽取角點，跨前後各一格追蹤。以每秒的中位數檢視常見位移和前景較大的位移，用速度向量變化及對齊後的亮度差找出應回看的時刻。畫面運動受距離、轉向、動物和船體等影響，單位是分析寬度下的像素。相機的真實速度請看航線圖。
 
+超取樣時，`shutter.js` 會從絕對時間重算前一格的翼尖、旗面、輪葉、船槳和貨廂。以當前表面深度判斷遮擋，在每一個像素記下近物和相機之間的相對位移。近景軌跡長時會沿途多取樣，讓移動物體的邊緣能自然帶過遠處的風景。接觸陰影在快門前合成。即使只算一格也能得到相同結果。一般播放保留較輕量的相機運動與深度效果。
+
 其他影片要支援此選項，可在 `video.js` 匯出 `sampleGrids` 陣列列出支援的倍率，在 `setup(env)` 讀取 `env.sampleGrid`，由該片的繪圖程序負責合併樣本。算圖指令會拒絕未宣告支援的場景，以及任一軸超過 8192 的內部畫面。倍率會納入快取識別。
 
 ### 《雲山巨城》的幕後
@@ -153,6 +156,14 @@ python3 videos/010-cloud-city/audio/compose.py
 python3 scripts/render_mp4.py --video 010-cloud-city --gl-egl --no-subtitles --start 7 --duration 15 --frame-cache renders/m3-frames --crf 14 --output renders/010-trial.mp4
 python3 scripts/cloud_motion.py renders/010-trial.mp4 --start 7 --duration 15
 python3 scripts/verify_cloud_audio.py renders/010-trial.mp4 --start 7 --duration 15
+```
+
+片長 54 秒的母帶建議採用以下設定。WAV 由以上第二行產生。保留無字幕畫面，另行封裝可切換的字幕軌。
+
+```bash
+python3 scripts/render_mp4.py --video 010-cloud-city --gl-egl --sample-grid 4 \
+  --no-subtitles --bgm-wav renders/010-soundtrack.wav --aac-kbps 320 \
+  --frame-cache renders/master-frames --crf 14 --output renders/010-cloud-city.mp4
 ```
 
 `acoustics.py` 從航線和場景資料每秒取 120 組位置，回推聲音發出時的位置與左右耳的到達時間。水輪、水閘、鋼索、飛艇的位置或速率改動後，要重製混音。幾個近距離的接觸聲另由 `video.js` 的 `audioCues` 疊入。總輸出經過 Web Audio 母帶保護器，可能有數毫秒固定前視延遲。`verify_cloud_audio.py` 會比對解碼後的聲道、取樣數和峰值，並沿時間軸取多個視窗交叉比對波形，分辨固定差值和音訊逐漸漂移。檢查全片時，去掉選段參數。

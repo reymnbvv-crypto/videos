@@ -17,6 +17,7 @@ from contextlib import asynccontextmanager
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import quote
 
 from playwright.async_api import async_playwright
 
@@ -47,11 +48,13 @@ SETUP = """async ({baseUrl, meta, subtitles, width, height, start, frames, burn,
         const r = await fetch(sink + '/' + track + '/' + index, {method: 'POST', body: new Blob([body])});
         if (!r.ok) throw new Error(track + ' 第 ' + index + ' 批寫入失敗，HTTP ' + r.status);
     }
-    window.writeAudio = async ({offset, samples}) => {
+    window.writeAudio = async ({offset, samples, bgmWav}) => {
         // 從零開始混音，保留剪輯點前已啟動的聲源、延音與降音，再按取樣位置裁切。
         const { AudioEngine } = await import('./engine/audio.js');
+        const audioConfig = { ...meta.audio };
+        if (bgmWav) audioConfig.bgm = { ...audioConfig.bgm, src: bgmWav };
         const buffer = await AudioEngine.renderExportMix({
-            duration: (offset + samples) / 48000, audioConfig: meta.audio || {}, baseUrl, subtitles,
+            duration: (offset + samples) / 48000, audioConfig, baseUrl, subtitles,
             cues: mod.audioCues || [], volumes: new AudioEngine().volumes
         });
         if (buffer.numberOfChannels !== 2 || buffer.sampleRate !== 48000 || buffer.length < offset + samples)
@@ -182,7 +185,29 @@ async def transfer(page, server, track, target, total, block, params=None):
         raise RuntimeError(f"{track} 資料不完整，預期 {total} 位元組，實際 {received}")
 
 
-async def encode(page, server, job, audio, path, cache=None, crf=16):
+def original_mix(job, filename):
+    """只替換離線混音的配樂來源。時間軸、音量、音效與劇院原檔均不變。"""
+    bgm = (job["meta"].get("audio") or {}).get("bgm") or {}
+    if not isinstance(bgm, dict) or not bgm.get("src") or bgm.get("track"):
+        raise ValueError("這支影片沒有可替換的自帶配樂原檔")
+    source = (REPO_ROOT / filename).resolve()
+    if not (source.is_relative_to(REPO_ROOT) and source.is_file() and source.suffix.lower() == ".wav"):
+        raise ValueError("配樂母帶須為儲存庫內的 WAV")
+    output = subprocess.check_output([
+        "ffprobe", "-v", "error", "-show_entries",
+        "stream=codec_type,codec_name,channels,sample_rate,time_base,duration_ts", "-of", "json", str(source)
+    ])
+    streams = json.loads(output)["streams"]
+    if (len(streams) != 1 or streams[0].get("codec_type") != "audio"
+            or streams[0].get("codec_name") not in {"pcm_s16le", "pcm_s24le", "pcm_s32le", "pcm_f32le"}
+            or streams[0].get("sample_rate") != "48000" or streams[0].get("channels") != 2
+            or streams[0].get("time_base") != "1/48000"
+            or streams[0].get("duration_ts") != round(job["meta"]["duration"] * 48000)):
+        raise ValueError("請提供與原片等長的 48 kHz 雙聲道 PCM WAV，不足的檔案會提前循環")
+    return "./" + quote(source.relative_to(REPO_ROOT).as_posix())
+
+
+async def encode(page, server, job, audio, path, cache=None, crf=16, aac_kbps=192):
     w, h, fps = job["width"], job["height"], job["meta"]["fps"]
     command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-xerror"]
     if cache:
@@ -201,7 +226,7 @@ async def encode(page, server, job, audio, path, cache=None, crf=16):
                     "-framerate", str(fps), "-i", "pipe:0"]
     if audio:
         command += ["-f", "f32le", "-ar", "48000", "-ac", "2", "-i", str(audio),
-                    "-c:a", "aac", "-b:a", "192k"]
+                    "-c:a", "aac", "-b:a", f"{aac_kbps}k"]
     command += ["-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-fps_mode", "passthrough",
                 "-vf", "scale=out_color_matrix=bt709", "-pix_fmt", "yuv420p", "-colorspace", "bt709",
                 "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", str(path)]
@@ -293,6 +318,11 @@ async def render(args):
         if not shutil.which(tool):
             raise RuntimeError(f"找不到 {tool}，請安裝 FFmpeg")
     job, duration = make_job(args)
+    bgm = getattr(args, "bgm_wav", None)
+    if bgm and (args.no_audio or job["storyboard"]):
+        raise ValueError("無聲模式不能指定配樂母帶")
+    bgm_url = original_mix(job, bgm) if bgm else None
+    aac_kbps = getattr(args, "aac_kbps", 192)
     print(f"{job['baseUrl']} · {job['width']}×{job['height']} · {job['meta']['fps']} fps · "
           f"{job['frames']} 格 · 從 {job['start']} 秒起算", flush=True)
     if "sampleGrid" in job:
@@ -315,13 +345,14 @@ async def render(args):
                 cache = FrameCache(args.frame_cache, job, files, SETUP,
                                    page.context.browser.version, getattr(args, "gl_egl", False))
             if not args.no_audio and not job["storyboard"]:
-                print("  混合 48 kHz 雙聲道音訊…", flush=True)
+                source = "WAV 母帶" if bgm_url else "原片設定"
+                print(f"  混合 48 kHz 雙聲道音訊 · {source} · AAC {aac_kbps} kb/s", flush=True)
                 audio = Path(tmp, "audio.f32le")
                 samples = round(duration * 48000)
                 with audio.open("wb") as file:
                     await transfer(page, server, "audio", file, samples * 8, 48000 * 8,
-                                   {"offset": round(args.start * 48000), "samples": samples})
-            await encode(page, server, job, audio, path, cache, getattr(args, "crf", 16))
+                                   {"offset": round(args.start * 48000), "samples": samples, "bgmWav": bgm_url})
+            await encode(page, server, job, audio, path, cache, getattr(args, "crf", 16), aac_kbps)
         await asyncio.to_thread(check_output, path, job, duration if audio else None)
         path.replace(output)
     print(f"完成並驗證 {output}")
@@ -344,6 +375,9 @@ def main():
                         help="H.264 固定品質參數，愈小品質愈高，預設 16")
     parser.add_argument("--gl-egl", action="store_true", help="選用本機 EGL 後端離線算圖，需已安裝相容驅動")
     parser.add_argument("--storyboard", action="store_true", help="改繪同目錄的 storyboard.js，12 fps 無聲無字幕")
+    parser.add_argument("--bgm-wav", type=Path, help="以全長 48 kHz 雙聲道 PCM WAV 取代片內 bgm.src 進行混音")
+    parser.add_argument("--aac-kbps", type=int, choices=(128, 160, 192, 224, 256, 320), default=192,
+                        help="匯出 AAC 位元率，預設 192 kb/s")
     parser.add_argument("--no-audio", action="store_true", help="省略混音與 AAC 音軌")
     parser.add_argument("--no-subtitles", action="store_true", help="不燒錄字幕，保留分鏡及混音原有的字幕時間")
     args = parser.parse_args()
