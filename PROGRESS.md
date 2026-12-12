@@ -14,6 +14,7 @@
 - `.gitignore` / `.nojekyll` / `PROGRESS.md`：忽略 Python 快取雜檔、停用 GitHub Pages Jekyll 慢速建置與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
+- **Studio 2.0 渲染生命週期與逐格模式**　劇院、片庫與匯出改用 `engine/render-session.js`。取消會釋放資源，過期的 setup 結果不再覆蓋新片。高畫質模式指定逐格 MP4 與較高位元率，保留一般模式的即時備援。`verify_sessions.py`、匯出、播放同步與手機測試通過。
 - **Studio 2.0 第一階段完成**　[架構盤點與效能基準](docs/BENCHMARK.md) 記錄九部舊片的預覽、混音、兩種解析度短片驗證及 SwiftShader 合成成本。006 前 180 秒以 1080p60 逐格匯出耗時 288.17 秒，解碼確認 10,800 格及雙聲道音訊。未變更正式引擎或片庫。
 - **Studio 2.0 效能量測工具**　`python3 scripts/benchmark.py` 量測實際劇院繪製間隔、跳轉前後像素、全片混音、兩種解析度的逐格編碼及 WebGL 2 合成。搭配 `--video 006-climate-hygiene --stress` 可核對三分鐘 MP4 的每格時間戳與音訊起訖。測試僅在獨立分頁執行。
 - **Studio 2.0 第一階段相容性盤點**　`scripts/verify.py` 可依序使用系統 Chrome、Chromium 或 Playwright 預設瀏覽器。九部舊片、五首曲庫、手機版面、播放同步、逐格與即時匯出測試均通過。完整網頁驗證需能載入 Google Fonts。
@@ -36,7 +37,7 @@
 - **`008-dorm-unflushed-life`《宿舍拉屎哥的一生》正式結案（完成）**：新增原創幽默懸疑曲《深夜走廊檔案》（`corridor-capers`，35.56s 無縫循環）與 4 組敘事 SFX（`door-knock`／`cctv-beep`／`tension-sting`／`footstep-sneak`）；完成 17 張高一致度校園漫畫×白圓臉表情包 16:9 WebP 插畫歸檔並清空 `upload/`、親聽複檢修正 8 處發音之 `yunxi` 動態敘事旁白（`170.03s`／27 句一致字幕），以及全 8 幕 `video.js`（開頭 JS「宿舍拉屎哥」超大縮入進場、Canvas 精準對位中英雙語紅紙公告、監視器 `REC` 紅框鎖定、三連敲門物理微震與右下角常駐半透明「虛構劇情，請勿當真」水印）；獲使用者確認結案後已刪除臨時工作區 `workspace/008-dorm-unflushed-life/` 並補齊 `videos/008-dorm-unflushed-life/README.md`。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- [ ] **Studio 2.0 第二階段（尚未啟動）**　優先處理非同步 setup 的狀態交付與釋放，再驗證選用的 3D 圖層、攝影機、預覽解析度和原生逐格匯出。使用 [全庫基準](docs/benchmark-baseline.json) 與 [長片基準](docs/benchmark-180s.json) 比較。
+- [ ] **Studio 2.0 第二階段（進行中）**　優先處理非同步 setup 的狀態交付與釋放，再驗證選用的 3D 圖層、攝影機、預覽解析度和原生逐格匯出。使用 [全庫基準](docs/benchmark-baseline.json) 與 [長片基準](docs/benchmark-180s.json) 比較。
 - [ ] **後續擴充（選項 B）**：實作 Remote CLI 逐格高畫質 FFmpeg MP4 算圖腳本（`scripts/render_mp4.py`）。
 
 ## 4. 活躍文件導航

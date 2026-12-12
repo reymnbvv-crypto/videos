@@ -6,6 +6,7 @@
 
 import { fetchWithRetry, importVideoModule, preloadVideoAssets } from '../engine/assets.js?v=20261130-1';
 import { ASPECT_PRESETS, formatDuration, resolveVideoDimensions } from '../engine/core.js';
+import { createRenderSession } from '../engine/render-session.js';
 import { THEME_LIST } from '../engine/themes.js';
 
 const STATUS_LABELS = {
@@ -36,7 +37,8 @@ export class GalleryController {
     };
     this.moduleCache = new Map();
     this.observer = null;
-    this.hoverRaf = null;
+    this.thumbnailJobs = new Map();
+    this.hoverCard = null;
   }
 
   mount() {
@@ -45,7 +47,10 @@ export class GalleryController {
   }
 
   destroy() {
-    this._stopHoverPreview();
+    for (const job of this.thumbnailJobs.values()) job.abort();
+    this.thumbnailJobs.clear();
+    this.hoverCard = null;
+    this.moduleCache.clear();
     if (this.observer) {
       this.observer.disconnect();
       this.observer = null;
@@ -226,11 +231,7 @@ export class GalleryController {
   }
 
   renderGrid() {
-    this._stopHoverPreview();
-    if (this.observer) {
-      this.observer.disconnect();
-      this.observer = null;
-    }
+    this.destroy();
 
     const host = this.container.querySelector('#video-grid-host');
     const filtered = this.getFilteredVideos();
@@ -260,12 +261,13 @@ export class GalleryController {
 
     host.innerHTML = `<div class="video-grid">${filtered.map((v) => this._cardTemplate(v)).join('')}</div>`;
 
-    this.observer = new IntersectionObserver((entries) => {
+    this.observer = new IntersectionObserver((entries, observer) => {
+      if (observer !== this.observer) return;
       for (const entry of entries) {
         if (entry.isIntersecting) {
           const card = entry.target;
           this.observer.unobserve(card);
-          this._renderThumbnail(card, card.dataset.videoId);
+          if (this.hoverCard !== card) this._renderThumbnail(card, card.dataset.videoId);
         }
       }
     }, { rootMargin: '120px' });
@@ -372,84 +374,83 @@ export class GalleryController {
         assets,
         subtitles: Array.isArray(subs) ? subs : [],
       };
-      const state = typeof mod.setup === 'function' ? await mod.setup(env) : {};
-      return { mod, env, state };
+      return { mod, env };
     })();
 
     this.moduleCache.set(videoMeta.id, loadPromise);
     try {
       return await loadPromise;
     } catch (err) {
-      this.moduleCache.delete(videoMeta.id);
+      if (this.moduleCache.get(videoMeta.id) === loadPromise) this.moduleCache.delete(videoMeta.id);
       throw err;
     }
   }
 
-  async _renderThumbnail(card, videoId, atTime = null) {
+  async _renderThumbnail(card, videoId, animate = false) {
     const meta = this.app.videos.find((v) => v.id === videoId);
-    if (!meta) return;
     const canvas = card.querySelector('.thumb-canvas');
-    if (!canvas) return;
+    if (!canvas || !meta) return;
+    this.thumbnailJobs.get(card)?.abort();
+    const job = new AbortController();
+    this.thumbnailJobs.set(card, job);
+    const finish = () => {
+      job.abort();
+      if (this.thumbnailJobs.get(card) === job) this.thumbnailJobs.delete(card);
+    };
+    const ctx = canvas.getContext('2d');
+    const fail = (err) => {
+      if (job.signal.aborted) return;
+      finish();
+      console.error(`縮圖渲染失敗 (${videoId}):`, err);
+      canvas.width = 560;
+      canvas.height = 315;
+      ctx.fillStyle = '#18191e';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#d0d2db';
+      ctx.textAlign = 'center';
+      ctx.font = '24px sans-serif';
+      ctx.fillText('縮圖載入失敗，請開啟影片查看', 280, 158);
+    };
 
     try {
-      const { mod, env, state } = await this._loadVideoModule(meta);
-      const maxW = 560;
-      const scale = Math.min(maxW / env.width, 315 / env.height);
-      const cw = Math.max(120, Math.round(env.width * scale));
-      const ch = Math.max(120, Math.round(env.height * scale));
-      if (canvas.width !== cw || canvas.height !== ch) {
-        canvas.width = cw;
-        canvas.height = ch;
-      }
-      const ctx = canvas.getContext('2d');
-      ctx.save();
-      ctx.setTransform(cw / env.width, 0, 0, ch / env.height, 0, 0);
-      ctx.clearRect(0, 0, env.width, env.height);
-      const t = atTime !== null ? atTime : (meta.posterTime ?? Math.min(2, env.duration * 0.25));
-      mod.render(ctx, t, env, state);
-      ctx.restore();
-    } catch (err) {
-      console.error(`縮圖渲染失敗 (${videoId}):`, err);
-      const cw = 560;
-      const ch = 315;
-      canvas.width = cw;
-      canvas.height = ch;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#1b1917';
-      ctx.fillRect(0, 0, cw, ch);
-      ctx.fillStyle = '#d6cfc4';
-      ctx.font = '600 18px "Noto Sans TC", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('預覽載入失敗，點擊開啟可重新嘗試', cw / 2, ch / 2);
-    }
+      const { mod, env } = await this._loadVideoModule(meta);
+      if (job.signal.aborted || !card.isConnected) return finish();
+      const scale = Math.min(560 / env.width, 315 / env.height);
+      canvas.width = Math.max(120, Math.round(env.width * scale));
+      canvas.height = Math.max(120, Math.round(env.height * scale));
+      const session = await createRenderSession(mod, env, {
+        purpose: 'thumbnail', width: canvas.width, height: canvas.height, signal: job.signal,
+      });
+      if (job.signal.aborted) return;
+      const poster = meta.posterTime ?? Math.min(2, env.duration * 0.25);
+      session.paint(ctx, poster);
+      // 靜態縮圖僅保留像素。懸停先完成一次 setup，才開始排程逐幀繪製。
+      if (!animate) return finish();
+      const span = Math.min(4.5, env.duration - poster);
+      const start = performance.now();
+      let raf;
+      const step = now => {
+        if (job.signal.aborted) return;
+        try {
+          session.paint(ctx, poster + (Math.max(0, now - start) / 1000) % span);
+          raf = requestAnimationFrame(step);
+        } catch (err) { fail(err); }
+      };
+      job.signal.addEventListener('abort', () => cancelAnimationFrame(raf), { once: true });
+      if (span > 0) raf = requestAnimationFrame(step);
+    } catch (err) { fail(err); }
   }
 
   _startHoverPreview(card, videoId) {
-    this._stopHoverPreview();
-    const meta = this.app.videos.find((v) => v.id === videoId);
-    if (!meta) return;
-    const baseT = meta.posterTime ?? 1;
-    const span = Math.min(4.5, Math.max(2, (meta.duration || 10) - baseT));
-    const startPerf = performance.now();
-
-    const step = (now) => {
-      const elapsed = (now - startPerf) / 1000;
-      const previewT = baseT + (elapsed % span);
-      this._renderThumbnail(card, videoId, previewT);
-      this.hoverRaf = requestAnimationFrame(step);
-    };
-    this.hoverRaf = requestAnimationFrame(step);
+    if (this.hoverCard) this._stopHoverPreview(this.hoverCard, this.hoverCard.dataset.videoId);
+    this.hoverCard = card;
+    this._renderThumbnail(card, videoId, true);
   }
 
-  _stopHoverPreview(card = null, videoId = null) {
-    if (this.hoverRaf) {
-      cancelAnimationFrame(this.hoverRaf);
-      this.hoverRaf = null;
-    }
-    if (card && videoId) {
-      this._renderThumbnail(card, videoId);
-    }
+  _stopHoverPreview(card, videoId) {
+    if (this.hoverCard !== card) return;
+    this.hoverCard = null;
+    this._renderThumbnail(card, videoId);
   }
 }
 

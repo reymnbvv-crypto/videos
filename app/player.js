@@ -8,8 +8,9 @@
 import { fetchWithRetry, importVideoModule, preloadVideoAssets } from '../engine/assets.js?v=20261130-1';
 import { AudioEngine, BGM_PRESETS, loadBgmCatalog, resolveBgmLabel } from '../engine/audio.js?v=20261130-3';
 import { clamp, formatTimecode, resolveVideoDimensions } from '../engine/core.js';
-import { exportVideoToFile, getSupportedExportFormat } from '../engine/exporter.js?v=20261130-2';
-import { drawSubtitleOverlay, exportToSRT, getActiveSubtitle } from '../engine/subtitles.js';
+import { exportVideoToFile, getSupportedExportFormat } from '../engine/exporter.js?v=20261212-1';
+import { createRenderSession } from '../engine/render-session.js';
+import { exportToSRT, getActiveSubtitle } from '../engine/subtitles.js';
 import { getTheme } from '../engine/themes.js';
 
 const STATUS_LABELS = {
@@ -41,6 +42,8 @@ export class PlayerController {
     this.audioCues = [];
     this.env = null;
     this.renderState = null;
+    this.renderSession = null;
+    this.mountController = null;
     this.theme = null;
     this.bgmCatalog = { tracks: [] };
 
@@ -83,6 +86,8 @@ export class PlayerController {
   async mount(videoId, { forceFresh = false } = {}) {
     this.destroy();
     const token = ++this._mountToken;
+    this.mountController = new AbortController();
+    const { signal } = this.mountController;
     this.videoId = videoId;
     const baseMeta = this.app.videos.find((v) => v.id === videoId);
     if (!baseMeta) {
@@ -140,7 +145,7 @@ export class PlayerController {
         console.error(`影片素材載入異常 (${videoId}):`, assets.errors);
       }
 
-      this.env = {
+      const env = {
         width: dim.width,
         height: dim.height,
         fps: this.meta.fps || 60,
@@ -151,15 +156,21 @@ export class PlayerController {
         subtitles: this.subtitles,
       };
       this.theme = getTheme(this.meta.theme);
-      this.renderState = typeof mod.setup === 'function' ? await mod.setup(this.env) : {};
-      if (token !== this._mountToken) return;
+      const session = await createRenderSession(mod, env, { signal });
+      if (token !== this._mountToken) {
+        session.dispose();
+        return;
+      }
+      this.renderSession = session;
+      this.env = session.env;
+      this.renderState = session.state;
       this.currentTime = 0;
       this.isPlaying = false;
 
       const audio = new AudioEngine({ outputToSpeakers: true });
       this.audio = audio;
       audio.setVoiceSegments(this.subtitles);
-      await audio.configure(this.meta.audio || {}, basePath);
+      await audio.configure(this.meta.audio || {}, basePath, signal);
       if (token !== this._mountToken) {
         audio.destroy();
         return;
@@ -168,13 +179,13 @@ export class PlayerController {
       this.renderLayout();
       this.bindEvents();
       this._setupCanvasSizing();
-      this.renderFrame(0);
       this._syncReadout();
       this._syncFullscreenUI();
       this._syncBgmOverrideUI();
       this._exposeQaHook();
     } catch (err) {
       if (token !== this._mountToken) return;
+      this.destroy();
       console.error(`影片載入失敗 (${videoId}):`, err);
       const detail = err?.message ? String(err.message) : String(err || '未知錯誤');
       this.container.innerHTML = `
@@ -197,6 +208,12 @@ export class PlayerController {
 
   destroy() {
     this._mountToken++;
+    this.mountController?.abort();
+    this.mountController = null;
+    this.renderSession = null;
+    this.renderState = null;
+    this.env = null;
+    this.videoModule = null;
     this._cancelTick();
     document.removeEventListener('visibilitychange', this._onVisibilityChange);
     if (this.resizeObserver) {
@@ -232,6 +249,7 @@ export class PlayerController {
       restoreOriginalBgm: () => this._restoreOriginalBgm(),
       getState: () => ({
         videoId: this.videoId,
+        target: { ...this.env.target },
         currentTime: this.currentTime,
         duration: this.env.duration,
         fps: this.env.fps,
@@ -678,6 +696,7 @@ export class PlayerController {
     if (!frame || !canvas) return;
 
     const resize = () => {
+      if (!this.renderSession || !canvas.isConnected) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const scale = Math.min(frame.clientWidth / this.env.width, frame.clientHeight / this.env.height);
       if (scale <= 0) return;
@@ -703,22 +722,8 @@ export class PlayerController {
 
   renderFrame(t) {
     const canvas = this.container.querySelector('#player-canvas');
-    if (!canvas || !this.videoModule) return;
-    const ctx = canvas.getContext('2d');
-    const { width, height } = this.env;
-
-    ctx.save();
-    ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-    this.videoModule.render(ctx, t, this.env, this.renderState);
-
-    if (this.subtitleMode !== 'off' && this.subtitles.length) {
-      const sub = getActiveSubtitle(this.subtitles, t);
-      if (sub) {
-        drawSubtitleOverlay(ctx, width, height, sub, { theme: this.theme, style: this.subtitleMode });
-      }
-    }
-    ctx.restore();
+    if (!canvas || !this.renderSession) return;
+    this.renderSession.paint(canvas.getContext('2d'), t, this.subtitleMode);
   }
 
   _cancelTick() {
@@ -1244,6 +1249,13 @@ export class PlayerController {
 
     body.innerHTML = `
       <div class="form-field">
+        <label for="export-quality-select">編碼模式</label>
+        <select id="export-quality-select" class="filter-select" aria-describedby="export-format-hint">
+          <option value="standard">一般 · 自動選擇相容格式</option>
+          <option value="high" ${fmt?.frameBased ? '' : 'disabled'}>高畫質 · 僅逐格 MP4</option>
+        </select>
+      </div>
+      <div class="form-field">
         <label for="export-scale-select">輸出解析度</label>
         <select id="export-scale-select" class="filter-select">
           <option value="1">原生高畫質（${this.env.width} × ${this.env.height}）</option>
@@ -1285,6 +1297,17 @@ export class PlayerController {
       </div>
     `;
 
+    const qualitySelect = body.querySelector('#export-quality-select');
+    const scaleSelect = body.querySelector('#export-scale-select');
+    const standardHint = hint.textContent;
+    const updateHint = () => {
+      const mbps = scaleSelect.value === '1' ? 20 : 10;
+      hint.textContent = qualitySelect.value === 'high'
+        ? `目標 ${mbps} Mbps，逐格輸出 MP4。若裝置無法完成編碼，將停止並提示。切換分頁會暫停。`
+        : standardHint;
+    };
+    qualitySelect.addEventListener('change', updateHint);
+    scaleSelect.addEventListener('change', updateHint);
     modal.classList.remove('hidden');
 
     const closeModal = () => {
@@ -1300,7 +1323,7 @@ export class PlayerController {
     body.querySelector('#export-cancel-btn').onclick = closeModal;
 
     body.querySelector('#export-start-btn').onclick = async () => {
-      const scale = Number(body.querySelector('#export-scale-select').value);
+      const scale = Number(scaleSelect.value);
       const burnSubtitles = body.querySelector('#export-subtitles-check').checked;
       const includeAudio = body.querySelector('#export-audio-check').checked;
       const useOverrideBgm = Boolean(isOverridden && body.querySelector('#export-use-override-bgm-check')?.checked);
@@ -1312,6 +1335,7 @@ export class PlayerController {
       const statusText = body.querySelector('#export-status-text');
 
       startBtn.disabled = true;
+      body.querySelectorAll('input, select').forEach(el => { el.disabled = true; });
       cancelBtn.textContent = '取消匯出';
       progArea.classList.remove('hidden');
       pctText.textContent = '0%';
@@ -1324,10 +1348,10 @@ export class PlayerController {
           meta: this.meta,
           videoModule: this.videoModule,
           subtitles: this.subtitles,
-          videoBaseUrl: `./videos/${this.videoId}`,
+          videoBaseUrl: this.env.baseUrl,
           preloadedAssets: this.env?.assets || null,
           bgmOverrideConfig: useOverrideBgm ? this.audio.getActiveBgmConfig() : null,
-          scale,
+          scale, quality: qualitySelect.value,
           burnSubtitles,
           subtitleStyle: this.subtitleMode === 'off' ? 'auto' : this.subtitleMode,
           includeAudio,
@@ -1349,6 +1373,7 @@ export class PlayerController {
         statusText.textContent = `匯出失敗：${err.message || err}`;
         this.app.showToast(statusText.textContent);
         startBtn.disabled = false;
+        body.querySelectorAll('input, select').forEach(el => { el.disabled = false; });
         cancelBtn.textContent = '關閉';
       } finally {
         if (this.exportAbortController === controller) this.exportAbortController = null;

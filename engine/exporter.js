@@ -5,8 +5,7 @@
 
 import { preloadVideoAssets } from './assets.js';
 import { AudioEngine } from './audio.js?v=20261130-2';
-import { drawSubtitleOverlay, getActiveSubtitle } from './subtitles.js';
-import { getTheme } from './themes.js';
+import { createRenderSession } from './render-session.js';
 
 /** 偵測瀏覽器最佳支援的錄製封裝格式（優先 MP4，備援 WebM） */
 export function getSupportedExportFormat() {
@@ -80,6 +79,7 @@ async function verifyRecording(blob, duration, fps, signal) {
  * @param {string} options.videoBaseUrl - 影片資料夾基底路徑
  * @param {object} options.preloadedAssets - 選配：播放器已預載完成之資產物件
  * @param {number} options.scale - 解析度倍率（1 = 原生，0.667 = 快速 720p）
+ * @param {'standard'|'high'} options.quality - high 使用較高位元率，且必須逐格完成
  * @param {boolean} options.burnSubtitles - 是否燒錄字幕進畫面
  * @param {string} options.subtitleStyle - 字幕樣式
  * @param {boolean} options.includeAudio - 是否包含三軌混音
@@ -95,6 +95,7 @@ export async function exportVideoToFile({
   preloadedAssets = null,
   bgmOverrideConfig = null,
   scale = 1,
+  quality = 'standard',
   burnSubtitles = true,
   subtitleStyle = 'auto',
   includeAudio = true,
@@ -103,6 +104,7 @@ export async function exportVideoToFile({
   onStatus = () => {},
   signal = null,
 }) {
+  const strict = quality === 'high';
   let format = getSupportedExportFormat();
   if (!format) {
     throw new Error('此瀏覽器無法匯出影片。');
@@ -125,13 +127,16 @@ export async function exportVideoToFile({
 
   checkCancellation(signal);
   onStatus('正在準備影片素材…');
-  const bitrate = scale >= 1 ? 8_000_000 : 4_500_000;
+  const bitrate = strict ? (scale >= 1 ? 20_000_000 : 10_000_000) : (scale >= 1 ? 8_000_000 : 4_500_000);
   let config, encodeMp4;
   if (format.frameBased) {
     const encoder = await import('./export-mp4.js');
     config = await encoder.selectMp4Config({ width: outW, height: outH, fps, bitrate, includeAudio });
     encodeMp4 = encoder.encodeMp4;
     if (!config) format = getRecordingFormat();
+  }
+  if (strict && !config) {
+    throw new Error('此裝置無法逐格編碼所選規格。請使用離線算圖工具，或改選一般模式。');
   }
   if (!format) throw new Error('此瀏覽器無法編碼所選的影片與音軌。');
   const assets = preloadedAssets || await preloadVideoAssets(meta, videoModule, videoBaseUrl);
@@ -145,69 +150,63 @@ export async function exportVideoToFile({
     assets,
     subtitles,
   };
-  const state = typeof videoModule.setup === 'function' ? await videoModule.setup(env) : {};
-  const theme = getTheme(meta.theme);
-  const cues = videoModule.audioCues || [];
-
-  const renderAt = (t) => {
-    ctx.save();
-    ctx.setTransform(outW / logicalW, 0, 0, outH / logicalH, 0, 0);
-    ctx.clearRect(0, 0, logicalW, logicalH);
-    videoModule.render(ctx, t, env, state);
-    if (burnSubtitles && subtitles.length) {
-      const activeSub = getActiveSubtitle(subtitles, t);
-      if (activeSub) {
-        drawSubtitleOverlay(ctx, logicalW, logicalH, activeSub, { theme, style: subtitleStyle });
+  const session = await createRenderSession(videoModule, env, {
+    purpose: 'export', quality: 'high', width: outW, height: outH, signal,
+  });
+  try {
+    const renderAt = t => session.paint(ctx, t, burnSubtitles ? subtitleStyle : 'off');
+    const cues = videoModule.audioCues || [];
+    checkCancellation(signal);
+    let audioBuffer = null;
+    if (includeAudio) {
+      onStatus('正在混合旁白、配樂與音效…');
+      const audioConfig = { ...meta.audio };
+      if (bgmOverrideConfig) audioConfig.bgm = bgmOverrideConfig;
+      audioBuffer = await AudioEngine.renderExportMix({
+        duration, audioConfig, baseUrl: videoBaseUrl, subtitles, cues, volumes, signal,
+      });
+    }
+    checkCancellation(signal);
+    const options = {
+      canvas, renderAt, duration, fps, bitrate, audioBuffer, format, signal, onProgress, onStatus,
+    };
+    let blob;
+    if (config) {
+      try {
+        onStatus(`逐格編碼中 · ${config.video.codec} · ${bitrate / 1e6} Mbps`);
+        blob = await encodeMp4({ ...options, config });
+        format = { ...format, codec: config.video.codec, audioCodec: config.audio?.codec, bitrate };
+      } catch (error) {
+        checkCancellation(signal);
+        // 裝置可能在通過能力偵測後收回硬體編碼器，重新以即時錄製完成整支影片。
+        if (strict || !['EncodingError', 'NotSupportedError', 'QuotaExceededError', 'OperationError'].includes(error.name)) throw error;
+        format = getRecordingFormat();
+        if (!format) throw error;
+        onStatus('裝置的逐格編碼器無法使用，正重新開始即時錄製…');
       }
     }
-    ctx.restore();
-  };
-
-  checkCancellation(signal);
-  let audioBuffer = null;
-  if (includeAudio) {
-    onStatus('正在混合旁白、配樂與音效…');
-    const audioConfig = { ...meta.audio };
-    if (bgmOverrideConfig) audioConfig.bgm = bgmOverrideConfig;
-    audioBuffer = await AudioEngine.renderExportMix({
-      duration, audioConfig, baseUrl: videoBaseUrl, subtitles, cues, volumes, signal,
-    });
-  }
-  checkCancellation(signal);
-  const options = {
-    canvas, renderAt, duration, fps, bitrate, audioBuffer, format, signal, onProgress, onStatus,
-  };
-  let blob;
-  if (config) {
-    try {
-      blob = await encodeMp4({ ...options, config });
-    } catch (error) {
-      checkCancellation(signal);
-      // 裝置可能在通過能力偵測後收回硬體編碼器，重新以即時錄製完成整支影片。
-      if (!['EncodingError', 'NotSupportedError', 'QuotaExceededError', 'OperationError'].includes(error.name)) throw error;
-      format = getRecordingFormat();
-      if (!format) throw error;
-      onStatus('裝置的逐格編碼器無法使用，正重新開始即時錄製…');
+    if (!blob) {
+      blob = await recordCanvas({ ...options, format, onProgress: (p, t, d) => onProgress(p, t, d, '錄製中') });
+      onStatus('正在核對錄製檔的片長…');
+      await verifyRecording(blob, duration, fps, signal);
     }
+    checkCancellation(signal);
+    const isMp4 = blob.type.includes('mp4');
+    const ext = isMp4 ? 'mp4' : 'webm';
+    const filename = `${meta.id || 'codereel-video'}.${ext}`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    return { filename, size: blob.size, format: { ...format, ext, mimeType: blob.type } };
+  } finally {
+    session.dispose();
+    canvas.width = canvas.height = 0;
   }
-  if (!blob) {
-    blob = await recordCanvas({ ...options, format, onProgress: (p, t, d) => onProgress(p, t, d, '錄製中') });
-    onStatus('正在核對錄製檔的片長…');
-    await verifyRecording(blob, duration, fps, signal);
-  }
-  checkCancellation(signal);
-  const isMp4 = blob.type.includes('mp4');
-  const ext = isMp4 ? 'mp4' : 'webm';
-  const filename = `${meta.id || 'codereel-video'}.${ext}`;
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-  return { filename, size: blob.size, format: { ...format, ext, mimeType: blob.type } };
 }
 
 /** 即時錄製只累計可見分頁的時間，每段音訊都從同一個影片位置起播。 */
