@@ -14,6 +14,7 @@
 - `.gitignore` / `.nojekyll` / `PROGRESS.md`：忽略 Python 快取雜檔、停用 GitHub Pages Jekyll 慢速建置與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
+- **Studio 2.0 選用 3D 圖層**　`engine/three.js` 採用同源 Three.js r180，提供 WebGL 2 合成、相機軌跡、三點燈光、PBR 材質與資源釋放。`engine/glb.js` 載入內嵌式 GLB 2.0。`verify_three.py` 與 `verify_glb.py` 已驗證縮放、透明邊緣、動畫倒拖、取消與裝置不支援提示。
 - **Studio 2.0 渲染生命週期與逐格模式**　劇院、片庫與匯出改用 `engine/render-session.js`。取消會釋放資源，過期的 setup 結果不再覆蓋新片。高畫質模式指定逐格 MP4 與較高位元率，保留一般模式的即時備援。`verify_sessions.py`、匯出、播放同步與手機測試通過。
 - **Studio 2.0 第一階段完成**　[架構盤點與效能基準](docs/BENCHMARK.md) 記錄九部舊片的預覽、混音、兩種解析度短片驗證及 SwiftShader 合成成本。006 前 180 秒以 1080p60 逐格匯出耗時 288.17 秒，解碼確認 10,800 格及雙聲道音訊。未變更正式引擎或片庫。
 - **Studio 2.0 效能量測工具**　`python3 scripts/benchmark.py` 量測實際劇院繪製間隔、跳轉前後像素、全片混音、兩種解析度的逐格編碼及 WebGL 2 合成。搭配 `--video 006-climate-hygiene --stress` 可核對三分鐘 MP4 的每格時間戳與音訊起訖。測試僅在獨立分頁執行。
