@@ -363,3 +363,20 @@
 .guide-fold canvas { display: block; width: 100%; height: auto; border-radius: 6px; margin-bottom: 9px; }
 .guide-fold input { accent-color: var(--accent); cursor: pointer; vertical-align: middle; }
 #fold-time { display: block; width: 100%; min-height: 34px; margin: 3px 0 0; }
+
+.fold-pair { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
+.fold-pair summary { color: var(--accent-hover); font-size: 14px; font-weight: 650; cursor: pointer; }
+.fold-pair video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: left;
+  background: #0c1c2a;
+  border-radius: 6px;
+}
+.fold-pair video[data-view="right"] { object-position: right; }
+.fold-pair video[data-view="both"] { object-position: center; object-fit: contain; }
+.fold-pair .guide-switches { margin-bottom: 12px; }
+.fold-pair .guide-switches small { font-size: 11px; }
+.fold-pair .guide-row + p { margin: 12px 0 0; }

@@ -8,9 +8,15 @@
 
 開啟上方「互動圖版」，按「試摺這張紙」，將時間從零拖到 2.90 秒。再勾選線框。沿藍河追蹤一個頂點，它會隨紙面移動，但留在原本那個三角面上。
 
-[下載或查看 FOLD.js](../examples/FOLD.js)。這是完整的影片模組。它只使用專案內建的 Three.js 和數學工具。放到 `videos/<新片 ID>/video.js` 後，相對匯入路徑不必修改。原始碼附兩個鏡次和四個 `audioCues`。指南裡是無聲示範，在劇院播放會有聲音。
+[下載或查看 FOLD.js](../examples/FOLD.js)。這是完整的影片模組。它只使用專案內建的 Three.js 和數學工具。放到 `videos/<新片 ID>/video.js` 後，相對匯入路徑不必修改。原始碼附兩個鏡次和四個 `audioCues`。「試摺這張紙」可無聲拖曳，劇院和下方的有聲影片可聽到三聲輕響與攤紙聲。
 
 ### 直接練習兩種摺角
+
+在[第三章](https://reymnbvv-crypto.github.io/videos/#/guide/modeling)展開「有聲比較兩種摺角」，按「停在 2.90 秒」。切換原作、淺摺和左右並排，找出紅印移動的方向。這個步驟不需要 WebGL。播放中切換時，影片會沿用原來的時間和聲音。
+
+[下載並排 MP4](fold/pair.mp4)　·　[繁中聲音字幕](fold/zh-Hant.vtt)　·　[第 174 格](fold/angle.webp)
+
+每個版本占同一格的一半。原作在左側，最大摺角為 0.92 弧度，約 53°。淺摺在右側，最大摺角為 0.48 弧度，約 28°。兩側的紙面長度相同，傾角較小時，紙面投影在水平軸的長度會變大。前後比較時只改角度，固定運鏡和節奏，才能看出它的影響。
 
 收到練習包時，先將整份 ZIP 解壓縮，開啟 `Paper-Whale/START.html`。比較原作與淺摺版，兩邊都是 300 格、五秒，使用同一條 AAC 音軌。停在 2.90 秒切換版本，沿著紅印和河道觀察傾角的影響。若裝置限制本機網頁，可直接播放 `Lab/Fold.mp4` 和 `Lab/Shallow.mp4`。
 
@@ -23,6 +29,12 @@ python3 scripts/pack_practice.py --output renders/Paper-Whale-Studio.zip
 ```
 
 指令只會建立新檔。程式從本章讀取下方兩段 JSON，配合 `FOLD.js` 在暫存目錄算出兩個版本，檢查音軌、生成同一格的靜幀，並將網頁版正片、聲音、範例、製作指南和手記放入壓縮包。程式複製 Git 已追蹤檔案的目前內容，若曾修改素材或教學，分享前請先查看副本。練習包內的片庫與原專案分開，手記中的外部連結仍需網路。
+
+想把自己的兩個版本放在同一個影格時，可以在解壓後的 `Paper-Whale` 資料夾執行以下指令。輸入影片要先對齊相同的長度、起點和幀率。左右各 960 × 540，配第一支影片的聲音。網頁用 `object-fit: cover` 配合 `object-position` 切換要顯示的半邊。
+
+```bash
+ffmpeg -i Lab/Fold.mp4 -i Lab/Shallow.mp4 -filter_complex "[0:v]scale=960:540:flags=lanczos[left];[1:v]scale=960:540:flags=lanczos[right];[left][right]hstack=inputs=2:shortest=1[v]" -map "[v]" -map 0:a:0 -c:v libx264 -preset slow -tune animation -refs 4 -level:v 4.2 -profile:v high -crf 15 -pix_fmt yuv420p -g 60 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -c:a copy -movflags +faststart pair.mp4
+```
 
 ### 加入自己的片庫
 

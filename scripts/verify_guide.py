@@ -35,6 +35,12 @@ def check_book():
         assert len(c["steps"]) == 3 and len(c["frames"]) == 2
         assert all(c[k] for k in ["intro", "observe", "test", "exercise"])
         assert all(0 <= c[k]["t"] < 180 for k in ["link", "other"])
+    # 快取版號跟著影片、停格和字幕的內容變動。
+    guide = (REPO_ROOT / 'app/guide.js').read_text(encoding='utf-8')
+    for ext in ['pair.mp4', 'zh-Hant.vtt', 'angle.webp']:
+        file = docs / 'cinematics/fold' / ext
+        raw = file.read_text(encoding='utf-8').encode() if file.suffix == '.vtt' else file.read_bytes()
+        assert ext + '?v=' + hashlib.sha256(raw).hexdigest()[:12] in guide, ext
     return list(map(float, links))
 
 
@@ -202,13 +208,55 @@ def check_plan(page):
     print("企劃表暫存、復原、提示詞及 PLAN.md 輸出通過，17 秒 × 24 fps 等於五段共 408 格", flush=True)
 
 
+def check_fold_movie(page, base):
+    # 同一個六十分之一秒切換兩組角度，不必啟動 WebGL 或重開影片。
+    page.goto(base + "#/guide/modeling")
+    page.wait_for_selector(".fold-pair summary")
+    assert page.evaluate("""!performance.getEntriesByType('resource').some(r=>r.name.includes('/fold/pair.mp4'))""")
+    page.tap('.fold-pair summary')
+    page.wait_for_function("""() => {
+        window.pair = document.querySelector('.fold-pair video');
+        return pair?.readyState >= 1 && pair.videoWidth === 1920 && pair.videoHeight === 540;
+    }""")
+    assert page.evaluate("pair.duration===5 && pair.playsInline && pair.paused")
+    page.tap('.fold-pair .btn')
+    page.wait_for_function("pair.readyState>=2 && !pair.seeking && Math.abs(pair.currentTime-2.9)<.002")
+    page.evaluate("window.clipSrc=pair.currentSrc; pair.textTracks[0].mode='showing'")
+    page.wait_for_function("pair.textTracks[0].cues?.length===2")
+    for view in ['right','both','left']:
+        page.tap(f'.fold-pair button[data-view="{view}"]')
+        assert page.evaluate("""view => {
+            const style=getComputedStyle(pair);
+            const expected={left:['cover','0% 50%'],right:['cover','100% 50%'],both:['contain','50% 50%']};
+            return pair.dataset.view===view && pair.currentSrc===clipSrc && !pair.seeking
+                && Math.abs(pair.currentTime-2.9)<.002 && style.objectFit===expected[view][0]
+                && style.objectPosition===expected[view][1];
+        }""",view)
+    page.evaluate("pair.play()")
+    page.tap('.fold-pair button[data-view="right"]')
+    page.wait_for_function("pair.currentTime > 3.51")
+    assert page.evaluate("!pair.paused && pair.textTracks[0].activeCues?.length===1")
+    page.tap('.fold-pair summary')
+    page.wait_for_function("pair.paused")
+    page.tap('.fold-pair summary')
+    assert page.evaluate("pair.currentSrc===clipSrc")
+    assert not page.evaluate("""performance.getEntriesByType('resource').some(r=>r.name.includes('/vendor/three/'))""")
+    print("停用 WebGL 仍可播放兩種摺角，按需載入、同格對照、字幕與收起暫停通過",flush=True)
+
+
 def check_mobile(browser, base):
     page, errors = setup(browser, True)
     page.goto(base + "#/guide", wait_until="domcontentloaded")
     page.wait_for_selector(".guide-index")
-    for route, selector in (("", ".guide-index"), ("/vfx", ".guide-demo"), ("/plan", "#guide-form")):
-        page.goto(base + "#/guide" + route)
+    for route, selector in (("", ".guide-index"), ("/vfx", ".guide-demo"),
+                            ("/modeling", ".fold-pair"), ("/plan", "#guide-form")):
+        if route == "/modeling":
+            check_fold_movie(page, base)
+        else:
+            page.goto(base + "#/guide" + route)
         page.wait_for_selector(selector)
+        if route == "/plan":
+            assert page.evaluate("pair.paused && !pair.hasAttribute('src')")
         for width,height in [(320,568),(390,844),(480,800),(530,900),(681,940),
                              (744,840),(844,390),(915,750),(966,690),(1170,820),(1380,900)]:
             page.set_viewport_size(dict(width=width, height=height))

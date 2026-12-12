@@ -197,6 +197,78 @@ function compare(figure, ch) {
   update(initial);
 }
 
+// 兩版各占一半畫面。切換角度只改裁切，不重啟解碼，聲音和格號始終相同。
+function foldMovie(el, signal) {
+  const dir = folder + '/fold/';
+  const src = dir + 'pair.mp4?v=ba27a36f87f0';
+  el.innerHTML = `
+    <summary>有聲比較兩種摺角 · 5 秒</summary>
+    <p>先看紅印，再沿著藍線找摺痕。切換角度時，紙上那條河改變了多少？這段影片不需 WebGL。</p>
+    <video controls playsinline preload="metadata" data-view="left" aria-label="原作摺角約 53 度">
+      <track kind="captions" srclang="zh-Hant" label="繁體中文" src="${dir}zh-Hant.vtt?v=2d02327b1200">
+    </video>
+    <div class="guide-row guide-switches" role="group" aria-label="切換摺角">
+      <button type="button" data-view="left" aria-pressed="true">原作 53°<small>0.92 rad</small></button>
+      <button type="button" data-view="both" aria-pressed="false">左右並排</button>
+      <button type="button" data-view="right" aria-pressed="false">淺摺 28°<small>0.48 rad</small></button>
+    </div>
+    <p role="status">影片準備中…</p>
+    <div class="guide-row">
+      <button class="btn" type="button" disabled>停在 2.90 秒</button>
+      <a class="guide-text-link" href="${src}" download="Fold-Compare.mp4">並排 MP4 ↓</a>
+    </div>
+    <p>自己試做時，將範例裡 <code>theta</code> 那行的 <code>.92</code> 改成 <code>.70</code>。<a class="guide-text-link" href="${docs}/cinematics/MODELING.md#直接練習兩種摺角"
+        target="_blank" rel="noopener noreferrer">練習包製作步驟 ↗</a></p>`;
+  const video = el.querySelector('video');
+  const stop = el.querySelector('button[disabled]');
+  const status = el.querySelector('[role="status"]');
+  const views = [...el.querySelectorAll('button[data-view]')];
+  const labels = {left:'原作摺角約 53 度', right:'淺摺約 28 度', both:'左側原作約 53 度，右側淺摺約 28 度'};
+  for (const b of views) b.onclick = () => {
+    for (const other of views) other.setAttribute('aria-pressed', String(other === b));
+    video.dataset.view = b.dataset.view;
+    video.setAttribute('aria-label', labels[b.dataset.view]);
+  };
+  stop.onclick = () => { video.pause(); video.currentTime = 2.9; };
+  let url, loading = false;
+  const fail = () => {
+    stop.disabled = true;
+    status.hidden = false;
+    status.textContent = '請收起再展開重試，或下載並排 MP4。';
+    if (url) URL.revokeObjectURL(url);
+    url = null;
+  };
+  video.addEventListener('error', fail, { signal });
+  video.addEventListener('loadedmetadata', () => {
+    stop.disabled = false;
+    status.hidden = true;
+  }, { signal });
+  el.ontoggle = async () => {
+    if (!el.open) { video.pause(); return; }
+    if (url || loading || signal.aborted) return;
+    loading = true;
+    status.textContent = '影片準備中…';
+    video.poster = dir + 'angle.webp?v=4f62417b7761';
+    try {
+      // 五秒片先取完整檔，沒有分段功能的本機靜態伺服器也能定位到第 174 格。
+      const res = await fetchWithRetry(src, { signal, cache: 'default' });
+      if (!res.ok) throw Error('無法讀取摺紙對照');
+      const blob = await res.blob();
+      if (signal.aborted) return;
+      url = URL.createObjectURL(blob);
+      video.src = url;
+    } catch {
+      if (!signal.aborted) fail();
+    } finally { loading = false; }
+  };
+  signal.addEventListener('abort', () => {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    if (url) URL.revokeObjectURL(url);
+  }, { once:true });
+}
+
 // 練習獨立開啟。讀者選擇試摺時才下載 Three.js，離開本章立即釋放。
 function foldExample(el, signal) {
   el.innerHTML = `
@@ -213,7 +285,10 @@ function foldExample(el, signal) {
         <label><input type="checkbox" id="fold-wire"> 顯示線框</label>
       </div>
       <input type="range" id="fold-time" min="0" max="300" value="174" aria-label="摺紙時間">
-    </div>`;
+    </div>
+    <details class="fold-pair"></details>`;
+  const pair = el.querySelector('.fold-pair');
+  foldMovie(pair, signal);
   const open = el.querySelector('#open-fold');
   open.onclick = async () => {
     open.disabled = true;
@@ -227,6 +302,7 @@ function foldExample(el, signal) {
       open.classList.remove('hidden');
       open.disabled = false;
       open.textContent = '無法開啟 3D，點此重試';
+      pair.open = true;
     };
     try {
       const [example, {createRenderSession}] = await Promise.all([

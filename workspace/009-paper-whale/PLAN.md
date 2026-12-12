@@ -156,3 +156,8 @@ python3 scripts/verify_paper_whale.py --clip renders/Paper-Whale-Crossing-1080p6
 - `python3 scripts/pack_practice.py` 在專案內的暫存目錄讀取建模章的兩段 JSON 與 `FOLD.js`，建立兩部片的獨立練習片庫。已實際產出 `renders/Paper-Whale-Studio.zip`，126,440,734 bytes，包含原始碼、正片、手記、指南、練習和本機啟動說明。Git 保存重建工具和起始頁，壓縮檔保留在 `renders/`。
 - 兩段 5 秒範例為 1920 × 1080、60 fps、各 300 格。逐軌確認 AAC 完全相同。第 174 格同時比較紙面 0.92 和 0.48 弧度的摺角。另在實際解壓的副本將 0.92 改為 0.70，重新載入並核對畫面。原始範例和正式片庫都不受修改影響。
 - 在解壓後的副本執行 `scripts/verify.py --all`，兩部片的首頁、劇院、混音與截圖通過。經本機 HTTP 驗證起始頁、切換、320／390／1366 像素寬度、劇院、線框、十章指南和網站版正片，沒有對外請求。環境限制直接開啟 `file://`，使用者仍可直接播放 `Lab/` 內兩支 MP4。
+
+### 第六階段里程碑五　不依賴 WebGL 的有聲摺角比較
+
+- 在[第三章](https://reymnbvv-crypto.github.io/videos/#/guide/modeling)展開「有聲比較兩種摺角」。用同一支 5 秒、300 格的影片並排兩次原生繪製，各取 960 × 540，複製原作 AAC。以網頁裁切切換版本，位置與聲音不中斷。按「停在 2.90 秒」對照第 174 格。提供可下載的並排短片與 WebVTT，製作步驟見[建模章](../../docs/cinematics/MODELING.md)。
+- 影片展開才載入，3D 啟動失敗會自動展開。實測停用 WebGL、首次媒體回應 404、收起再開、時間不變、下載、繁中字幕與離開釋放。320 至 1,380 像素觸控版面通過。再跑 `scripts/verify.py --all` 驗證所有劇院與曲庫，瀏覽器零錯誤並再次檢查《紙鯨》六格截圖。
