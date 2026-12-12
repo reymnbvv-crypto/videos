@@ -1,0 +1,22 @@
+{
+  "id": "orbit",
+  "renderer": "three",
+  "title": "星軌儀",
+  "subtitle": "黃銅、琺瑯與瓷釉的微型天體劇場",
+  "description": "沿著轉動的機械星軌儀升起，觀察行星相互遮擋、材質反光與盤面的移動陰影。",
+  "status": "draft",
+  "category": "渲染測試",
+  "tags": ["3D", "運鏡", "光影"],
+  "aspectRatio": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 24,
+  "duration": 5,
+  "posterTime": 3.85,
+  "theme": "science-blue",
+  "hasVoiceover": false,
+  "audio": {
+    "bgm": { "preset": "none" },
+    "voiceover": null
+  }
+}

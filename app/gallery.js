@@ -47,10 +47,14 @@ export class GalleryController {
   }
 
   destroy() {
+    this._stopThumbnails();
+    this.moduleCache.clear();
+  }
+
+  _stopThumbnails() {
     for (const job of this.thumbnailJobs.values()) job.abort();
     this.thumbnailJobs.clear();
     this.hoverCard = null;
-    this.moduleCache.clear();
     if (this.observer) {
       this.observer.disconnect();
       this.observer = null;
@@ -119,6 +123,12 @@ export class GalleryController {
           <h1>程式碼影片片庫</h1>
           <p class="gallery-hero-desc">所有作品皆由純程式碼決定性渲染生成，支援任意時間軸拖曳、逐格檢查、程式合成音效、字幕同步與瀏覽器匯出。</p>
         </div>
+        <a class="btn" href="#/lab/orbit" id="orbit-lab-link" title="開啟星軌儀，測試運鏡、光影與逐格算圖">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="12" cy="12" r="7.5"/><ellipse cx="12" cy="12" rx="11.5" ry="3.1" transform="rotate(-30 12 12)"/>
+          </svg>
+          3D 校準室
+        </a>
       </div>
 
       <div class="gallery-toolbar" role="region" aria-label="片庫篩選與排序">
@@ -231,7 +241,7 @@ export class GalleryController {
   }
 
   renderGrid() {
-    this.destroy();
+    this._stopThumbnails();
 
     const host = this.container.querySelector('#video-grid-host');
     const filtered = this.getFilteredVideos();
@@ -416,12 +426,15 @@ export class GalleryController {
       const { mod, env } = await this._loadVideoModule(meta);
       if (job.signal.aborted || !card.isConnected) return finish();
       const scale = Math.min(560 / env.width, 315 / env.height);
-      canvas.width = Math.max(120, Math.round(env.width * scale));
-      canvas.height = Math.max(120, Math.round(env.height * scale));
+      const width = Math.max(120, Math.round(env.width * scale));
+      const height = Math.max(120, Math.round(env.height * scale));
       const session = await createRenderSession(mod, env, {
-        purpose: 'thumbnail', width: canvas.width, height: canvas.height, signal: job.signal,
+        purpose: 'thumbnail', width, height, signal: job.signal,
       });
-      if (job.signal.aborted) return;
+      if (job.signal.aborted || !card.isConnected) return finish();
+      // 重設 width/height 會清空畫布，保留舊海報直到下一張已能繪製。
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
       const poster = meta.posterTime ?? Math.min(2, env.duration * 0.25);
       session.paint(ctx, poster);
       // 靜態縮圖僅保留像素。懸停先完成一次 setup，才開始排程逐幀繪製。

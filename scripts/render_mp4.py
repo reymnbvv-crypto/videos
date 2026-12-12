@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""以 Chromium 逐格繪製並直接送往 FFmpeg，輸出 H.264 MP4。"""
+
+import argparse
+import asyncio
+import functools
+import json
+import math
+import secrets
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+from contextlib import asynccontextmanager
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from playwright.async_api import async_playwright
+
+from verify import CHROME_PATH, MANIFEST_PATH, REPO_ROOT, QuietHandler
+
+
+# 在站台根目錄的空白分頁執行，保留模組與曲庫的相對路徑。無須啟動劇院或播放時鐘。
+SETUP = """async ({baseUrl, meta, subtitles, width, height, start, frames, burn, sink}) => {
+    const { preloadVideoAssets } = await import('./engine/assets.js');
+    const { createRenderSession } = await import('./engine/render-session.js');
+    const mod = await import(baseUrl + '/video.js');
+    const assets = await preloadVideoAssets(meta, mod, baseUrl);
+    if (assets.errors.length) throw new Error(assets.errors.join(', '));
+    const env = { meta, assets, baseUrl, subtitles, width: meta.width, height: meta.height,
+                  duration: meta.duration, fps: meta.fps };
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const session = await createRenderSession(mod, env, {purpose: 'export', quality: 'high', width, height});
+    window.dispose = () => session.dispose();
+
+    // 接收端寫完才傳下一批，避免長片在瀏覽器或主機累積未編碼的影格。
+    async function send(track, index, body) {
+        const r = await fetch(sink + '/' + track + '/' + index, {method: 'POST', body: new Blob([body])});
+        if (!r.ok) throw new Error(track + ' 第 ' + index + ' 批寫入失敗，HTTP ' + r.status);
+    }
+    window.writeAudio = async ({offset, samples}) => {
+        // 從零開始混音，保留剪輯點前已啟動的聲源、延音與降音，再按取樣位置裁切。
+        const { AudioEngine } = await import('./engine/audio.js');
+        const buffer = await AudioEngine.renderExportMix({
+            duration: (offset + samples) / 48000, audioConfig: meta.audio || {}, baseUrl, subtitles,
+            cues: mod.audioCues || [], volumes: new AudioEngine().volumes
+        });
+        if (buffer.numberOfChannels !== 2 || buffer.sampleRate !== 48000 || buffer.length < offset + samples)
+            throw new Error('無法取得完整的 48 kHz 雙聲道混音');
+        const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
+        for (let i = 0; i < samples; i += 48000) {
+            const chunk = new Float32Array(Math.min(48000, samples - i) * 2);
+            for (let j = 0; j < chunk.length / 2; j++) {
+                chunk[2*j] = left[offset + i + j];
+                chunk[2*j+1] = right[offset + i + j];
+            }
+            await send('audio', i / 48000, chunk);
+        }
+    };
+    window.writeVideo = async () => {
+        await document.fonts.ready;
+        for (let i = 0; i < frames; i++) {
+            const t = start + i / meta.fps;
+            session.paint(ctx, t, burn ? 'auto' : 'off');
+            if (ctx.isContextLost()) throw new Error('畫布已失效，停止於第 ' + i + ' 格');
+            await send('video', i, ctx.getImageData(0, 0, width, height).data);
+        }
+    };
+}"""
+
+
+class RenderHandler(QuietHandler):
+    """只接受本機算圖分頁依序傳送、長度正確的二進位資料。"""
+
+    protocol_version = "HTTP/1.1"
+
+    def do_GET(self):
+        if self.path != "/":
+            return super().do_GET()
+        html = b'<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,">'
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(html)))
+        self.end_headers()
+        self.wfile.write(html)
+
+    def do_POST(self):
+        server = self.server
+        if self.headers.get("Origin") != server.origin or not self.path.startswith(server.sink + "/"):
+            self.send_error(403)
+            return
+        try:
+            server.receive(self.path, int(self.headers.get("Content-Length", "-1")), self.rfile)
+        except (ValueError, OSError) as exc:
+            if server.cancelled:
+                self.close_connection = True
+                return
+            print(f"寫入失敗，{exc}", file=sys.stderr)
+            self.send_error(500)
+            return
+        self.send_response(204)
+        self.end_headers()
+
+
+@asynccontextmanager
+async def render_page():
+    handler = functools.partial(RenderHandler, directory=str(REPO_ROOT))
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        server.origin = f"http://127.0.0.1:{server.server_port}"
+        server.sink = "/render-" + secrets.token_hex(16)
+        server.cancelled = False
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            async with async_playwright() as playwright:
+                browser = await playwright.chromium.launch(executable_path=CHROME_PATH)
+                page = await browser.new_page()
+                errors = []
+                page.on("pageerror", lambda exc: errors.append(str(exc)))
+                page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+                await page.goto(server.origin + "/")
+                try:
+                    yield page, server
+                    if errors:
+                        raise RuntimeError("\n".join(errors))
+                finally:
+                    try:
+                        await page.evaluate("() => window.dispose?.()")
+                    finally:
+                        await browser.close()
+        finally:
+            server.shutdown()
+
+
+async def transfer(page, server, track, target, total, block, params=None):
+    """逐塊寫入，確認每個編號只出現一次且資料量符合預期。"""
+    received = 0
+
+    def receive(path, size, source):
+        nonlocal received
+        index = received // block
+        if path != f"{server.sink}/{track}/{index}" or size != min(total - received, block) or size <= 0:
+            raise ValueError("資料長度或順序異常")
+        data = source.read(size)
+        if len(data) != size or target.write(data) != size:
+            raise OSError("資料傳輸中斷")
+        received += size
+        if track == "video" and ((index + 1) % 300 == 0 or received == total):
+            print(f"  已傳送 {index + 1} / {total // block} 格", flush=True)
+
+    server.receive = receive
+    try:
+        await page.evaluate("window.writeAudio" if track == "audio" else "window.writeVideo", params)
+    except asyncio.CancelledError:
+        server.cancelled = True
+        raise
+    if received != total:
+        raise RuntimeError(f"{track} 資料不完整，預期 {total} 位元組，實際 {received}")
+
+
+async def encode(page, server, job, audio, path):
+    w, h, fps = job["width"], job["height"], job["meta"]["fps"]
+    command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-xerror",
+               "-f", "rawvideo", "-pixel_format", "rgba", "-video_size", f"{w}x{h}",
+               "-framerate", str(fps), "-i", "pipe:0"]
+    if audio:
+        command += ["-f", "f32le", "-ar", "48000", "-ac", "2", "-i", str(audio),
+                    "-c:a", "aac", "-b:a", "192k"]
+    command += ["-c:v", "libx264", "-preset", "medium", "-crf", "16", "-fps_mode", "passthrough",
+                "-vf", "scale=out_color_matrix=bt709", "-pix_fmt", "yuv420p", "-colorspace", "bt709",
+                "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", str(path)]
+    with subprocess.Popen(command, stdin=subprocess.PIPE) as process:
+        try:
+            await transfer(page, server, "video", process.stdin, w * h * 4 * job["frames"], w * h * 4)
+            process.stdin.close()
+            if await asyncio.to_thread(process.wait) != 0:
+                raise RuntimeError("FFmpeg 編碼失敗")
+        finally:
+            if process.poll() is None:
+                process.kill()
+
+
+def check_output(path, job, audio_seconds):
+    info = json.loads(subprocess.check_output([
+        "ffprobe", "-v", "error", "-count_frames", "-show_streams", "-of", "json", str(path)
+    ]))
+    streams = {s["codec_type"]: s for s in info["streams"]}
+    video = streams["video"]
+    seconds = job["frames"] / job["meta"]["fps"]
+    if (video["codec_name"] != "h264" or int(video["nb_read_frames"]) != job["frames"]
+            or [video["width"], video["height"]] != [job["width"], job["height"]]
+            or abs(float(video["duration"]) - seconds) > 0.001):
+        raise ValueError("輸出影片的編碼、格數、尺寸或片長不符")
+    audio = streams.get("audio")
+    if audio_seconds is None:
+        if audio:
+            raise ValueError("無聲匯出包含非預期的音軌")
+    elif (not audio or audio["codec_name"] != "aac" or int(audio["sample_rate"]) != 48000
+          or audio["channels"] != 2 or int(audio["nb_read_frames"]) <= 0
+          or abs(float(audio["duration"]) - audio_seconds) > 0.025):
+        raise ValueError("輸出音訊缺失、長度不符或不是 48 kHz 雙聲道 AAC")
+
+
+def make_job(args):
+    if args.fixture:
+        folder = REPO_ROOT / "scripts/fixtures/orbit"
+    else:
+        entries = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))["videos"]
+        if args.video not in [v["id"] for v in entries] or Path(args.video).name != args.video:
+            raise ValueError("請指定 videos/manifest.json 中的影片 ID")
+        folder = REPO_ROOT / "videos" / args.video
+    meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+    subs = folder / "subtitles.json"
+    subtitles = json.loads(subs.read_text(encoding="utf-8")) if subs.exists() else []
+    if not args.fixture and meta["id"] != args.video:
+        raise ValueError("影片 ID 與 meta.json 不一致")
+    start, scale = args.start, args.scale
+    duration = args.duration if args.duration is not None else meta["duration"] - start
+    fps = meta.get("fps", 60)
+    if not all(math.isfinite(n) and n > 0 for n in (scale, duration, fps, meta["duration"])):
+        raise ValueError("長度、幀率與縮放倍率必須為正數")
+    if not math.isfinite(start) or start < 0 or start + duration > meta["duration"] + 1e-9:
+        raise ValueError("指定區間超出影片範圍")
+    width, height = (math.floor(meta[k] * scale / 2 + 0.5) * 2 for k in ("width", "height"))
+    if not (2 <= width <= 8192 and 2 <= height <= 8192):
+        raise ValueError("輸出寬高需介於 2 和 8192 像素之間")
+    frames = math.ceil(duration * fps - 1e-9)
+    if frames < 1 or round(duration * 48000) < 1:
+        raise ValueError("指定區間太短")
+    meta["fps"] = fps
+    job = dict(baseUrl="./" + folder.relative_to(REPO_ROOT).as_posix(), meta=meta, subtitles=subtitles,
+               width=width, height=height, start=start, frames=frames, burn=not args.no_subtitles)
+    return job, duration
+
+
+async def render(args):
+    # 由事件迴圈取消任務，讓 Playwright、FFmpeg 和暫存檔都能正常清理。
+    if sys.platform != "win32":
+        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, asyncio.current_task().cancel)
+    output = (REPO_ROOT / args.output).resolve()
+    if not output.is_relative_to(REPO_ROOT) or output.suffix.lower() != ".mp4":
+        raise ValueError("請指定儲存庫內的 .mp4 輸出路徑")
+    for tool in ("ffmpeg", "ffprobe"):
+        if not shutil.which(tool):
+            raise RuntimeError(f"找不到 {tool}，請安裝 FFmpeg")
+    job, duration = make_job(args)
+    print(f"{job['baseUrl']} · {job['width']}×{job['height']} · {job['meta']['fps']} fps · "
+          f"{job['frames']} 格 · 從 {job['start']} 秒起算", flush=True)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    # 在目的地所在的檔案系統建立暫存檔，完整驗證後才原子取代成品。
+    with TemporaryDirectory(prefix=".codereel-", dir=output.parent) as tmp:
+        path = Path(tmp, "render.mp4")
+        audio = None
+        async with render_page() as (page, server):
+            await page.evaluate(SETUP, {**job, "sink": server.sink})
+            if not args.no_audio:
+                print("  混合 48 kHz 雙聲道音訊…", flush=True)
+                audio = Path(tmp, "audio.f32le")
+                samples = round(duration * 48000)
+                with audio.open("wb") as file:
+                    await transfer(page, server, "audio", file, samples * 8, 48000 * 8,
+                                   {"offset": round(args.start * 48000), "samples": samples})
+            await encode(page, server, job, audio, path)
+        await asyncio.to_thread(check_output, path, job, duration if audio else None)
+        path.replace(output)
+    print(f"完成並驗證 {output}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, epilog="畫面取樣時間為開始秒數加影格序號除以原片幀率。"
+                                     "不足一格的尾段以一格輸出。需要 Playwright、Chromium 及含 libx264 的 FFmpeg。")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--video", metavar="ID", help="片庫影片 ID，例如 005-media-bgm-showcase")
+    source.add_argument("--fixture", action="store_true", help="改用 scripts/fixtures/orbit 的 3D 校準場景")
+    parser.add_argument("--output", type=Path, required=True, help="儲存庫內的 MP4 路徑，相對於專案根目錄。成功後取代同名檔")
+    parser.add_argument("--start", type=float, default=0, help="起始秒數，預設 0")
+    parser.add_argument("--duration", type=float, help="選段長度（秒），預設到片尾")
+    parser.add_argument("--scale", type=float, default=1, help="輸出尺寸倍率，預設 1，寬高取最近偶數")
+    parser.add_argument("--no-audio", action="store_true", help="省略混音與 AAC 音軌")
+    parser.add_argument("--no-subtitles", action="store_true", help="不燒錄字幕，保留分鏡及混音原有的字幕時間")
+    args = parser.parse_args()
+    try:
+        asyncio.run(render(args))
+    except (KeyboardInterrupt, asyncio.CancelledError):
+        sys.exit("算圖已取消")
+    except Exception as exc:
+        sys.exit(f"算圖失敗，{exc}")
+
+
+if __name__ == "__main__":
+    main()

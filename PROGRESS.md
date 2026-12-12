@@ -14,6 +14,7 @@
 - `.gitignore` / `.nojekyll` / `PROGRESS.md`：忽略 Python 快取雜檔、停用 GitHub Pages Jekyll 慢速建置與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
+- **3D 校準室與離線匯出**　由片庫進入 `#/lab/orbit`，可切換自動、輕量與原生檢視。`scripts/render_mp4.py` 實測《星軌儀》5 秒 1080p24 完整 120 格，H.264 與 48 kHz 雙聲道 AAC 各 5 秒。`scripts/verify_render_mp4.py` 驗證選段、字幕、配樂、逐格時間與取消保留原檔。
 - **Studio 2.0 選用 3D 圖層**　`engine/three.js` 採用同源 Three.js r180，提供 WebGL 2 合成、相機軌跡、三點燈光、PBR 材質與資源釋放。`engine/glb.js` 載入內嵌式 GLB 2.0。`verify_three.py` 與 `verify_glb.py` 已驗證縮放、透明邊緣、動畫倒拖、取消與裝置不支援提示。
 - **Studio 2.0 渲染生命週期與逐格模式**　劇院、片庫與匯出改用 `engine/render-session.js`。取消會釋放資源，過期的 setup 結果不再覆蓋新片。高畫質模式指定逐格 MP4 與較高位元率，保留一般模式的即時備援。`verify_sessions.py`、匯出、播放同步與手機測試通過。
 - **Studio 2.0 第一階段完成**　[架構盤點與效能基準](docs/BENCHMARK.md) 記錄九部舊片的預覽、混音、兩種解析度短片驗證及 SwiftShader 合成成本。006 前 180 秒以 1080p60 逐格匯出耗時 288.17 秒，解碼確認 10,800 格及雙聲道音訊。未變更正式引擎或片庫。

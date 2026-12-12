@@ -1963,6 +1963,7 @@ code, pre {
   #back-to-gallery-btn { width: 44px; height: 44px; padding: 8px; flex: none; }
   .player-title-meta { gap: 2px 7px; font-size: 12px; }
   .player-topbar-right { width: 100%; gap: 6px; }
+  #preview-mode, #orbit-lab-link { min-height: 44px; }
   .player-topbar-right .btn { flex: 1; min-height: 44px; padding: 6px 8px; }
   .transport-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .transport-left {

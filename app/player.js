@@ -19,6 +19,7 @@ const STATUS_LABELS = {
   archived: '封存',
 };
 
+const PREVIEW_LIMITS = [480, 640, 960, 1280];
 const SPEEDS = [0.25, 0.5, 1, 1.25, 1.5, 2];
 
 function escapeHtml(str) {
@@ -51,7 +52,7 @@ export class PlayerController {
     this.activeTab = 'subtitles'; // 'subtitles' | 'chapters' | 'info' | 'source'
     this.activeSourceFile = 'videoJs';
 
-    this.audio = new AudioEngine({ outputToSpeakers: true });
+    this.audio = null;
     this.currentTime = 0;
     this.isPlaying = false;
     this.playbackRate = 1;
@@ -83,13 +84,19 @@ export class PlayerController {
     this._onFullscreenChange = this._handleFullscreenChange.bind(this);
   }
 
-  async mount(videoId, { forceFresh = false } = {}) {
+  async mount(videoId, { forceFresh = false, lab = false } = {}) {
     this.destroy();
     const token = ++this._mountToken;
     this.mountController = new AbortController();
     const { signal } = this.mountController;
     this.videoId = videoId;
-    const baseMeta = this.app.videos.find((v) => v.id === videoId);
+    this.lab = lab;
+    this.previewMode = 'auto';
+    this.previewLevel = PREVIEW_LIMITS.length - 1;
+    this.lastDrawTime = null;
+    this.fastFrames = 0;
+    this.slowFrames = 0;
+    const baseMeta = lab ? { id: 'orbit', title: '星軌儀' } : this.app.videos.find((v) => v.id === videoId);
     if (!baseMeta) {
       this.container.innerHTML = `
         <div class="empty-state">
@@ -111,14 +118,14 @@ export class PlayerController {
     `;
 
     try {
-      const basePath = `./videos/${videoId}`;
+      const basePath = lab ? './scripts/fixtures/orbit' : `./videos/${videoId}`;
       const baseCacheKey = this.app.getVideoCacheKey ? this.app.getVideoCacheKey(baseMeta) : '';
       const cacheKey = forceFresh ? `${baseCacheKey}-${Date.now()}` : baseCacheKey;
 
       // 並行載入完整 meta、video.js（含版本快取鍵與瞬斷重試）、字幕、原始碼文字與全站 BGM 曲庫清單
       const [fullMeta, mod, subs, rawVideoJs, rawMetaJson, bgmCatalog] = await Promise.all([
         fetchWithRetry(`${basePath}/meta.json`).then((r) => (r.ok ? r.json() : baseMeta)).catch(() => baseMeta),
-        importVideoModule(videoId, { cacheKey }),
+        lab ? import(`../scripts/fixtures/orbit/video.js?v=${cacheKey}`) : importVideoModule(videoId, { cacheKey }),
         fetchWithRetry(`${basePath}/subtitles.json`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
         fetchWithRetry(`${basePath}/video.js`).then((r) => (r.ok ? r.text() : '')).catch(() => ''),
         fetchWithRetry(`${basePath}/meta.json`).then((r) => (r.ok ? r.text() : JSON.stringify(baseMeta, null, 2))).catch(() => ''),
@@ -162,6 +169,10 @@ export class PlayerController {
         return;
       }
       this.renderSession = session;
+      if (lab) {
+        this.previousTab = this.activeTab;
+        this.activeTab = 'chapters';
+      }
       this.env = session.env;
       this.renderState = session.state;
       this.currentTime = 0;
@@ -182,35 +193,47 @@ export class PlayerController {
       this._syncReadout();
       this._syncFullscreenUI();
       this._syncBgmOverrideUI();
+      this.ready = true;
       this._exposeQaHook();
     } catch (err) {
       if (token !== this._mountToken) return;
-      this.destroy();
-      console.error(`影片載入失敗 (${videoId}):`, err);
-      const detail = err?.message ? String(err.message) : String(err || '未知錯誤');
-      this.container.innerHTML = `
-        <div class="empty-state">
-          <h2>影片載入失敗（${escapeHtml(baseMeta.title)}）</h2>
-          <p>可能是網站剛更新部署、瀏覽器仍保留舊快取或網路短暫中斷。請點下方「強制重新載入」重試。</p>
-          <p style="font-family: var(--font-mono); font-size: 12px; opacity: 0.75; word-break: break-all;">${escapeHtml(detail)}</p>
-          <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px;">
-            <button type="button" class="btn btn-primary" id="player-retry-btn">強制重新載入</button>
-            <button type="button" class="btn" id="player-error-back-btn">返回片庫</button>
-          </div>
-        </div>
-      `;
-      this.container.querySelector('#player-retry-btn')?.addEventListener('click', () => {
-        this.mount(videoId, { forceFresh: true });
-      });
-      this.container.querySelector('#player-error-back-btn')?.addEventListener('click', () => this.app.navigateHome());
+      this._showRenderError(err, baseMeta.title);
     }
+  }
+
+  _showRenderError(err, title) {
+    const { videoId, lab } = this;
+    this.destroy();
+    console.error(`影片載入失敗 (${videoId}):`, err);
+    const detail = err?.message ? String(err.message) : String(err || '未知錯誤');
+    this.container.innerHTML = `
+      <div class="empty-state">
+        <h2>影片載入失敗（${escapeHtml(title)}）</h2>
+        <p>請檢查裝置支援與網路連線後重試。</p>
+        <p style="font-family: var(--font-mono); font-size: 12px; opacity: 0.75; word-break: break-all;">${escapeHtml(detail)}</p>
+        <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px;">
+          <button type="button" class="btn btn-primary" id="player-retry-btn">強制重新載入</button>
+          <button type="button" class="btn" id="player-error-back-btn">返回片庫</button>
+        </div>
+      </div>
+    `;
+    this.container.querySelector('#player-retry-btn')?.addEventListener('click', () => {
+      this.mount(videoId, { forceFresh: true, lab });
+    });
+    this.container.querySelector('#player-error-back-btn')?.addEventListener('click', () => this.app.navigateHome());
   }
 
   destroy() {
     this._mountToken++;
+    this.ready = false;
+    if (this.previousTab) {
+      this.activeTab = this.previousTab;
+      this.previousTab = null;
+    }
     this.mountController?.abort();
     this.mountController = null;
     this.renderSession = null;
+    this.resizeCanvas = null;
     this.renderState = null;
     this.env = null;
     this.videoModule = null;
@@ -229,6 +252,7 @@ export class PlayerController {
     this.isFullscreen = false;
     this.isPointerOverControls = false;
     this.audio?.destroy();
+    this.audio = null;
     this.isPlaying = false;
     window.removeEventListener('keydown', this._onKeyDown);
     document.removeEventListener('click', this._onDocClick);
@@ -286,16 +310,24 @@ export class PlayerController {
           <div class="player-title-group">
             <h1>${escapeHtml(this.meta.title)}</h1>
             <div class="player-title-meta">
-              <span class="status-badge status-${escapeHtml(status)}" id="player-status-badge">${STATUS_LABELS[status] || status}</span>
+              <span class="status-badge status-${escapeHtml(status)}" id="player-status-badge">${this.lab ? '校準' : STATUS_LABELS[status] || status}</span>
               <span>${escapeHtml(this.meta.aspectRatio)} · ${this.env.width}×${this.env.height} · ${this.env.fps}fps</span>
               <span>${escapeHtml(this.meta.category || '未分類')}</span>
               ${this.meta.hasVoiceover ? '<span>🎙 人聲旁白</span>' : ''}
+              ${this.meta.renderer === 'three' ? '<span id="layer-size"></span>' : ''}
             </div>
           </div>
         </div>
 
         <div class="player-topbar-right">
-          <button type="button" class="btn btn-star ${fav ? 'is-active' : ''}" id="player-fav-btn" aria-pressed="${fav}">
+          ${this.meta.renderer === 'three' ? `
+            <select class="filter-select" id="preview-mode" aria-label="3D 預覽品質" title="只調整 3D 預覽，不影響匯出">
+              <option value="auto">自動預覽</option>
+              <option value="lite">輕量預覽</option>
+              <option value="high">原生檢視</option>
+            </select>
+          ` : ''}
+          <button type="button" class="btn btn-star ${this.lab ? 'hidden' : ''} ${fav ? 'is-active' : ''}" id="player-fav-btn" aria-pressed="${fav}">
             <span>${fav ? '★ 已收藏' : '☆ 收藏'}</span>
           </button>
           <button type="button" class="btn" id="player-share-btn">複製連結</button>
@@ -474,6 +506,15 @@ export class PlayerController {
 
     q('#player-share-btn').addEventListener('click', () => {
       this.app.copyText(window.location.href, '已複製影片分享連結');
+    });
+
+    q('#preview-mode')?.addEventListener('change', e => {
+      this.previewMode = e.target.value;
+      this.env.target.quality = this.previewMode === 'high' ? 'high' : 'preview';
+      this.env.target.previewLimit = this.previewMode === 'lite' ? 480 : PREVIEW_LIMITS[this.previewLevel];
+      this.lastDrawTime = null;
+      this.slowFrames = this.fastFrames = 0;
+      this.resizeCanvas();
     });
 
     q('#open-export-btn').addEventListener('click', () => this.openExportModal());
@@ -706,8 +747,9 @@ export class PlayerController {
       canvas.style.height = `${cssH}px`;
 
       // 上限鎖定邏輯解析度以維持 60fps 流暢度
-      const bufW = Math.min(this.env.width, Math.round(cssW * dpr));
-      const bufH = Math.min(this.env.height, Math.round(cssH * dpr));
+      const native = this.previewMode === 'high';
+      const bufW = native ? this.env.width : Math.min(this.env.width, Math.round(cssW * dpr));
+      const bufH = native ? this.env.height : Math.min(this.env.height, Math.round(cssH * dpr));
       if (canvas.width !== bufW || canvas.height !== bufH) {
         canvas.width = bufW;
         canvas.height = bufH;
@@ -715,6 +757,7 @@ export class PlayerController {
       this.renderFrame(this.currentTime);
     };
 
+    this.resizeCanvas = resize;
     this.resizeObserver = new ResizeObserver(resize);
     this.resizeObserver.observe(frame);
     resize();
@@ -723,7 +766,37 @@ export class PlayerController {
   renderFrame(t) {
     const canvas = this.container.querySelector('#player-canvas');
     if (!canvas || !this.renderSession) return;
-    this.renderSession.paint(canvas.getContext('2d'), t, this.subtitleMode);
+    const session = this.renderSession;
+    try {
+      session.paint(canvas.getContext('2d'), t, this.subtitleMode);
+    } catch (err) {
+      // 當格結束再拆除劇院，避免中斷原本的時間軸或切換到另一部影片。
+      if (!this.ready) throw err;
+      queueMicrotask(() => {
+        if (session === this.renderSession) this._showRenderError(err, this.meta.title);
+      });
+      return;
+    }
+    const { layerWidth, layerHeight } = this.env.target;
+    if (layerWidth) {
+      const size = this.container.querySelector('#layer-size');
+      const label = `3D · ${layerWidth}×${layerHeight}`;
+      if (size && size.textContent !== label) size.textContent = label;
+    }
+  }
+
+  // 只調整播放中的 3D 內部尺寸。連續慢幀先降一級，穩定後才逐步恢復。
+  _adaptPreview(now) {
+    const elapsed = this.lastDrawTime === null ? 0 : now - this.lastDrawTime;
+    this.lastDrawTime = now;
+    this.slowFrames = elapsed > 1000 / 24 ? this.slowFrames + 1 : 0;
+    this.fastFrames = elapsed > 0 && elapsed < 22 ? this.fastFrames + 1 : 0;
+    if (this.slowFrames >= 4 || this.fastFrames >= 90) {
+      const step = this.slowFrames ? -1 : 1;
+      this.previewLevel = clamp(this.previewLevel + step, 0, PREVIEW_LIMITS.length - 1);
+      this.env.target.previewLimit = PREVIEW_LIMITS[this.previewLevel];
+      this.slowFrames = this.fastFrames = 0;
+    }
   }
 
   _cancelTick() {
@@ -770,6 +843,7 @@ export class PlayerController {
     }
     this.audio.updateDucking(this.currentTime);
     if (!document.hidden) {
+      if (this.meta.renderer === 'three' && this.previewMode === 'auto') this._adaptPreview(performance.now());
       this.renderFrame(this.currentTime);
       this._syncReadout();
     }
@@ -780,6 +854,7 @@ export class PlayerController {
     if (this.isPlaying) return;
     if (this.currentTime >= this.env.duration) this.currentTime = 0;
     this.isPlaying = true;
+    this.lastDrawTime = null;
     const started = this.audio.start(this.currentTime, this.playbackRate);
     this._syncPlayStateUI();
     if (this.isFullscreen) this._scheduleHudAutoHide();
@@ -1137,7 +1212,7 @@ export class PlayerController {
       const currentStatus = this.app.getEffectiveStatus(this.meta);
       const gen = this.meta.generation || {};
       body.innerHTML = `
-        <div class="info-section">
+        <div class="info-section ${this.lab ? 'hidden' : ''}">
           <span class="info-label">狀態標記（本機覆寫預覽）</span>
           <select id="player-status-select" class="filter-select">
             <option value="published" ${currentStatus === 'published' ? 'selected' : ''}>已完成 (published)</option>
