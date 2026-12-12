@@ -2,7 +2,7 @@
   "id": "009-paper-whale",
   "title": "紙鯨・穿海",
   "subtitle": "從紙的這一面，游到海的另一面。",
-  "description": "山城上方懸著一片海。怕水的紙鯨，試著把尾鰭伸了進去。這段 15 秒的無配音試片，取自《紙鯨》構想中的 01:36–01:51。",
+  "description": "山城上方懸著一片海。怕水的紙鯨，試著把尾鰭伸了進去。新版 15 秒無配音試片，取自《紙鯨》的 01:36–01:51。",
   "status": "draft",
   "featured": false,
   "category": "動畫短片",
@@ -13,17 +13,18 @@
   "renderer": "three",
   "fps": 60,
   "duration": 15,
+  "storyboardDuration": 180,
   "posterTime": 12.9,
   "theme": "cinema-dark",
   "hasVoiceover": false,
   "audio": {
-    "bgm": { "src": "audio/tide.mp3", "volume": 2.4 },
+    "bgm": { "src": "audio/crossing.mp3", "volume": 2.4 },
     "voiceover": null
   },
   "createdAt": "2026-12-12",
   "generation": {
     "model": "Codex",
-    "prompt": "啟動第三階段，製作《紙鯨》的 15 秒穿海鏡頭，驗證動態、3D、美術與聲音設計。",
-    "notes": "三維摺紙鯨、手繪風多層山城、懸海的折射光紋與半圈翻轉運鏡。原創音軌以摺紙三聲、入水與鯨鳴串起動作。字幕可關閉。"
+    "prompt": "重做《紙鯨》15 秒穿海鏡頭，提升動態效果、入水衝擊與聲音的臨場感。",
+    "notes": "尾尖試水、近身破浪、穿過水膜和魚群環繞。原創配樂採用 VSCO 2 CE 的 CC0 樂器取樣，搭配自製紙響、泡沫與鯨歌。字幕可關閉。"
   }
 }

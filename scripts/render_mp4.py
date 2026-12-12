@@ -226,8 +226,11 @@ def make_job(args):
     if not args.fixture and meta["id"] != args.video:
         raise ValueError("影片 ID 與 meta.json 不一致")
     start, scale = args.start, args.scale
-    duration = args.duration if args.duration is not None else meta["duration"] - start
     storyboard = getattr(args, "storyboard", False)
+    if storyboard:
+        # 試映片可以只佔分鏡的一段，依各自的時間軸驗證選段。
+        meta["duration"] = meta.get("storyboardDuration", meta["duration"])
+    duration = args.duration if args.duration is not None else meta["duration"] - start
     if storyboard and not (folder / "storyboard.js").is_file():
         raise ValueError("這支影片沒有提供 storyboard.js 動態分鏡")
     fps = 12 if storyboard else meta.get("fps", 60)

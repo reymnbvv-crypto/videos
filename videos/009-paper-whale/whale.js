@@ -157,28 +157,43 @@ function paperBody(body) {
   });
   // 頂點色三通道分別承載紙面明暗、吸水門檻、入水進度。藍墨優先導水，
   // 將顆粒與經緯紋理加入濕痕邊界，讓暈色在紙面上細碎地往前爬。
+  const water = material.userData.water = { value: new THREE.Vector2() };
   material.onBeforeCompile = shader => {
+    shader.uniforms.uPaper = water;
+    shader.vertexShader = 'attribute float hit; varying float vHit;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHit = hit;');
+    shader.fragmentShader = 'varying float vHit; uniform vec2 uPaper;\n' + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
       float ink = smoothstep(0.02, 0.19, diffuseColor.g - diffuseColor.r);
       float grain = clamp(diffuseColor.r - 0.89, -0.15, 0.10);
       float edge = vColor.g + 0.19 * grain - 0.096 * ink
         + 0.013 * sin(vMapUv.x * 123.0 + 8.0 * sin(vMapUv.y * 43.0));
       float wet = smoothstep(0.0, 0.18, vColor.b - edge + 0.09) * smoothstep(0.0, 0.078, vColor.b);
+      // 序幕同一滴水落在尾扇第三片三角形，以重心座標取得的 UV 為中心。
+      vec2 delta = vMapUv - vec2(0.31103, 0.21545);
+      float stain = 1.3 * length(delta * vec2(1., .78))
+        + 0.006 * sin(45. * atan(delta.y, delta.x) + vMapUv.x * 67.)
+        + grain * 0.17 - ink * 0.036;
+      float drop = vHit * smoothstep(.0, .032, uPaper.x - stain) * smoothstep(.0, .055, uPaper.x);
+      wet = max(wet, drop);
       diffuseColor.rgb *= vColor.r * mix(vec3(1.0), vec3(0.31, 0.79, 1.34), wet);
       diffuseColor.rgb += ink * wet * vec3(0.0, 0.23, 0.31);
+      diffuseColor.rgb *= mix(1., .57 + .12 * wet, drop);
+      diffuseColor.rgb += uPaper.y * ink * vec3(1.42, .98, .38);
     `);
   };
   return material;
 }
 
 // 每片三角形分開保留紙面法線。相鄰三角形共用骨架上的折角，拍尾時接縫仍然密合。
-function facets(parent, material, points, faces) {
+function facets(parent, material, points, faces, hit = false) {
   const geometry = new THREE.BufferGeometry();
   const corners = faces.flatMap(([a, b, c]) => [points[a], points[b], points[c]]);
   const pos = new THREE.Float32BufferAttribute(new Float32Array(corners.length * 3), 3);
   const color = new THREE.Float32BufferAttribute(new Float32Array(corners.length * 3), 3);
   geometry.setAttribute('position', pos);
   geometry.setAttribute('color', color);
+  geometry.setAttribute('hit', new THREE.Float32BufferAttribute(new Float32Array(corners.length).fill(+hit), 1));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(corners.flatMap(p => [p.u, 1 - p.v]), 2));
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
@@ -244,7 +259,7 @@ export function createWhale(env) {
     for (let i = 1; i < points.length; i++) {
       faces.push([0, i, i === points.length - 1 ? 1 : i + 1, [.92, 1, .79, 1.06, .86, .72][i % 6]]);
     }
-    sheets.push(facets(anchor, fins, points, faces));
+    sheets.push(facets(anchor, fins, points, faces, anchor === flaps[1]));
   }
   for (const side of [1, -1]) {
     eyes.push(glassEye(root, side));
@@ -295,11 +310,13 @@ export function createWhale(env) {
     ], .099);
   }
 
-  function pose(t, { stroke = .5, curl = 0, wet = 0, fold = 0 } = {}) {
+  function pose(t, { stroke = .5, curl = 0, wet = 0, fold = 0, blink = 0, flap = 0, drop = 0, ink = 0 } = {}) {
+    skin.userData.water.value.set(0, ink);
+    fins.userData.water.value.set(drop, ink);
     const phase = t * 3.47;
     const strength = (.31 + .69 * stroke) * (1 - .78 * curl);
     const wave = sin(phase);
-    const bend = strength * (.249 * wave + .138 * sin(phase - .9)) - curl * 1.38;
+    const bend = strength * (.249 * wave + .138 * sin(phase - .9)) - curl * 1.38 + flap;
     for (const { i, rib } of ribs) {
       const [x, top, bottom] = sections[i];
       const tail = Math.max(0, -x / 2.24);
@@ -318,8 +335,6 @@ export function createWhale(env) {
           .02 * cos(phase) - .40 * curl, a - .24 * strength * cos(phase) + .83 * curl);
       }
     }
-    const blink = Math.max(0, 1 - Math.min(Math.abs(t - .63), Math.abs(t - 5.39),
-      Math.abs(t - 7.56), Math.abs(t - 12.4)) * 8.8);
     for (let i = 0; i < 2; i++) {
       const side = i ? -1 : 1;
       eyes[i].scale.y = (1 - .92 * blink * blink) * (1 - .135 * curl);
@@ -330,5 +345,5 @@ export function createWhale(env) {
     for (const update of sheets) update(wet);
   }
   pose(0);
-  return { root, pose };
+  return { root, pose, eyes, wings, flukes, flaps };
 }

@@ -1,5 +1,6 @@
 // 懸海的世界座標以鏡頭中央為原點。海在負 Y，倒轉鏡頭後，城在上、魚群在下。
-import { createPRNG, smoothstep, clamp, lerp } from '../../engine/core.js';
+import { createPRNG, rise as smoothstep, pulse, halo } from './art.js';
+import { createSpray } from './spray.js';
 
 const { sin, cos, PI, pow, exp } = Math;
 const TAU = 2 * PI;
@@ -25,7 +26,7 @@ function glow(ctx, x, y, r, rgb, intensity) {
 
 // 將規律波與短波的折射方向累加到光子密度圖，光線交會的地方留下明亮焦散。
 // 在 setup 一次完成；每格只需重投影並依水流改變兩層紋理的相位。
-function caustics() {
+export function caustics() {
   const n = 512, image = surface(n, n), c = image.getContext('2d');
   const pixels = c.createImageData(n, n);
   const density = new Float32Array(n * n);
@@ -60,7 +61,7 @@ function caustics() {
   return image;
 }
 
-function makeSky(rand) {
+export function makeSky(rand) {
   const sky = surface(2360, 1520), ctx = sky.getContext('2d');
   ctx.translate(1180, 760);
   ctx.fillStyle = ramp(ctx.createLinearGradient(0, -460, 0, 445), [
@@ -92,25 +93,22 @@ function makeSky(rand) {
   return sky;
 }
 
-function makeGrain(rand) {
-  const c = surface(288, 288), ctx = c.getContext('2d');
-  const p = ctx.createImageData(c.width, c.height);
-  for (let i = 0; i < p.data.length; i += 4) {
-    const shade = rand() < .5 ? 255 : 0;
-    p.data[i] = p.data[i + 1] = p.data[i + 2] = shade;
-    p.data[i + 3] = rand() * 13;
-  }
-  ctx.putImageData(p, 0, 0);
-  return c;
-}
-
 // 同一條波線同時用於海水遮罩、倒影及穿水前景。尾鰭接觸會激起兩側傳播的波。
-function wave(x, t) {
-  const a = Math.abs(x - 690);
+export function wave(x, t) {
+  const a = Math.abs(x - 248);
   const dt = t - 4.8;
-  const ripple = dt < 0 ? 0 : 19 * exp(-dt * 1.4 - Math.abs(a - dt * 290) / 87)
+  const ripple = dt < 0 ? 0 : 29 * smoothstep(0, .136, dt) * exp(-dt * 1.21 - Math.abs(a - dt * 448) / 100)
     * sin(a * .064 - dt * 19);
-  return 19 * sin(x * .0082 + t * 1.35) + 10 * sin(x * .017 - t * 1.51) +
+  // 低垂的浪腹。高速衝撞時中間被托高，兩側水唇回捲，讓後方浪頭帶走波環。
+  const swell = (1 - smoothstep(3.32, 3.5, t)) * (72 * sin(x * .004 - t * 1.97) +
+    32 * sin(.0026 * x + t * 2) + 7 * cos(.027 * x - 3 * t));
+  const front = Math.abs(x + 73 + 63 * smoothstep(7.07, 7.58, t));
+  const hit = pulse(7.07, 7.45, 7.49, 7.88, t);
+  const width = 101 + 430 * smoothstep(7.05, 7.74, t);
+  const hollow = -155 * exp(-((front / width) ** 2));
+  const crown = (104 + 46 * sin(x * .031 + 8 * t)) * exp(-(((front - width) / 91) ** 2));
+  const pull = 22 * exp(-((a / 96) ** 2)) * pulse(4.53, 4.8, 4.84, 5.12, t);
+  return swell + pull + hit * (hollow + crown) + 19 * sin(x * .0082 + t * 1.35) + 10 * sin(x * .017 - t * 1.51) +
     4.5 * sin(x * .030 + t * 2.27) + 1.2 * sin(x * .1 - 4 * t) + ripple;
 }
 function foamPath(s, t, offset) {
@@ -130,7 +128,7 @@ function water(ctx, t, s, mask, light, flecks, detail) {
     [0, '#051633'], [.43, '#08345a'], [.72, '#086079'], [.88, '#0a8e9a'],
     [.96, '#47c3bc'], [1, '#96ebcc'],
   ]);
-  ctx.fillRect(-extent, -extent, 2 * extent, s + extent + 65);
+  ctx.fillRect(-extent, -extent, 2 * extent, s + extent + 260);
   glow(ctx, 455 - 42 * t, s - 40, 720, '112,243,213', .51);
   glow(ctx, -630, s - 112, 314, '52,183,223', .34);
   // 光束隨折射法線擺動，從海面向深處延伸。
@@ -210,9 +208,12 @@ function unworld(ctx, roll) {
   ctx.translate(-960, -540);
 }
 
-export function createTide(env) {
+export function createTide(stage) {
+  const { env } = stage;
+  const spray = createSpray(stage);
   const rand = createPRNG(902174);
-  const sky = makeSky(rand), light = caustics(), grain = makeGrain(rand);
+  const sky = stage.once('sky', () => makeSky(createPRNG(902174)));
+  const light = stage.once('caustics', caustics);
   const seed = () => ({ x: rand() * 2280, y: rand(), k: rand() * TAU, r: .25 + rand() * 1.62 });
   const flecks = Array.from({ length: 410 }, seed);
   const school = Array.from({ length: 62 }, () => {
@@ -221,8 +222,6 @@ export function createTide(env) {
     f.r *= .73;
     return f;
   });
-  const motes = Array.from({ length: 550 }, seed);
-  const bubbles = Array.from({ length: 135 }, seed);
   const drawBackground = (ctx, t, shot, city) => {
     const { sea, roll, town } = shot;
     const mask = foamPath(sea, t, 0);
@@ -230,30 +229,33 @@ export function createTide(env) {
     world(ctx, roll);
     ctx.fillStyle = '#092d4b';
     ctx.fillRect(-extent, -extent, 2280, 2280);
-    ctx.drawImage(sky, -1180, town - 1060);
+    const focus = pulse(3.45, 4.83, 5.28, 6.45, t);
+    const zoom = 1.08 + .42 * focus + .16 * pulse(6.71, 7.33, 7.55, 8.32, t);
+    const pan = -37 * sin(t * .84) - 330 * focus;
     ctx.save();
-    ctx.translate(0, town);
-    city(ctx, t);
+    ctx.translate(pan, town);
+    ctx.scale(zoom, zoom);
+    ctx.drawImage(sky, -1180, -1060);
+    if (stage.show('city')) city(ctx, t);
     ctx.restore();
-    water(ctx, t, sea, mask, light, flecks, env.target.quality === 'high');
-    fish(ctx, t, sea, school);
-    ctx.clip(mask);
-    unworld(ctx, roll);
-    if (t > 8) for (let i = 0; i < 9; i++) goldfish(ctx, t, i);
+    if (stage.show('water')) {
+      water(ctx, t, sea, mask, light, flecks, stage.detail);
+      ctx.clip(mask);
+      fish(ctx, t, sea, school);
+    }
     ctx.restore();
     return mask;
   };
 
   function composite(ctx, t, shot, mask, hero) {
-    const { sea, roll, x, y } = shot;
-    const detail = env.target.quality === 'high';
+    const { sea, roll } = shot;
     ctx.save();
     world(ctx, roll);
     // 在水線映出被漣漪壓縮的倒影。
     ctx.save();
     ctx.clip(mask);
-    ctx.globalAlpha = .145 * (1 - smoothstep(6.6, 7.75, t));
-    ctx.translate(0, sea * 1.73 - 6);
+    ctx.globalAlpha = (.24 + .20 * shot.tap) * (1 - smoothstep(7.04, 7.55, t));
+    ctx.translate(0, (sea + (shot.setup === 1 ? wave(252, t) : 0)) * 1.73 - 6);
     ctx.scale(1, -.73);
     unworld(ctx, roll);
     ctx.drawImage(hero, 0, 0, 1920, 1080);
@@ -270,8 +272,8 @@ export function createTide(env) {
     ]);
     ctx.fillRect(-extent, -extent, 2280, 2280);
     // 近水線出現一小段折射位移，將水內的輪廓與空氣中的部分分開。
-    if (t > 3.8 && t < 8.45) {
-      ctx.globalAlpha = .33;
+    if (t > 3.8 && t < 8.45 && stage.show('post')) {
+      ctx.globalAlpha = .16;
       ctx.transform(1, 0, .016, 1, 10 * sin(t * 6), -6);
       unworld(ctx, roll);
       ctx.drawImage(hero, 0, 0, 1920, 1080);
@@ -284,100 +286,11 @@ export function createTide(env) {
       ctx.lineWidth = w;
       ctx.stroke(d ? foamPath(sea, t, d) : mask);
     }
-    // 尾鰭初碰與入水時，在水面繪製透視波環及成串的飛沫。
-    for (const [at, cx] of [[4.8, 690], [6.96, -343], [7.55, -140]]) {
-      const dt = t - at;
-      if (dt <= 0 || dt > 1.88) continue;
-      const cy = sea + wave(cx, t);
-      ctx.save();
-      ctx.globalAlpha = pow(1 - dt / 1.88, 1.45);
-      ctx.strokeStyle = '#fffde5';
-      for (let i = 0; i < 3; i++) {
-        const radius = dt * (340 - 60 * i);
-        ctx.lineWidth = 3.5 - i;
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, radius, radius * .135, 0, 0, TAU);
-        ctx.stroke();
-      }
-      ctx.fillStyle = '#edfff7';
-      for (const { x: a, y: b, k, r } of bubbles) {
-        const dx = (a / 1140 - 1) * 550 * dt;
-        const dy = (45 + b * 385) * dt - 470 * dt * dt;
-        if (dy < 0) continue;
-        ctx.beginPath();
-        ctx.ellipse(cx + dx, cy + dy, r * 1.5, r * 3.3, k, 0, TAU);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
+    spray.launch(ctx, t, shot, wave);
     ctx.restore();
-
-    // 鏡頭自身掠過界面時被一層水膜罩住，再由邊緣退開。
-    const wash = smoothstep(7.3, 7.55, t) - smoothstep(7.55, 8.14, t);
-    if (wash > 0) {
-      ctx.save();
-      ctx.globalAlpha = wash * .52;
-      ctx.translate(-230 * t, t * 80);
-      ctx.scale(5.45, 3.4);
-      ctx.fillStyle = ctx.createPattern(light, 'repeat');
-      ctx.fillRect(0, -400, 900, 800);
-      ctx.restore();
-      glow(ctx, 725, 580, 1260, '189,255,236', wash * .46);
-    }
-
-    // 浮游光點和擦過鏡頭的失焦碎屑。
-    ctx.save();
-    for (let i = 0; i < motes.length; i += detail ? 1 : 2) {
-      const f = motes[i], a = f.k + t;
-      const u = wrap(f.x + sin(a) * 12 - t * f.r * 38, 2180) - 130;
-      const v = wrap(1210 * f.y - t * (20 + f.r * 10) + 14 * sin(a * .7), 1210) - 65;
-      ctx.globalAlpha = (.3 + .3 * sin(a * 1.72)) * (i % 31 ? .88 : .2);
-      ctx.fillStyle = i % 3 ? '#fff1ba' : '#d3ffff';
-      ctx.beginPath();
-      ctx.arc(u, v, i % 31 ? f.r * 1.07 : f.r * 11, 0, TAU);
-      ctx.fill();
-    }
-    ctx.restore();
-    if (t > 6.72) {
-      for (const { x: a, y: b, k, r } of bubbles) {
-        const dt = t - (6.72 + pow(b, 2) * 6.8);
-        if (dt <= 0 || dt > 3.3) continue;
-        const born = t - dt;
-        const burst = 1 - smoothstep(7.7, 8.7, born);
-        const drift = a / 1140 - 1;
-        const u = lerp(x - 260, 920, burst) + drift * (130 + burst * 346 + dt * 490)
-          - dt * 180 + 32 * sin(dt * 5 + k);
-        const v = lerp(y + 35, 520, burst) + (k - PI) * (28 + burst * 66) -
-          (86 + 68 * r + burst * 47) * dt;
-        const size = (3.5 + burst * 6.8) * pow(r, 1.85) * (.63 + dt * .55);
-        ctx.save();
-        ctx.translate(u, v);
-        ctx.scale(1, .93 + .13 * sin(k + dt * 7));
-        ctx.globalAlpha = clamp(dt * 6) * (1 - smoothstep(1, 2.8, dt)) * .78;
-        ctx.strokeStyle = '#bcfff4a0';
-        ctx.lineWidth = Math.min(1.6, size * .15);
-        ctx.beginPath();
-        ctx.arc(0, 0, size, 0, TAU);
-        ctx.stroke();
-        ctx.strokeStyle = '#eeffff';
-        ctx.lineWidth = size * .17;
-        ctx.beginPath();
-        ctx.arc(0, 0, .84 * size, 3.78, 4.78);
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-
-    ctx.save();
-    const vignette = ctx.createRadialGradient(960, 490, 322, 960, 490, 1140);
-    ctx.fillStyle = ramp(vignette, [[0, '#041a3100'], [.66, '#07133029'], [1, '#03081e97']]);
-    ctx.fillRect(0, 0, 1920, 1080);
-    if (detail) {
-      ctx.fillStyle = ctx.createPattern(grain, 'repeat');
-      ctx.fillRect(0, 0, 1920, 1080);
-    }
-    ctx.restore();
+    halo(ctx, ...shot.axis, 515, '#76ffef', .23 * pulse(7.14, 7.51, 7.57, 7.93, t));
   }
+
   // 焦散只落在紙面上，受光強度跟隨入水深度。
   function illuminate(ctx, t) {
     if (t <= 6.9 || env.target.quality !== 'high') return;
@@ -390,53 +303,5 @@ export function createTide(env) {
     ctx.fillRect(-1700, -800, 4500, 3200);
     ctx.restore();
   }
-  return { drawBackground, composite, illuminate };
-}
-
-// 金魚的背、腹和尾扇共用同一條脊線。前端領游，尾尖以落後半拍的波動推進。
-// 群體的游向先跟隨水面轉折，隨後在鯨魚背後匯合。
-function goldfish(ctx, t, i) {
-  const k = i * 2.399;
-  const z = .63 + .29 * cos(k) + .09 * sin(t * 2 + k);
-  const age = t - 8.32 - .35 * i;
-  const a = Math.max(0, age);
-  const x = -125 + 140 * a + 185 * sin(.39 * a) + 68 * cos(k) + 49 * sin(k + t * .9);
-  if (x < -126 || age < 0) return;
-  const y = 684 + 135 * cos(k) + 110 * sin(.96 * a + 1.25) + 32 * sin(t * 2.4 + k) + 25 * cos(k * 5);
-  const heading = .49 * cos(.96 * a + 1.25) + .19 * cos(t * 2.4 + k);
-  const beat = t * (6.8 - z * .8) + k;
-  const flick = .7 + .26 * sin(beat);
-  const body = 1.6 * sin(beat - 1.1);
-  const tip = -34 - flick * 39;
-  const pitch = 9 * cos(beat - 1.4);
-  const colors = i % 3 === 1 ?
-    ['#ffe7a0', '#df9a3a', '#ffcf62', '#fff6c6'] :
-    ['#ffb756', '#bd392a', '#fa592d', '#ffe59d'];
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(heading);
-  ctx.scale(z, z);
-  ctx.globalAlpha = (.58 + .42 * z) * smoothstep(0, .35, age);
-  const shard = (color, ax, ay, bx, by, cx, cy) => {
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(bx, by);
-    ctx.lineTo(cx, cy);
-    ctx.fillStyle = color;
-    ctx.fill();
-  };
-  shard(colors[1], -14, body, tip - 5, pitch + 24, -42, pitch * .7);
-  shard(colors[2], -14, body, tip, pitch - 21, -34, pitch + 6);
-  shard(colors[0], -14, body, tip, pitch - 21, -37, pitch - 5);
-  shard(colors[0], -18, -7, -20, -24, 13, -11);
-  shard(colors[2], -32, body, 12, -16, 41, 1);
-  shard(colors[1], -32, body, 41, 1, 8, 15);
-  shard(colors[0], 12, -16, 41, 1, 6, body);
-  shard(colors[3], 6, body, 41, 1, 8, 15);
-  shard(colors[0], 6, body, -19, 16 * flick, -5, 8);
-  ctx.fillStyle = '#14334a';
-  ctx.beginPath();
-  ctx.arc(24, -3, 2.35, 0, TAU);
-  ctx.fill();
-  ctx.restore();
+  return { drawBackground, composite, illuminate, passage: spray.passage };
 }

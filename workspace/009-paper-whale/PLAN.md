@@ -22,7 +22,8 @@
 
 ## 3. 外部素材清點
 
-目前無。提案採原創模型、程序材質與合成聲音。
+- 全片模型、印刷紙紋、畫面、樂曲與音效由程式製作。配樂使用 [VS Chamber Orchestra Community Edition](https://github.com/sgossner/VSCO-2-CE) 的 148 份 CC0 1.0 樂器取樣。Sam Gossner、Simon Dalzell 錄音，Elan Hickler / Soundemote 剪輯。
+- 來源版本、音域和 Git blob 雜湊列於 [instruments.json](../../videos/009-paper-whale/audio/instruments.json)。樂器原檔僅在離線製樂時下載至 `renders/instruments/`，網頁只需同源成品音訊。
 
 ## 4. 分鏡與聲音草案
 
@@ -86,7 +87,7 @@ python3 scripts/verify_paper_whale.py --clip renders/Paper-Whale-Crossing-1080p6
 
 ## 7. 第四至六階段製作紀錄
 
-2026-12-12　開始全片。沿用 `009-paper-whale` 路由，重做 01:36–01:51 的穿海鏡頭及聲音，試片基準可查 `020d84d`。本次交付全片、製作指南、同步幕後與 AI 導演文件。驗證完成推送遠端 main，保留本工作區直到使用者驗收。
+2026-12-12　開始全片。沿用 `009-paper-whale` 路由，重做 01:36–01:51 的穿海鏡頭及聲音，試片基準可查 `020d84d`。本次交付全片、製作指南、同步幕後與 AI 導演文件。依使用者後續指示，里程碑驗證完畢即可推送遠端 main，保留本工作區直到使用者驗收。
 
 - [x] 第四階段。鎖定 180 秒的分鏡和色彩設計，產生可播放的無聲動態分鏡，檢查怕水、金魚困境、爭取降雨及最後回應。
 - [ ] 第五階段。完成三維表演、山城場景、變形、雨幕、配樂、音效、聲音字幕和 1080p60 MP4。保留同時間軸的音樂、環境、動作三份分軌。
@@ -97,4 +98,12 @@ python3 scripts/verify_paper_whale.py --clip renders/Paper-Whale-Crossing-1080p6
 - 使用者指出 15 秒試片的衝擊力與聲效仍不足。複看原版，0–6.5 秒主角一直佔近似的畫幅。7.55 秒前，海面只像一條線，撞擊後很少遮擋。原試片解碼後，7.35–7.55 秒的立體聲 RMS 為 −16.5 dBFS，7.55–7.74 秒為 −13.4 dBFS，9.5–11 秒的樂隊又到 −13.2 dBFS。水聲的存在感比預期短。
 - 動態分鏡將同一段改為遠景推近、尾鰭特寫、近身跟隨穿越和水下翻滾。保留尾尖接觸 100.8 秒、鏡頭入水 103.55 秒。新版須把浪壁、破水形變與近鏡飛沫做出深度，穿越前拉開動態，能聽見由空氣到水下再到鯨歌的距離變化。
 - 30 個鏡頭共用 [shots.js](../../videos/009-paper-whale/shots.js)。先用 [storyboard.js](../../videos/009-paper-whale/storyboard.js) 畫出動作和配色，無聲檢查時修正水中倒影溢出和遠景的視差。2.1 秒有水珠，35.55 秒有金魚濺水，100.8 秒紙鯨決定接觸水。155 秒後回到同一座池，169 秒後以同一把傘接住雨。
-- 第四階段匯出 `renders/Paper-Whale-Animatic.mp4`，1280 × 720、12 fps、2,160 格。以 `ffprobe` 核對完整 180 秒，無音軌。待正式片長登錄後可加 `--storyboard --scale 0.666667` 直接重製。
+- 第四階段匯出 `renders/Paper-Whale-Animatic.mp4`，1280 × 720、12 fps、2,160 格。以 `ffprobe` 核對完整 180 秒，無音軌。加 `--storyboard --scale 0.666667` 可直接重製。
+
+### 第五階段里程碑一　新版穿海預映
+
+- 4.80 秒尾尖觸水，7.095 秒吻端破水，7.55 秒鏡頭越過水線。跟隨式近鏡、三維魚群軌道、分層浪冠、反射和 GLSL 水膜折射使用同一條波形。劇院以獨立預映時間播放，分鏡以完整 180 秒匯出。
+- 原版和新版以相同音量口徑取兩個時窗。7.35–7.55 到 7.55–7.74 秒的立體聲 RMS 落差由約 3.1 dB 增至 16.3 dB。以低頻壓力、短促破水聲和入水後悶掉的高頻區隔介質，接入原創鯨歌與弦樂。
+- 本機交付 `renders/Paper-Whale-Crossing-v2-1080p60.mp4`，獨立版加約 0.58 秒淡出。H.264、15 秒、900 格，逐格最大 PTS 偏差 0.0003 ms。48 kHz 立體聲 AAC，解碼取樣峰值 −1.59／−1.67 dBFS。劇院以同一首混音的 MP3 搭配兩個即時接觸音播放。
+- `scripts/verify.py --video 009-paper-whale`、`scripts/verify_paper_whale.py --clip renders/Paper-Whale-Crossing-v2-1080p60.mp4`、`scripts/verify_render_mp4.py` 通過。三種預覽模式回拖像素一致，原生暖機後九格連回讀平均 428.1 ms，同時執行多項驗證。播放流暢度以獨立算圖的 MP4 為準。
+- 重製需 Python、NumPy、SciPy、curl、FFmpeg。先跑 `python3 videos/009-paper-whale/audio/orchestra.py` 準備取樣，再跑 `python3 videos/009-paper-whale/audio/compose.py --crossing`。重製 WAV 的 SHA-256 與預映母帶相同。
