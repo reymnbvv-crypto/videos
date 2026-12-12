@@ -162,6 +162,8 @@ videos/
 
 ## 開發與自動化驗證指令
 
+跨版本比較請參閱 [Studio 2.0 架構盤點與效能基準](docs/BENCHMARK.md)。效能測試使用獨立的 Chromium 分頁與本機字型，匯出完成後會解碼核對影格及音訊。若只想量測播放、混音與 WebGL 合成，可加上 `--skip-export`。
+
 ```bash
 # 語法檢查所有 JavaScript 與 Python 模組
 node --check engine/*.js app/*.js videos/*/*.js
@@ -172,6 +174,10 @@ python3 scripts/verify.py --all --screenshot-dir /tmp/codereel-qa
 
 # 以 Chromium 和 FFmpeg 驗證逐格與即時匯出，含取消重試及無音軌輸出
 python3 scripts/verify_export.py
+
+# 量測全片庫，或用既有長片測試 180 秒原生解析度連續匯出
+python3 scripts/benchmark.py --output run.json
+python3 scripts/benchmark.py --video 006-climate-hygiene --stress --output long-run.json
 
 # 僅快速驗證單支新製作或剛修改的影片
 python3 scripts/verify.py --video 005-media-bgm-showcase
