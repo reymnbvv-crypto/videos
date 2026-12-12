@@ -248,9 +248,11 @@ export function applyCamera(ctx, width, height, { x = 0, y = 0, zoom = 1, rotate
 
 export function formatTimecode(seconds, fps = 60) {
   const safe = Math.max(0, Number(seconds) || 0);
-  const mins = Math.floor(safe / 60);
-  const secs = Math.floor(safe % 60);
-  const centis = Math.floor((safe % 1) * 100);
+  // 先換成整數百分秒。先取小數部分會把 4.80 這類精確的音效點顯示成 4.79。
+  const total = Math.floor(safe * 100 + 1e-9);
+  const mins = Math.floor(total / 6000);
+  const secs = Math.floor(total / 100) % 60;
+  const centis = total % 100;
   const frame = Math.round(safe * fps);
   const mm = String(mins).padStart(2, '0');
   const ss = String(secs).padStart(2, '0');
