@@ -20,6 +20,7 @@ from tempfile import TemporaryDirectory
 
 from playwright.async_api import async_playwright
 
+from frame_cache import FrameCache
 from verify import CHROME_PATH, MANIFEST_PATH, REPO_ROOT, QuietHandler
 
 
@@ -63,12 +64,13 @@ SETUP = """async ({baseUrl, meta, subtitles, width, height, start, frames, burn,
             await send('audio', i / 48000, chunk);
         }
     };
-    window.writeVideo = async () => {
+    window.writeVideo = async range => {
         await document.fonts.ready;
-        for (let i = 0; i < frames; i++) {
-            const t = start + i / meta.fps;
+        const first = range?.first ?? 0, count = range?.count ?? frames;
+        for (let i = 0; i < count; i++) {
+            const t = start + (first + i) / meta.fps;
             session.paint(ctx, t, burn ? 'auto' : 'off');
-            if (ctx.isContextLost()) throw new Error('畫布已失效，停止於第 ' + i + ' 格');
+            if (ctx.isContextLost()) throw new Error('畫布已失效，停止於第 ' + (first + i) + ' 格');
             await send('video', i, ctx.getImageData(0, 0, width, height).data);
         }
     };
@@ -82,6 +84,11 @@ class RenderHandler(QuietHandler):
 
     def do_GET(self):
         if self.path != "/":
+            files = self.server.files
+            if files is not None:
+                file = Path(self.translate_path(self.path)).resolve()
+                if file.is_file():
+                    files.add(file)
             return super().do_GET()
         html = b'<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,">'
         self.send_response(200)
@@ -115,6 +122,7 @@ async def render_page(*, gl_egl=False):
         server.origin = f"http://127.0.0.1:{server.server_port}"
         server.sink = "/render-" + secrets.token_hex(16)
         server.cancelled = False
+        server.files = None
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             async with async_playwright() as playwright:
@@ -158,8 +166,9 @@ async def transfer(page, server, track, target, total, block, params=None):
             last_report = now
             rate = (index + 1) / max(now - started, 0.001)
             remain = (total // block - index - 1) / rate
-            estimate = f" · 約剩 {remain:.0f} 秒" if received < total else " · 正在封裝"
-            print(f"  已傳送 {index + 1} / {total // block} 格 · 平均 {rate:.2f} 格/秒{estimate}", flush=True)
+            estimate = f" · 約剩 {remain:.0f} 秒" if received < total else ""
+            offset = params["first"] if params else 0
+            print(f"  已傳送 {offset + index + 1} / {offset + total // block} 格 · 平均 {rate:.2f} 格/秒{estimate}", flush=True)
 
     server.receive = receive
     try:
@@ -171,20 +180,33 @@ async def transfer(page, server, track, target, total, block, params=None):
         raise RuntimeError(f"{track} 資料不完整，預期 {total} 位元組，實際 {received}")
 
 
-async def encode(page, server, job, audio, path):
+async def encode(page, server, job, audio, path, cache=None, crf=16):
     w, h, fps = job["width"], job["height"], job["meta"]["fps"]
-    command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-xerror",
-               "-f", "rawvideo", "-pixel_format", "rgba", "-video_size", f"{w}x{h}",
-               "-framerate", str(fps), "-i", "pipe:0"]
+    command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-xerror"]
+    if cache:
+        gaps = await asyncio.to_thread(lambda: list(cache.gaps()))
+        missing = sum(count for _, count in gaps)
+        print(f"  快取 {cache.folder.relative_to(REPO_ROOT)} · 可沿用 {cache.frames - missing} 格", flush=True)
+        for first, count in gaps:
+            cache.index = first
+            await transfer(page, server, "video", cache, w * h * 4 * count, w * h * 4,
+                           {"first": first, "count": count})
+        command += ["-f", "image2", "-framerate", str(fps), "-start_number", "0",
+                    "-i", str(cache.folder / "%06d.png")]
+        print("  從無損 PNG 序列編碼…", flush=True)
+    else:
+        command += ["-f", "rawvideo", "-pixel_format", "rgba", "-video_size", f"{w}x{h}",
+                    "-framerate", str(fps), "-i", "pipe:0"]
     if audio:
         command += ["-f", "f32le", "-ar", "48000", "-ac", "2", "-i", str(audio),
                     "-c:a", "aac", "-b:a", "192k"]
-    command += ["-c:v", "libx264", "-preset", "medium", "-crf", "16", "-fps_mode", "passthrough",
+    command += ["-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-fps_mode", "passthrough",
                 "-vf", "scale=out_color_matrix=bt709", "-pix_fmt", "yuv420p", "-colorspace", "bt709",
                 "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", str(path)]
     with subprocess.Popen(command, stdin=subprocess.PIPE) as process:
         try:
-            await transfer(page, server, "video", process.stdin, w * h * 4 * job["frames"], w * h * 4)
+            if not cache:
+                await transfer(page, server, "video", process.stdin, w * h * 4 * job["frames"], w * h * 4)
             process.stdin.close()
             if await asyncio.to_thread(process.wait) != 0:
                 raise RuntimeError("FFmpeg 編碼失敗")
@@ -272,7 +294,16 @@ async def render(args):
         path = Path(tmp, "render.mp4")
         audio = None
         async with render_page(gl_egl=getattr(args, "gl_egl", False)) as (page, server):
+            cache = None
+            if getattr(args, "frame_cache", None):
+                server.files = set()
             await page.evaluate(SETUP, {**job, "sink": server.sink})
+            if server.files is not None:
+                # 設定、解碼完成後凍結資產清單。音訊仍依每次的內容從零開始混合。
+                files = server.files
+                server.files = None
+                cache = FrameCache(args.frame_cache, job, files, SETUP,
+                                   page.context.browser.version, getattr(args, "gl_egl", False))
             if not args.no_audio and not job["storyboard"]:
                 print("  混合 48 kHz 雙聲道音訊…", flush=True)
                 audio = Path(tmp, "audio.f32le")
@@ -280,7 +311,7 @@ async def render(args):
                 with audio.open("wb") as file:
                     await transfer(page, server, "audio", file, samples * 8, 48000 * 8,
                                    {"offset": round(args.start * 48000), "samples": samples})
-            await encode(page, server, job, audio, path)
+            await encode(page, server, job, audio, path, cache, getattr(args, "crf", 16))
         await asyncio.to_thread(check_output, path, job, duration if audio else None)
         path.replace(output)
     print(f"完成並驗證 {output}")
@@ -296,6 +327,9 @@ def main():
     parser.add_argument("--start", type=float, default=0, help="起始秒數，預設 0")
     parser.add_argument("--duration", type=float, help="選段長度（秒），預設到片尾")
     parser.add_argument("--scale", type=float, default=1, help="輸出尺寸倍率，預設 1，寬高取最近偶數")
+    parser.add_argument("--frame-cache", type=Path, help="續算用的無損 PNG 資料夾，限 renders 下的子目錄")
+    parser.add_argument("--crf", type=int, choices=range(52), default=16, metavar="0–51",
+                        help="H.264 固定品質參數，愈小品質愈高，預設 16")
     parser.add_argument("--gl-egl", action="store_true", help="選用本機 EGL 後端離線算圖，需已安裝相容驅動")
     parser.add_argument("--storyboard", action="store_true", help="改繪同目錄的 storyboard.js，12 fps 無聲無字幕")
     parser.add_argument("--no-audio", action="store_true", help="省略混音與 AAC 音軌")

@@ -54,6 +54,48 @@ def check_cancel(output):
     assert output.read_bytes() == original and not list(output.parent.glob(".codereel-*"))
 
 
+def check_resume(output, reference):
+    original = output.read_bytes()
+    root = REPO_ROOT / "renders"
+    root.mkdir(exist_ok=True)
+    with TemporaryDirectory(dir=root) as tmp:
+        cache = Path(tmp) / "frames"
+        args = ["--fixture", "--start", "2.4", "--duration", "0.375", "--frame-cache", str(cache)]
+        with subprocess.Popen([sys.executable, "scripts/render_mp4.py", "--output", str(output),
+                               "--scale", "0.25", *args], cwd=REPO_ROOT) as process:
+            try:
+                for _ in range(4000):
+                    if list(cache.glob("*/000001.png")):
+                        break
+                    assert process.poll() is None
+                    time.sleep(0.01)
+                else:
+                    raise TimeoutError("未寫入快取")
+                process.send_signal(signal.SIGINT)
+                assert process.wait(timeout=15) != 0
+            finally:
+                if process.poll() is None:
+                    process.kill()
+        first = next(cache.glob("*/000000.png"))
+        saved = first.stat().st_mtime_ns
+        assert output.read_bytes() == original and not list(output.parent.glob(".codereel-*"))
+        assert render(output, args, (9, 24), True) == reference
+        assert len(list(cache.glob("*/*.png"))) == 9 and first.stat().st_mtime_ns == saved
+
+        # 刻意模擬中間一格截斷，另一格錯置，檢查兩段缺口與後續影格的時間。
+        lost = first.with_name("000002.png")
+        misplaced = first.with_name("000006.png")
+        lost.write_bytes(lost.read_bytes()[:51])
+        misplaced.write_bytes(first.read_bytes())
+        last = first.with_name("000008.png")
+        untouched = last.stat().st_mtime_ns
+        assert render(output, args + ["--no-audio"], (9, 24), False) == reference
+        assert last.stat().st_mtime_ns == untouched and first.stat().st_mtime_ns == saved
+        changed = args + ["--no-subtitles", "--no-audio", "--crf", "14"]
+        render(output, changed, (9, 24), False)
+        assert len(list(cache.glob("*/000000.png"))) == 2
+
+
 def main():
     with TemporaryDirectory(dir=REPO_ROOT) as tmp:
         path = Path(tmp, "clip.mp4")
@@ -75,6 +117,8 @@ def main():
         assert sum(abs(a - b) for a, b in zip(draft[:size], draft[-size:])) > size
         print("12 fps 動態分鏡依原片時間選段，無聲、無燒錄字幕")
 
+        check_resume(path, orbit)
+        print("中止後從 PNG 續算、偵測截斷及錯置、補格不重畫、設定分離通過")
         check_cancel(path)
         print("取消算圖後保留原檔並清理暫存通過")
 
