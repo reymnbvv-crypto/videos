@@ -21,6 +21,8 @@ CHECK = """async ()=>{
    groups.push(m);
  });
  function cells(g){
+   // 尾旗與鳥翼每格重寫頂點，空間分盒會過期。動態網格通過包圍球後檢查全部三角面。
+   if(g.attributes.position.usage===T.DynamicDrawUsage)return [[null,0,g.index.count]];
    if(bounds.has(g))return bounds.get(g);
    const boxes=[],idx=g.index.array,p=g.attributes.position;
    for(let i=0;i<idx.length;i+=288){
@@ -51,7 +53,7 @@ CHECK = """async ()=>{
      const max=d*inverse.getMaxScaleOnAxis();
      const idx=g.index.array,p=g.attributes.position;
      for(const [box,start,end] of cells(g)){
-       if(box.distanceToPoint(local)>max)continue;
+       if(box&&box.distanceToPoint(local)>max)continue;
        for(let i=start;i<end;i+=3){
          triangle.a.fromBufferAttribute(p,idx[i]).applyMatrix4(M);
          triangle.b.fromBufferAttribute(p,idx[i+1]).applyMatrix4(M);

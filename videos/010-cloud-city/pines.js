@@ -1,11 +1,11 @@
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { fbm,noise } from './erosion.js?v=1ad9f0be2a08';
-import { air } from './daylight.js?v=1ad9f0be2a08';
-import { flight } from './flight.js?v=1ad9f0be2a08';
-import { roomForTree } from './karst.js?v=1ad9f0be2a08';
-import { tide } from './layout.js?v=1ad9f0be2a08';
-import { Block } from './masonry.js?v=1ad9f0be2a08';
+import { fbm,noise } from './erosion.js?v=5b0028bcc2bb';
+import { air } from './daylight.js?v=5b0028bcc2bb';
+import { flight } from './flight.js?v=5b0028bcc2bb';
+import { roomForTree } from './karst.js?v=5b0028bcc2bb';
+import { tide } from './layout.js?v=5b0028bcc2bb';
+import { Block } from './masonry.js?v=5b0028bcc2bb';
 
 const tau=2*Math.PI;
 const metreSamples=Array.from({length:217},(_,i)=>flight(i/4));
@@ -45,6 +45,10 @@ function leafBook(){
     ctx.save();ctx.translate((i%4)*size,Math.floor(i/4)*size);
     ctx.beginPath();ctx.rect(6,5,size-12,size-12);ctx.clip();
     const broad=i>=5;
+    // 預留針葉末端與邊角，過濾後的相鄰圖塊亦不會切平樹冠。
+    ctx.translate(224,443);
+    ctx.scale(i===7?.946:broad?.712:.768,i===7?.978:broad?.805:.88);
+    ctx.translate(-224,-443);
     const drift=i<3?(r()-.5)*81:(r()-.5)*26;
     const height=i===7?67:392;
     const mid=(t)=>221+drift*t+4*Math.sin(i+t*11);
@@ -106,7 +110,8 @@ void main() {
   #endif
   vec3 v=normalize(cameraPosition-land);
   float spot=shadow(land,vec3(0.,1.,0.))*cloudShade(land);
-  float depth=frag.g;
+  // 在縮小後的邊緣恢復針葉亮度，避免透明的底色留下黑邊。
+  float depth=clamp(frag.g/max(.41,.13+frag.a*.87),.087,.94);
   vec3 c=tint*(depth*.93+.14);
   vec3 day=vec3(.25,.34,.42)*(.5+.74*depth);
   float back=pow(sat(dot(-v,sun)),3.);
@@ -129,7 +134,7 @@ class Grove {
     const species=r(),index=species<.65?Math.floor(r()*5):5+Math.floor(2*r());
     const f=.79+r()*.79;
     const col=(index<5?[.063,.155,.065]:[.161,.27,.074]).map((c,i)=>c*f*(i===0?.8+r()*.37:1));
-    const w=h*(.68+.42*r()),yaw=(r()-.5)*2.07;
+    const w=h*(.903+.543*r()),yaw=(r()-.5)*2.91;
     if(species>.93) {col[0]*=1.73;col[1]*=.61;col[2]*=.55;}
     this.card(x,y-.082*h,z,w,h,yaw,index,col);
     if(detail!==0)this.card(x,y-.089*h,z,w*.87,h*.97,yaw+1.57,index,col);
@@ -144,20 +149,32 @@ class Grove {
 
 // 靠近機位處再加實體樹幹和分層斜生枝。樹冠之間保留空隙，飛過時可以透視林下。
 function pine(trunks,grove,x,y,z,h,r) {
-  const dir=tau*r(),lean=r()*.31;
-  const f=.66+r()*.52;
-  const col=[.086*f,.149*f,.071*f];
-  const axis=u=>[x+h*lean*u*Math.sin(dir+u*.6),y+(u-.092)*h,z+h*lean*u*Math.cos(dir)];
+  const dir=tau*r(),lean=.084+r()*.259;
+  const f=.66+r()*.52,bend=.3+r()*.92;
+  const axis=u=>[x+h*lean*(u*Math.sin(dir+u*bend)+.032*Math.sin(u*12)),y+(u-.103)*h,
+    z+h*lean*(u*Math.cos(dir+u*bend)+.043*Math.cos(u*13))];
   trunks.mode=8;
-  for(let i=0;i<10;i++)trunks.beam(axis(i/10),axis((i+1)/10),h*(.033-.0029*i),h*(.033-.003*i),0x554030);
-  for(let i=0;i<23;i++) {
-    const u=.27+.74*i/23,w=(.36+.64*r())*h*(.08+.31*(1-u));
-    const theta=dir+2.4*i, base=axis(u);
-    const dx=Math.cos(theta)*w, dz=Math.sin(theta)*w;
-    const h1=(r()-.3)*h*.08;
-    const outer=[base[0]+dx,base[1]+h1,base[2]+dz];
-    trunks.beam(base,outer,h*.009,h*.012,0x57493c);
-    for(let k=0;k<3;k++) grove.card(outer[0]-dx*.135,outer[1]-.57*w,outer[2]-dz*.15,w*2.2,w*1.34,theta+k*2.1,7,col);
+  const cell=(a,b,w,c=0x604632)=>trunks.beam(a,b,h*w,h*w*1.2,c);
+  for(let i=0;i<11;i++)cell(axis(i/11),axis((i+1)/11),.041-.0033*i,0x49382b);
+  // 主枝向遠處探出再上挑。末梢分叉成錯落的扁平葉盤，空隙露出細枝。
+  const side=r()>.47?-1:1,n=11+Math.floor(5*r());
+  for(let i=0;i<n;i++) {
+    const u=.31+.689*(i+.37*r())/n,angle=dir+side*i*2.394+r()*.49;
+    const w=h*(.61+.38*r())*(.105+.326*(1-u));
+    const base=axis(u),drop=(r()-.73)*.126*h;
+    const p=(s,a,dh)=>[base[0]+w*Math.cos(a)*s,base[1]+drop*s+dh,base[2]+w*Math.sin(a)*s];
+    const join=p(.506,angle,-.029*h),tip=p(.971,angle+.137,.074*h);
+    cell(base,join,.018-.007*u);
+    cell(join,tip,.0097);
+    for(let j=0;j<4;j++){
+      const a=angle+(j-1.5)*.35,L=.553+.42*r();
+      const q=p(L,a,(.02+.109*r())*h);
+      const length=w*(.59+.38*r());
+      if(j<3)cell(join,q,.0054);
+      const k=f*(.74+.34*u)*(.77+.37*r());
+      const col=[.063*k,.151*k,.058*k];
+      for(let l=0;l<2;l++)grove.card(q[0],q[1]-length*.403,q[2],length*1.22,length*.91,a+l*1.52,7,col,.073*length);
+    }
   }
 }
 
@@ -165,23 +182,23 @@ export function forest(parcels,world,light,fine,gardens=[]) {
   const map=leafBook();
   const material=light.build(pineVertex,pineFragment,{uniforms:{...light.uniforms,canopy:{value:map}},vertexColors:true,
     alphaToCoverage:true,side:T.DoubleSide});
-  const trees=new T.Group(),trunks=new Block();
+  const trees=new T.Group();
   const pt=new T.Vector3(),tri=new T.Triangle(),normal=new T.Vector3();
   for(const {mesh,key,anchor} of parcels){
     const [cx,yTop,cz,rx,rz]=anchor;
     const close=clearance(cx,yTop,cz);
     if(close>1950)continue;
-    const grove=new Grove();
+    const grove=new Grove(),trunks=new Block();
     const {attributes:{position:pos},index:{array:index}}=mesh.geometry;
     const r=createPRNG(1003+key);
     const terrain=key<300;
-    const density=(!fine?.52:1)*(close<360?.061:close<950?.031:.011);
+    const density=(!fine?.51:1)*(close<360?.043:close<950?.0247:.0081);
     for(let i=0;i<index.length;i+=3) {
       tri.a.fromBufferAttribute(pos,index[i]);
       tri.b.fromBufferAttribute(pos,index[i+1]);
       tri.c.fromBufferAttribute(pos,index[i+2]);
       tri.getNormal(normal);
-      if(normal.y<-.11 || tri.a.y<tide)continue;
+      if(normal.y<.064 || tri.a.y<tide)continue;
       const slope=normal.y;
       const n=Math.min(35,Math.floor(tri.getArea()*density*(.074+1.02*Math.max(0,slope))*(terrain?1:key>=400?.85:.23)+r()));
       for(let j=0;j<n;j++){
@@ -192,14 +209,26 @@ export function forest(parcels,world,light,fine,gardens=[]) {
         const moisture=fbm(.013*x+.003*y,.018*z,3);
         if(moisture+Math.max(0,slope)<-.23)continue;
         if(slope<.21&&moisture<.1&&noise(x*.07+y*.024,z*.05)<.28)continue;
-        const h=(5.9+12.7*r()**2+1.4*noise(.25*x,.25*z))*(.6+.52*Math.max(0,slope))*(1+.19*moisture);
+        const h=(4.9+13.8*r()**2+1.4*noise(.25*x,.25*z))*(.491+.648*slope)*(1+.19*moisture);
         const d=close<Math.max(rx,rz)*1.25+190 && Math.abs(x)<340?clearance(x,y,z):close;
         if(d<h+7||!roomForTree(x,y,z,h))continue;
-        if(d<112&&h>9.4&&fine&&r()<.37)pine(trunks,grove,x,y,z,h,r);
-        else grove.plant(x,y,z,h,r,d<418?1:0);
+        if(d<122&&h>8.21&&fine&&r()<.55)pine(trunks,grove,x,y,z,h,r);
+        else if(slope<.287){
+          const hue=r();
+          const col=[.057+hue*.097,.173+hue*.041,.056];
+          for(let k=0;k<3;k++){
+            const spread=h*(1.391-.163*k);
+            const rise=h*(.73+r()*.674);
+            const ux=x+h*.147*k*normal.x,uz=z+h*.139*k*normal.z;
+            grove.card(ux,y-h*(.278+.105*k),uz,spread,rise,1.047*k+moisture,7,col,h*.297*normal.x);
+          }
+        }else grove.plant(x,y,z,h,r,d<620?1:0);
       }
     }
     grove.add(trees,material);
+    if(trunks.index.length){
+      const mesh=trunks.mesh(light.solid);mesh.name='近景松木';world.add(mesh);
+    }
   }
   const lots=new Map(),r=createPRNG(931);
   for(const [x,y,z,radius] of gardens){
@@ -212,7 +241,6 @@ export function forest(parcels,world,light,fine,gardens=[]) {
     }
   }
   for(const grove of lots.values())grove.add(trees,material);
-  if(trunks.index.length)world.add(trunks.mesh(light.solid));
   trees.name='松林';
   return {trees,map};
 }

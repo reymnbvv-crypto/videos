@@ -1,11 +1,12 @@
 import { THREE as T } from '../../engine/three.js';
-import { mills, tide } from './layout.js?v=1ad9f0be2a08';
-import { foundry } from './model.js?v=1ad9f0be2a08';
-import { Block } from './masonry.js?v=1ad9f0be2a08';
+import { mills, tide } from './layout.js?v=5b0028bcc2bb';
+import { foundry } from './model.js?v=5b0028bcc2bb';
+import { Shop, colors as C, roof, lantern, pavilion } from './architecture.js?v=5b0028bcc2bb';
+import { worker, crate } from './trade.js?v=5b0028bcc2bb';
 
 // 主軸穿過兩道牌架。前架用較瘦的鐵肋，以免遮住正面的副齒輪。
 function buildFrame(world,root,light,i,omega,bottom,fine) {
-  const b=new Block(),side=Math.sign(omega);
+  const b=new Shop(),side=Math.sign(omega);
   const stone=0x756e61,iron=0x414849,brass=0xc78240,bronze=0x926143,
         red=0x873520,cedar=0x663b25,slate=0x27373b,jade=0x49726a;
   function box(m,x,y,z,w,h,d,c,w2=w,d2=d) {
@@ -150,6 +151,52 @@ function buildFrame(world,root,light,i,omega,bottom,fine) {
       for(let y=-43;y>-70;y-=1.07) box(3,x,y,18.4,1.21,.15,.35,brass);
       for(const s of [-1,1])box(3,x+s*.59,-55,18.47,.1,29,.36,iron);
     }
+    // 上層巡水、下層檢修。細小的值班人物與上百公尺的輪面共用公尺制。
+    worker(b,-7.34,-9.105,18.33,-.74,C.chalk,1);
+    worker(b,-9.02,-9.105,18.9,-2.38,C.scarlet);
+    worker(b,-35,-39.855,19.29,-2.79,C.oiled,2);
+    worker(b,5.73*side,69.605,9.22,.35,C.turquoise,1);
+    // 排水機房與窄屏門，下面留出穿越的石廊和懸掛式裝卸鉤。
+    b.place(34,-71.45,17.75,0,()=>{
+      pavilion(b,0,13.5,7,6.76,1,C.red,C.chalk);
+      roof(b,0,6.32,0,17.23,10.8,4.17,C.tile,2,.61);
+      lantern(b,-5.32,4.23,4.49,1.41);lantern(b,5.32,4.23,4.49,1.41);
+    });
+    for(let k=0;k<7;k++){
+      const x=-41+4.71*k;
+      crate(b,x,-71.515,20.33,3.36,1.76+.45*Math.sin(k),1.97,k%2===0);
+    }
+    for(const u of [-35.1,39]){
+      for(const h of [-82,-105,-128,-151,-174,-197,-220,-243]){
+        if(h<bottom+6.7)break;
+        const t=(-h-75)/(-bottom-75);
+        const reach=(u<0?-9:-15)+25+7*t;
+        b.block(1,u,h-8.47,reach,14.6,12.5,2.41,C.cypress);
+        b.block(13,u,h-6.43,reach+1.28,13.64,7.62,1.94,C.oiled);
+        b.block(3,u,h-10.66,reach+1.17,19.72,1.67,5.14,C.iron);
+        for(const s of [-1,1]){
+          b.block(1,u+s*6.63,h-6.27,reach+2.14,.76,9.1,.88,C.red);
+          b.beamOf(1,[u+s*5.71,h-15.65,reach],[u+s*5.71,h-11.11,reach+3.67],.86,C.oiled);
+        }
+      }
+    }
+    for(let k=0;k<4;k++){
+      const u=18.52-6.58*k;
+      b.block(1,u,-75,21,2.83,3.28,8.77,C.red);
+      b.block(2,u,-75.6,25.41,2.05,1.76,.47,C.copper);
+      b.block(3,u,-74.87,25.7,.82,.73,.37,C.iron);
+    }
+    for(const s of [-1,1]){
+      const X=s<0?-28.5:26.3;
+      const z=23.72;
+      b.block(1,X,-65.91,z,.72,15,.72,C.cedar);
+      b.beamOf(1,[X,-67,z],[X,-59.51,z+5.18],.64,C.cypress);
+      b.block(1,X,-59.57,z+2.6,.91,.91,6.36,C.red);
+      b.column(2,X,-58.42,z,[[.61,-.88],[.65,-.19],[.06,1.13]],8,C.brass);
+      strut(3,[X,-59.67,z+5.05],[X,-69.21,z+5.05],.094,C.soot);
+      lantern(b,X,-69.67,z+5.05,1.15);
+      b.block(1,X,-74.26,z-2.18,.96,2.11,6.22,C.red);
+    }
     b.mode=2;
     b.turn(40,0,-22,[[1.54,-66],[1.54,44],[2.38,46],[2.47,48],[1.84,48],[1.82,46]],16,jade);
     for(let y=-64;y<44;y+=7)b.turn(40,0,-22,[[1.89,y],[1.89,y+.6]],16,bronze);
@@ -164,7 +211,7 @@ function buildFrame(world,root,light,i,omega,bottom,fine) {
 export async function waterworks(env,world,scene,light,fine) {
   const glb=await foundry(env,'watermill.glb?v=1'),wheels=new T.Group();
   const rigs=mills.map(([x,y,z,r,yaw,omega],i)=>{
-    const detailed=fine&&[0,4,5,6].includes(i);
+    const detailed=fine&&i!==2&&i!==7;
     const root=new T.Group();
     root.name='水輪 '+(i+1);
     root.position.set(x,y,z);

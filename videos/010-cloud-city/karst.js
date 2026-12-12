@@ -1,7 +1,7 @@
 import { createPRNG, smoothstep } from '../../engine/core.js';
-import { Block, value } from './masonry.js?v=1ad9f0be2a08';
-import { ridges, isles, wards, mills, tide } from './layout.js?v=1ad9f0be2a08';
-import { fbm, noise } from './erosion.js?v=1ad9f0be2a08';
+import { Block, value } from './masonry.js?v=5b0028bcc2bb';
+import { ridges, isles, wards, mills, tide, cataracts } from './layout.js?v=5b0028bcc2bb';
+import { fbm, noise } from './erosion.js?v=5b0028bcc2bb';
 
 const tau=2*Math.PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -72,9 +72,16 @@ function cliff(b,seed,anchor,slices,rows,base,ratio=1) {
     const pz=z+rz*(tiltZ*(a-.71)+dz*factor);
     const rough=fbm(.062*px+.016*a*height+salt,pz*.056+.029*height*a,4);
     const crown=fbm(salt+px*.01,pz*.012,5);
-    const py=base+height*a+relief*(.173*crown+.046*rough-(.106+spire*.49)*Math.pow(1-top,1.65)*a);
-    const offset=rough*Math.min(9.7,relief*.076)*(1-top)*ratio;
-    return quarry(px+sn*offset,py,pz+cs*offset,boxes);
+    const upland=seed===20?.071:seed<39?.57:seed<300?.324:.408;
+    const weather=fbm(.019*px-salt,.021*pz+.041*height*a,3);
+    const slab=.018*weather+.022*rough;
+    const crest=(.36*crown+.101*rough+.17*weather)*upland;
+    const topIrregularity=smoothstep(.59,1.,a)*crest;
+    const py=base+height*a+relief*(.129*crown+.034*rough+topIrregularity-(.16+spire*.49)*Math.pow(1-top,1.85)*a);
+    const bench=Math.sin((scaled+weather*.47)*tau);
+    const chip=.48*rough+.64*weather+.47*bench+.22*joint;
+    const offset=chip*Math.min(8.9,relief*.085)*(1-top)*ratio;
+    return quarry(px+sn*offset,py+slab*relief,pz+cs*offset,boxes);
   };
   const palette=(u,v,p,i,j)=>{
     const [px,y,pz]=p;
@@ -84,10 +91,31 @@ function cliff(b,seed,anchor,slices,rows,base,ratio=1) {
     if(j>=rows) return value(plant>.5?0x36543c:0x55583d,brightness);
     return value(plant>.94?0x385044:rock,brightness);
   };
+  const first=b.xyz.length;
   b.grid(slices,count,geo,palette,false,true);
+  // 收斂孤立的尖角，讓兩側岩層連續。保留山嘴和平台，不把峭壁磨成圓錐。
+  const stride=slices*3;
+  for(let pass=0;pass<2;pass++) {
+    const xyz=b.xyz.slice(first);
+    for(let j=1;j<count;j++)for(let i=0;i<stride;i++){
+      const v=stride*j+i;
+      const pair=xyz[v-stride]+xyz[v+stride];
+      const edge=xyz[i<3?v-3+stride:v-3]+xyz[i>=stride-3?v+3-stride:v+3];
+      b.xyz[first+v]=xyz[v]*.56+.11*(pair+edge);
+    }
+  }
 }
 
+const streams=cataracts.map(([x,y,z,w,a,v])=>({x,y,z,w,v,s:Math.sin(a),c:Math.cos(a)}));
 export function roomForTree(x,y,z,size) {
+  for(const q of streams){
+    if(y>q.y+1.8||Math.abs(x-q.x)>153||Math.abs(z-q.z)>153)continue;
+    const t=Math.sqrt(2*Math.max(0,q.y-y)/9.81);
+    const depth=t*q.v/(1+.052*t);
+    const dz=(x-q.x)*q.s+(z-q.z)*q.c-depth;
+    const dx=(x-q.x)*q.c-(z-q.z)*q.s;
+    if(Math.abs(dz)<.74*size+9+Math.min(14,q.w*.4)&&Math.abs(dx)<q.w*(.55+.023*t)+size*.52+2)return false;
+  }
   for(const c of cuts){
     if(Math.abs((x-c.x)*c.u+(z-c.z)*c.v)>size+c.r*.23)continue;
     if(Math.hypot((x-c.x)*c.v-(z-c.z)*c.u,y-c.y)<c.r+1.37*size+3)return false;
@@ -101,9 +129,9 @@ export function stoneForest(root,lighting,fine) {
     const b=new Block();
     const [x,y,z,rx,rz,cap]=anchor;
     const near=key<15||key===17||key===18;
-    const far=key>=38&&!minor;
-    const segments=minor?48:far?22:near?126:69;
-    const rows=minor?25:far?15:near?74:44;
+    const far=key>=39&&!minor;
+    const segments=minor?48:far?(key<75?39:22):near?126:69;
+    const rows=minor?25:far?(key<75?28:15):near?74:44;
     const q=fine?1:.62;
     const rand=createPRNG(6431+key);
     cliff(b,key,anchor,Math.floor(segments*q),Math.floor(rows*q),-126);

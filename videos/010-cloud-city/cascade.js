@@ -1,8 +1,8 @@
 // 從水源到浪花的同一拋物線。v 是水離開邊緣後經過的秒數比例，等時條紋會隨落差加速。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { air } from './daylight.js?v=1ad9f0be2a08';
-import { tide, mills, isles } from './layout.js?v=1ad9f0be2a08';
+import { air } from './daylight.js?v=5b0028bcc2bb';
+import { tide, mills, isles, cataracts } from './layout.js?v=5b0028bcc2bb';
 
 const curtainVert=/* glsl */`
 varying vec3 land;
@@ -185,11 +185,14 @@ void main() {
   vec3 worldV=mat3(modelMatrix)*(vel-vec3(0.,9.81*t,0.));
   vec3 side=normalize(cross(worldV,cameraPosition-center));
   vec3 up=normalize(worldV);
-  float radius=R*(.00074+.002*abs(kick.w))*(.82+.54*age);
-  float streak=radius*1.6+length(worldV)*.011;
-  land=center+position.x*side*radius*1.5+position.y*up*streak;
+  // 對每一簇水滴沿速度向量積分快門時間。靠近鏡頭時只增加散焦，亮度隨擴散面積衰減。
+  float r=R*(.00017+.000576*abs(kick.w))*(.87+.52*age);
+  float streak=1.85*r+length(worldV)*.0123;
+  float width=sqrt(r*r+.00091*pow(1.-smoothstep(5.,32.,d),2.)+.00000046*d*d);
+  land=center+position.x*side*width*1.8+position.y*up*streak;
   local=uv*2.-1.;
-  alpha=(.45+.46*abs(kick.w))*(1.-smoothstep(.44,1.,age))*(1.-smoothstep(120.,340.,d));
+  alpha=(.17+.404*abs(kick.w))*r/width*smoothstep(.0,.113,age)*
+    (1.-smoothstep(.4,1.,age))*(1.-smoothstep(130.,312.,d));
   gl_Position=projectionMatrix*viewMatrix*vec4(land,1.);
 }
 `;
@@ -197,8 +200,8 @@ const sprayFrag=air+/* glsl */`
 varying float alpha;
 varying vec2 local;
 void main() {
-  float a=alpha*sat(1.27-1.41*dot(local,local));
-  if(a<.023)discard;
+  float a=alpha*exp(-3.3*local.x*local.x-1.71*local.y*local.y);
+  if(a<.009)discard;
   float l=shadow(land,vec3(0.,1.,0.));
   vec3 c=vec3(.33,.564,.659)+l*vec3(1.54,1.23,.81)+max(.0,local.y)*.77;
   gl_FragColor=vec4(film(scatter(c,land)),a);
@@ -215,7 +218,7 @@ function wetWheel(parent,light,fine,data,i,rnd){
   wet.renderOrder=4;group.add(wet);
   if([0,4,5,6].includes(i)) {
     const g=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
-    const count=fine?7200:970, roll=[],kick=[];
+    const count=fine?(i===0?22400:11200):1560, roll=[],kick=[];
     for(let j=0;j<count;j++) {
       const angle=.77+1.62*rnd()**1.35;
       const s=rnd()<.5?-1:1;
@@ -343,21 +346,7 @@ export function river(env,scene,light,fine) {
     if(bottom===tide)vent(all,px,bottom+2,pz,width*3.9,28,width*.8,4,9,.23);
   }
   // 自然水源設在岩層內。上方的山泉先集中，再沿斷壁散開。
-  pour(-555,349,159,37,1.3,14);
-  pour(-170,306,-2,24,.51,15);
-  pour(-148,310,-23,13,.63,14);
-  pour(-113,214,43,17,1.19,13);
-  pour(122,292,96,37,-1.055,12,0,tide,3);
-  pour(99,283,89,8,-1.1,11.6);
-  pour(118,260,-37,28,-.99,14);
-  pour(-222,367,-713,39,.59,14);
-  pour(425,306,-1222,35,-.93,14);
-  pour(-109,343,-1408,17,.48,12);
-  pour(-658,329,-1668,36,1.56,14);
-  pour(-322,351,-518,25,1.17,14);
-  pour(251,455,-2435,40,.19,17);
-  pour(-1091,452,-2853,59,.61,17);
-  pour(323,504,131,35,-1.32,12);
+  for(const source of cataracts)pour(...source);
   for(const [x,y,z,r] of isles) pour(x,y-6,z+r*.64,r*.23,.35,r*.094,0,16);
   for(const [i,data] of mills.entries()){
     const [x,y,z,r,a,omega]=data;

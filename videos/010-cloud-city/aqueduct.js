@@ -1,9 +1,9 @@
 // 天河渡槽。兩側石拱承重，內弧另有木楔、箍條與銅管。中間的拱口就是航線穿越的位置。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { viaduct, tide } from './layout.js?v=1ad9f0be2a08';
-import { Shop, colors as C, roof, lantern, pavilion, rail, pinnacle } from './architecture.js?v=1ad9f0be2a08';
-import { value } from './masonry.js?v=1ad9f0be2a08';
+import { viaduct, tide } from './layout.js?v=5b0028bcc2bb';
+import { Shop, colors as C, roof, lantern, pavilion, rail, pinnacle } from './architecture.js?v=5b0028bcc2bb';
+import { value } from './masonry.js?v=5b0028bcc2bb';
 
 const pi=Math.PI,tau=pi*2;
 const {span,cap,rise,base}=viaduct;
@@ -21,12 +21,58 @@ function pier(b,x,central,fine) {
     b.block(7,x,tide+13+height*f,0,w+2.18,2.13,depth+2.33,C.plinth);
     b.block(2,x,tide+11+height*f,0,w+1.67,1.03,depth+2.21,C.bronze);
   }
+  if(central&&fine) {
+    // 穿越拱洞時從側面看見檢修洞、滑輪和爬梯。縱向的水尺跨越各樓層的石基。
+    for(const s of [-1,1]){
+      b.place(x,base,0,s*pi*.5,()=>{
+        const face=u=>8.23+.0484*u;
+        for(let k=0;k<4;k++) {
+          const h=6+26*k,z=face(h);
+          b.block(3,0,-h-8,z,13.25,15.71,1.09,C.iron);
+          b.block(1,0,-h-7,z+.37,10.47,12.77,.86,C.cypress);
+          b.block(13,0,-h-5.47,z+1,9.58,7.92,.58,C.oiled);
+          b.block(1,0,-h-9.11,z+.97,12.8,.96,2.96,C.red);
+          for(const e of [-1,1]){
+            b.block(1,5.91*e,-h-8,z+1,.88,15.48,1.32,C.scarlet);
+            b.beamOf(1,[e*5,-h-14,z],[e*5,-h-9.2,z+2.4],.72,C.cedar);
+            lantern(b,e*4.86,-h-3,z+2.37,1.13);
+          }
+          rail(b,0,-h-8.59,z+2.31,12.6,1.16);
+          b.block(4,0,-h-1.36,z+.12,16,1.41,5.97,C.black,13.24,2.31);
+          b.block(2,0,-h-1.86,z+2.95,15.8,.29,.42,C.bronze);
+        }
+        for(const f of [-1,1]){
+          const u=f*10.14;
+          for(const g of [-.61,.61])b.beamOf(2,[u+g,1,face(0)+1.86],[u+g,-107,face(107)+1.86],.23,C.copper);
+          for(let j=0;j<106;j++)b.block(3,u,-j,face(j)+1.87,1.62,.173,.27,C.iron);
+          for(let j=0;j<13;j++)b.block(2,u,-8*j,face(8*j)+.84,1.92,.63,2.23,C.bronze);
+        }
+      });
+    }
+  }
   b.block(7,x,base-2,0,19,6,31,C.plinth,24,35);
   b.block(7,x,base+1,0,22,2.84,35.3,C.stone);
   for(const sign of [-1,1]) {
     const z=sign*16.6;
     b.column(7,x,tide,z,[[8.1,-2],[8.1,12],[6.7,31],[5.73,height-11],[4.63,height-4]],8,C.stone);
     b.column(2,x,tide,z,[[7.56,27],[7.86,29],[7.12,30]],8,C.copper);
+    if(central) {
+      b.place(x,base,z,sign<0?Math.PI:0,()=>{
+        for(let j=0;j<4;j++){
+          const y=-16.4-25.97*j;
+          const outer=5.98+j*.72;
+          b.column(2,0,y,0,[[outer-.6,-2.32],[outer+.51,-1.43],[outer+.54,-.32],[outer+.28,.4]],12,C.bronze);
+          b.column(3,0,y,0,[[outer+.29,.14],[outer+.56,.48],[outer+.27,1.6]],12,C.iron);
+          if(j===0||j===2) {
+            b.block(1,0,y+1.06,outer,6.38,1.01,2.36,C.red);
+            b.block(1,0,y+3.37,outer-.28,5.93,4.08,1.64,C.soot);
+            b.block(5,0,y+3.94,outer+.59,4.28,1.43,.61,0xff8e34);
+            for(let i=-2;i<=2;i++)b.block(1,i*1.07,y+3.44,outer+.83,.217,4.78,.32,C.red);
+            roof(b,0,y+5.35,outer-.38,9.83,6.36,3.08,C.tile,1,.52);
+          }
+        }
+      });
+    }
     b.block(1,x,base+23,z,8.87,46,5.16,C.red,6.4,4.41);
     for(const u of [-1,1]){
       const px=x+7.72*u;
@@ -229,8 +275,24 @@ function chains(b,side){
       return [x+d*sin+.135*Math.sin(v),y+p,z+d*(1-sin)+.136*Math.sin(v)];
     },C.iron,false,true);
   }
-  b.column(2,x,h,z,[[1.92,0],[1.61,.32],[1.44,2.48],[.61,3.17],[.32,3.6]],12,C.brass);
-  b.column(5,x,h,z,[[.62,-2.94],[1.1,-2.55],[1.57,-.63],[1.45,.38],[0,.77]],12,C.lantern);
+  // 鏤空燈籠的攢尖頂、壓條與銅質垂飾。
+  b.column(3,x,h,z,[[2.38,.16],[1.71,.55],[1.25,1.06],[.61,2.11],[.32,3.6]],16,C.iron);
+  b.column(2,x,h,z,[[1.69,-.28],[2.22,-.11],[2.39,.12],[2.37,.24]],16,C.brass);
+  b.column(2,x,h,z,[[.64,1.94],[.98,2.1],[.91,2.44],[.48,2.58]],12,C.brass);
+  for(let j=0;j<8;j++){
+    const u=tau*j/8;
+    const p=(r,y)=>[x+Math.sin(u)*r,h+y,z+Math.cos(u)*r];
+    b.beamOf(2,p(.45,2.41),p(1.37,1.02),.182,C.bronze);
+    b.beamOf(2,p(1.37,1.02),p(2.52,.37),.177,C.brass);
+    b.beamOf(1,p(2.11,.16),p(2.11,-.91),.066,C.red);
+    const [X,Y,Z]=p(2.11,-1.03);
+    b.column(2,X,Y,Z,[[.29,-.121],[.22,.11],[.04,.27]],6,C.copper);
+  }
+  b.column(5,x,h,z,[[.62,-2.94],[1.1,-2.55],[1.57,-.63],[1.45,.38],[0,.77]],12,0xff922c);
+  for(let j=0;j<6;j++) {
+    const r=1.169+j*.081,y=-2.65+.398*j;
+    b.column(1,x,h,z,[[r,y],[r+.01,y+.073]],12,0x8a3627);
+  }
   b.column(2,x,h,z,[[.23,-5.4],[.78,-3.9],[1.06,-3.2],[.9,-2.92]],10,C.copper);
   for(let j=0;j<7;j++){
     const u=j*tau/7;

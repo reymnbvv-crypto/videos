@@ -1,11 +1,11 @@
 // 山城沿等高線生長。每個街坊保留下層的擋土牆、外廊、街屋與上層的殿堂，並讓出轉輪的機坑。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { flight } from './flight.js?v=1ad9f0be2a08';
-import { fbm, noise } from './erosion.js?v=1ad9f0be2a08';
-import { mills, tide, wards, isles, viaduct, lift } from './layout.js?v=1ad9f0be2a08';
-import { Shop, colors as C, roof, pavilion, dwellings, pagoda, pinnacle, rail, lantern } from './architecture.js?v=1ad9f0be2a08';
-import { value } from './masonry.js?v=1ad9f0be2a08';
+import { flight } from './flight.js?v=5b0028bcc2bb';
+import { fbm, noise } from './erosion.js?v=5b0028bcc2bb';
+import { mills, tide, wards, isles, viaduct, lift } from './layout.js?v=5b0028bcc2bb';
+import { Shop, colors as C, roof, pavilion, dwellings, pagoda, pinnacle, rail, lantern } from './architecture.js?v=5b0028bcc2bb';
+import { value } from './masonry.js?v=5b0028bcc2bb';
 
 const tau=Math.PI*2,pi=Math.PI;
 const path=Array.from({length:109},(_,i)=>flight(i*.5));
@@ -89,6 +89,15 @@ function footing(b,w,h,d,q,waterfront,r) {
   if(!q&&!waterfront)return;
   const space=Math.min(h-3,waterfront?32:15);
   b.block(1,0,-space*.56-1.91,z+.17,w*.78,space,.43,C.soot);
+  if(q&&space>11) {
+    const lintel=-space*.56-1.87;
+    b.block(11,0,lintel+.191*space,z+.52,w*.619,space*.417,.57,0x714331);
+    b.block(1,0,lintel-.104*space,z+.64,w*.71,.84,1.39,C.cypress);
+    if(q===2) {
+      b.block(2,0,lintel-.14*space,z+.98,w*.63,.17,.36,C.bronze);
+      for(let j=-1;j<=1;j++)b.block(1,.152*w*j,lintel+.166*space,z+.84,.47,space*.538,.43,C.red);
+    }
+  }
   if(waterfront){
     if(q)quay(b,w,h,z,q);
     b.block(3,0,-7.42,z+.52,w*1.03,1.87,1.52,C.iron);
@@ -105,6 +114,80 @@ function footing(b,w,h,d,q,waterfront,r) {
     }
     b.block(1,0,-.47,z+.86,w,.84,3.52,C.oiled);
     if(q===2)rail(b,0,.04,z+2.16,w,1);
+  }
+}
+
+// 高差很大的街區用倉房承托。靠近水面的孔洞收下排水管，樓上有檢修廊和漏窗。
+// 按實際可見的面添置構件，避免把整排倉房埋進相鄰的山體。
+function reservoir(b,x,y,z,az,w,h,d,id,j,k,q) {
+  const deep=id===12;
+  const skyline=id===4&&y>257&&x<886&&z>-798;
+  if(!deep&&(q<1||h<52))return;
+  const line=deep?4:2;
+  const story=deep?22:17;
+  for(const side of [0,-1,1]){
+    const a=az+pi*.5*side,s=Math.sin(a),c=Math.cos(a);
+    const W=side?d:w,r=(side?w:d)*.5;
+    let watched=false;
+    for(const v of path){
+      const dx=v.x-x,dz=v.z-z;
+      const dist=dx*dx+dz*dz;
+      const margin=dx*s+dz*c;
+      if(dist> (deep?560:skyline?1150:side?203:307)**2||margin<r+17||margin*margin<dist*.136)continue;
+      if(v.y>y+136||v.y<y-h-121)continue;
+      watched=true;
+      break;
+    }
+    if(!watched)continue;
+    const door=(id+j+k+side+1)%4;
+    const n=Math.min(line,Math.floor((h-(j===0?39:17))/story));
+    if(n<=0)continue;
+    b.place(0,0,0,side*pi*.5,()=>{
+      const length=Math.min(h-4,story*n+14);
+      // 各一根角柱和配有止水箍的銅製立管。篷下在不同樓層打開漏窗。
+      const pipe=door===2||deep;
+      for(const edge of [-1,1]){
+        const dx=edge*.431*W;
+        b.block(7,dx,-length*.5-1,r+.09,W*.121,length,2.09,C.plinth,W*.094,1.95);
+        if(pipe&&edge===(k%2?1:-1)){
+          const bands=deep?9:4,rad=Math.min(1.17,W*.049);
+          const profile=[[rad,-length-.54],[rad,.13]];
+          b.column(2,dx,-.96,r+1.412,profile,deep?10:6,0xab6540);
+          for(let g=0;g<bands;g++) {
+            const H=-2-length*(g+.23)/bands;
+            b.block(3,dx,H,r+1.06,rad*2.67,1.48,3.11,C.iron);
+            if(deep)b.block(2,dx,H+.07,r+2.57,rad*2.18,.41,.31,C.brass);
+          }
+        }
+      }
+      for(let f=0;f<n;f++) {
+        const H=-(14.57+story*(f+.89));
+        const paint=(door+f)%3?C.cedar:C.red;
+        const lip=deep?3.33:2.51;
+        b.block(7,0,H-.51,r,W*1.036,1.69,3.03,0x968167);
+        b.block(1,0,H+.183,r+1.11,W*.945,.97,lip+.69,paint);
+        // 正面是抬高的排門，側牆於樓板之間留有暖燈，門楣另加短遮檐。
+        const show=deep||door===3||(door+f)%2===0;
+        if(show) {
+          const height=deep?11.82:8.17;
+          const body=deep?0xb3804f:0x8d6042;
+          b.block(10+((door+f)%4),0,H+height*.5+.63,r+.245,W*.742,height,1.63,body);
+          b.block(1,0,H+height+.33,r+.141,W*.83,1.59,2.74,paint);
+          if(deep||q===2){
+            b.block(4,0,H+height+1.24,r+.629,W*.936,1.57,4.35,C.tile,W*.727,1.69);
+            for(let i=-1;i<=1;i++)b.block(1,i*W*.334,H+height*.49+.32,r+1.38,1.02,height,.87,paint);
+          }
+        }
+        if(deep&&(k+j+f)%3!==0){
+          for(const u of [-1,1]){
+            const e=W*.283*u;
+            b.beamOf(1,[e,H-5.34,r+.24],[e,H,r+2.86],.69,C.cypress);
+            if(door===1||f%2===1)lantern(b,e,H+7.89,r+2.06,1.43);
+          }
+          rail(b,0,H+.57,r+2.85,W*.74,1.11);
+        }
+      }
+    });
   }
 }
 
@@ -229,6 +312,26 @@ function citadel(b,id,cx,h,cz,r,a,q,trees){
             // 小門樓出挑於環廊，打破主體規則的多邊形。
             const e=Math.min(13.6,w*.324);
             b.block(7,0,y-7,Z+3,1.67*e,44,e*1.49,C.stone,1.214*e,e*1.26);
+            if(id===0||high) {
+              // 角樓倉廊在主殿下方還有兩層，給高聳的轉角留出收邊與檢修門。
+              for(const j of [0,1]){
+                const H=y+8.96-16.93*j;
+                b.block(7,0,H-8.11,Z+3,e*(j?1.79:1.64),1.8,e*(j?1.61:1.56),C.plinth);
+                b.block(1,0,H-7.21,Z+3,e*(j?1.74:1.63),.96,e*(j?1.72:1.62),C.scarlet);
+                for(const k of [0,-1,1]){
+                  b.place(0,H,Z+3,k*pi*.5,()=>{
+                    const width=e*(k?1.32:1.45),D=e*(k?.792:.714)+.87*j;
+                    b.block(12,0,0,D-.98,width*.917,11.8,2.91,0xb38353);
+                    b.block(4,0,5.26,D,width,1.53,4.19,C.black,width*.96,1.72);
+                    b.block(2,0,4.61,D+1.836,width,.33,.63,C.copper);
+                    for(const s of [-1,1]){
+                      b.block(1,width*.377*s,.11,D+.76,1.02,12.86,.93,C.red);
+                      if(!k)lantern(b,width*.325*s,2.92,D+1.364,1.49);
+                    }
+                  });
+                }
+              }
+            }
             b.place(0,y+15,Z+5,0,()=>{
               pavilion(b,0,e*1.25,e,7,high?1:0,C.scarlet,C.cloud);
               roof(b,0,6.61,0,e*1.63,e*1.38,6.24,i%4?C.tile:C.turquoise,high?1:0,.48);
@@ -299,9 +402,13 @@ export function metropolis(world,light,fine) {
         const second=limit(x,z,id);
         if(second>y+12.5 || Math.hypot(x-cx,z-cz)<bound*.91 || near<42)continue;
         if(conflict(x,z,y-wall,y+23,.51*w))continue;
-        const q=near<225&&fine?2:near<(fine?449:253)?1:0;
+        const skyline=id===4&&y>257&&x<886&&z>-798;
+        const q=near<225&&fine?2:near<(fine?449:253)||skyline?1:0;
         const front=dz*1.19;
-        b.place(x,y,z,toRiver,()=>footing(b,w*1.18,wall,front,q,j===0,r));
+        b.place(x,y,z,toRiver,()=>{
+          footing(b,w*1.18,wall,front,q,j===0,r);
+          reservoir(b,x,y,z,toRiver,w*1.18,wall,front,id,j,k,q);
+        });
         const op=r();
         if(op<.096||second>y-8) {
           trees.push([x,y,z,Math.min(w,dz)*.39]);

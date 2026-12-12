@@ -1,7 +1,7 @@
 // 從相機出發到真實表面為止，積分谷霧與陽光。每次由絕對秒數求前後光軸，不讀前一幀。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { pilot } from './flight.js?v=1ad9f0be2a08';
+import { pilot } from './flight.js?v=5b0028bcc2bb';
 
 function weather() {
   const n=96, data=new Uint8Array(n*n*n), r=createPRNG(15937);
@@ -112,11 +112,38 @@ void main() {
 }
 `;
 
+const bright=header+/* glsl */`
+// 從全尺寸畫面取四次雙線性樣本，覆蓋 4×4 像素。暖色的窗燈和金屬邊緣保留原本色相。
+vec3 bright(vec2 d) {
+  vec3 s=texture(frame,tc+d*delta).rgb;
+  vec3 square=s*s;
+  float power=dot(square,vec3(.232,.662,.106));
+  return square*smoothstep(.218,.815,power+.121*max(s.r,max(s.g,s.b)));
+}
+void main(){
+  vec3 c=bright(vec2(-1.,-1.))+bright(vec2(-1.,1.))+bright(vec2(1.,-1.))+bright(vec2(1.,1.));
+  gl_FragColor=vec4(c*.25,1.);
+}
+`;
+const soften=header+/* glsl */`
+uniform sampler2D radiance;
+uniform vec2 spread;
+void main(){
+  vec2 d=spread,q=vec2(d.x,-d.y);
+  vec3 c=texture(radiance,tc).rgb*4.;
+  c+=texture(radiance,tc+d).rgb+texture(radiance,tc-d).rgb+texture(radiance,tc+q).rgb+texture(radiance,tc-q).rgb;
+  vec2 a=vec2(1.61*d.x,0.),b=vec2(0.,1.61*d.y);
+  c+=texture(radiance,tc+a).rgb+texture(radiance,tc-a).rgb+texture(radiance,tc+b).rgb+texture(radiance,tc-b).rgb;
+  gl_FragColor=vec4(c/12.,1.);
+}
+`;
 const finish=header+/* glsl */`
 uniform sampler2D fog;
 uniform mat4 motionVP;
 uniform float blur;
 uniform float glass;
+uniform sampler2D halo;
+uniform sampler2D aura;
 vec4 cloud(vec2 p,float z) {
   vec2 xy=tc/cell-.5;
   vec2 base=(floor(xy)+.5)*cell;
@@ -133,22 +160,42 @@ vec4 cloud(vec2 p,float z) {
   }
   return c/max(.00001,ws);
 }
+// 取深度較連續的鄰點重建表面。朝六個方向找遮擋地平線，限制範圍以避免遠處山影染黑近物。
+vec3 slopeAt(vec3 p,vec2 offset) {
+  vec3 a=direction(tc+offset)*distanceZ(tc+offset)-p;
+  vec3 b=p-direction(tc-offset)*distanceZ(tc-offset);
+  return dot(a,a)<dot(b,b)?a:b;
+}
 float ambient(float z) {
-  if(z>420.)return 1.;
-  float occlusion=.0;
-  vec2 angle=vec2(0.,1.);
-  mat2 turn=mat2(-.737,.676,-.676,-.737);
-  float size=clamp(1.66/z,.003,.042);
-  for (int i=0;i<12;i++) {
-    float stepR=float(i+1)/12.;
+  if(z>630.)return 1.;
+  vec3 p=direction(tc)*z;
+  vec3 x=slopeAt(p,vec2(delta.x,0.)), y=slopeAt(p,vec2(0.,delta.y));
+  vec3 normal=cross(y,x);
+  float n2=dot(normal,normal);
+  if(n2<.000000000001)return 1.;
+  normal*=inversesqrt(n2);
+  if(dot(normal,p)>0.)normal=-normal;
+  float pixel=max(.000001,length(direction(tc+vec2(0.,delta.y))*z-p));
+  float size=clamp(.163*z,2.22,6.31);
+  float spread=clamp(size/pixel,5.,46.);
+  float occ=0.;
+  vec2 angle=vec2(.914,.407);
+  mat2 turn=mat2(.5,.8660254,-.8660254,.5);
+  for (int i=0;i<6;i++) {
+    float blocked=0.;
+    for(int j=0;j<4;j++){
+      float d=(float(j)+.87)*.25;
+      vec2 uv=tc+round(angle*(1.02+spread*d*d))*delta;
+      vec3 s=direction(uv)*distanceZ(uv)-p;
+      float dist=length(s);
+      float k=dot(normal,s)/max(.0001,dist);
+      float area=1.-smoothstep(.21*size,1.43*size,dist);
+      blocked=max(blocked,(k-.098-.031*pixel/max(dist,.001))*area);
+    }
     angle=turn*angle;
-    vec2 v=round(size*angle*(.12+.88*stepR*stepR)*vec2(.5625,1.)/delta)*delta;
-    float a=z-distanceZ(tc+v),b=z-distanceZ(tc-v);
-    float w=.04+length(v)*z;
-    float fall=1.-smoothstep(w,6.*w,max(abs(a),abs(b)));
-    occlusion+=fall*sat((a+b)/w-.13);
+    occ+=blocked;
   }
-  return 1.-occlusion/12.*.215*(1.-smoothstep(38.,380.,z));
+  return 1.-occ*.104*(1.-smoothstep(74.,611.,z));
 }
 void main() {
   float z=distanceZ(tc);
@@ -175,19 +222,16 @@ void main() {
   vec3 c=rgb*mix(1.,shade,glass);
   c=c*(1.-vap.a)+vap.rgb;
   // 光學柔化與高光溢出，保留亮部的顏色。
-  vec3 glow=vec3(0.);
-  for(int i=0;i<10;i++){
-    float a=float(i)*2.4;
-    vec2 q=vec2(cos(a),sin(a))*(2.+float(i)*1.65)*delta;
-    vec3 s=texture(frame,tc+q).rgb;
-    glow+=max(vec3(0.),s-.715)*.032;
-  }
+  vec3 glow=texture(halo,tc).rgb*.046+texture(aura,tc).rgb*.047;
   float l=dot(c,vec3(.2126,.7152,.0722));
-  c+=glow*glass*.64;
-  c=mix(vec3(l),c,1.065);
-  c=(c-.43)*1.072+.409;
-  c+=vec3(.006,.013,.02)*(1.-smoothstep(.04,.47,l));
-  c*=1.-.254*dot(tc-.5,tc-.5);
+  c+=glow*glass*(1.12-.62*smoothstep(.53,.96,l));
+  c=mix(vec3(l),c,1.013);
+  c=(c-.415)*1.126+.39;
+  c+=vec3(.013,.035,.045)*(1.-smoothstep(.0,.48,l));
+  c+=vec3(.024,.014,-.012)*smoothstep(.58,.96,l);
+  vec3 hot=max(vec3(0.),c-.839);
+  c=min(c,vec3(.839))+hot/(1.+hot*3.61);
+  c*=1.-.323*dot(tc-.5,tc-.5);
   c+=(hash(gl_FragCoord.xy+317.)-.5)*.009;
   gl_FragColor=vec4(clamp(c,0.,1.),1.);
 }
@@ -198,14 +242,16 @@ export function atmosphere(layer,light,env,fine){
   const base=new T.WebGLRenderTarget(1,1,{depthTexture:depth,samples:fine?4:0});
   const mist=new T.WebGLRenderTarget(1,1,{depthBuffer:false});
   const map=weather();
+  const diffuse=Array.from({length:3},()=>new T.WebGLRenderTarget(1,1,{depthBuffer:false}));
   const uniforms={...light.uniforms,zbuf:{value:depth},frame:{value:base.texture},
     fog:{value:mist.texture},clouds:{value:map},unproject:{value:new T.Matrix4()},
     origin:{value:layer.camera.position},motionVP:{value:new T.Matrix4()},
     clipZ:{value:new T.Vector2()},delta:{value:new T.Vector2()},cell:{value:new T.Vector2()},
-    blur:{value:1},glass:{value:1}};
+    blur:{value:1},glass:{value:1},halo:{value:diffuse[1].texture},aura:{value:diffuse[2].texture},
+    radiance:{value:null},spread:{value:new T.Vector2()}};
   const material=(frag)=>new T.ShaderMaterial({vertexShader:vertex,fragmentShader:frag,uniforms,
     defines:{STEPS:fine?42:17},depthTest:false,depthWrite:false});
-  const clouds=material(vapour),lens=material(finish);
+  const clouds=material(vapour),lens=material(finish),lamps=material(bright),diffusion=material(soften);
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),clouds);
   const camera=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const old=layer.camera.clone(),rotation=new T.Matrix4(),diff=new T.Vector3();
@@ -230,6 +276,19 @@ export function atmosphere(layer,light,env,fine){
     renderer.setRenderTarget(mist);
     quad.material=clouds;
     renderer.render(quad,camera);
+    // 分別留下燈具附近的柔亮和半徑較大的薄霧光暈，不與前後幀混合。
+    const r=fine?4:5;
+    for(let i=0;i<diffuse.length;i++){
+      const buffer=diffuse[i];
+      buffer.setSize(Math.ceil(w/r),Math.ceil(h/r));
+      renderer.setRenderTarget(buffer);
+      if(i>0){
+        uniforms.radiance.value=diffuse[i-1].texture;
+        uniforms.spread.value.set(1/w,1/h).multiplyScalar((i===1?4.2:13.7)*w/1920);
+      }
+      quad.material=i===0?lamps:diffusion;
+      renderer.render(quad,camera);
+    }
     renderer.setRenderTarget(null);
     quad.material=lens;
     renderer.render(quad,camera);
@@ -237,7 +296,8 @@ export function atmosphere(layer,light,env,fine){
   compose.stats=stats;
   env.onDispose(()=>{
     base.dispose();mist.dispose();map.dispose();quad.geometry.dispose();
-    clouds.dispose();lens.dispose();
+    clouds.dispose();lens.dispose();lamps.dispose();diffusion.dispose();
+    for(const buffer of diffuse)buffer.dispose();
   });
   return compose;
 }

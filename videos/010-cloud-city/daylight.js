@@ -1,10 +1,13 @@
 // 以公尺為單位的清晨日照。所有不透明表面先留在線性空間計算，再加山谷散射與高光肩部。
 import { THREE as T } from '../../engine/three.js';
-import { patina } from './erosion.js?v=1ad9f0be2a08';
+import { patina, bedrock } from './erosion.js?v=5b0028bcc2bb';
 
 export const air = /* glsl */`
 uniform sampler2D grain;
 uniform sampler2D shale;
+#ifdef KARST
+  uniform sampler2D basalt;
+#endif
 uniform sampler2DShadow umbra;
 uniform mat4 lightVP;
 #ifdef FINE
@@ -30,19 +33,19 @@ vec3 film(vec3 z) {
 }
 vec3 horizon(vec3 d) {
   float f=pow(sat(dot(d,sun)),4.);
-  return mix(vec3(.68,.91,1.03),vec3(2.8,2.19,1.32),f);
+  return mix(vec3(.598,.887,1.069),vec3(2.26,1.694,.927),f);
 }
 vec3 scatter(vec3 c,vec3 p) {
   vec3 rel=p-cameraPosition;
   float d=length(rel);
   vec3 v=rel/max(.1,d);
   float low=exp(-.0065*max(p.y+40.,0.));
-  float nearAir=.49+.51*smoothstep(81.,728.,d);
+  float nearAir=.41+.59*smoothstep(104.,820.,d);
   float a=1.-exp(-mistOn*nearAir*(d*.00045+low*(.00091*d+.089)));
   float sil=smoothstep(350.,4100.,d);
   float s=sat(dot(v,sun));
-  vec3 haze=mix(vec3(.15,.284,.367),horizon(v),.14+.62*sil);
-  haze+=vec3(1.,.71,.42)*(.53*pow(s,5.)+.88*pow(s,15.));
+  vec3 haze=mix(vec3(.114,.243,.296),horizon(v),.117+.57*sil);
+  haze+=vec3(1.,.64,.31)*(.249*pow(s,5.)+.48*pow(s,14.)+.261*pow(s,56.));
   return mix(c,haze,a);
 }
 float shadow(vec3 p, vec3 normal) {
@@ -76,7 +79,7 @@ float shadow(vec3 p, vec3 normal) {
 float cloudShade(vec3 p) {
   vec2 q=p.xz-p.y*sun.xz/sun.y;
   float f=textureLod(grain,q*.00049+vec2(.0017*clock,.271),1.).r;
-  return .39+.61*smoothstep(.17,.55,f);
+  return .42+.58*smoothstep(.184,.539,f);
 }
 vec3 surface(vec3 col, vec3 p,vec3 n,float rough,float metal,float openness,float leaf) {
   vec3 v=normalize(cameraPosition-p);
@@ -84,9 +87,9 @@ vec3 surface(vec3 col, vec3 p,vec3 n,float rough,float metal,float openness,floa
   float bright=max(ndl,0.);
   float facing=sat(dot(n,v));
   float sh=shadow(p,n)*cloudShade(p);
-  vec3 zenith=vec3(.338,.458,.617);
-  vec3 fill=mix(vec3(.092,.089,.088),zenith,sat(.41+n.y*.62));
-  vec3 sunRGB=vec3(3.37,2.56,1.56);
+  vec3 zenith=vec3(.346,.464,.619);
+  vec3 fill=mix(vec3(.117,.114,.101),zenith,sat(.41+n.y*.62));
+  vec3 sunRGB=vec3(3.928,2.679,1.372);
   vec3 bounce=vec3(.083,.076,.062)*max(0.,-n.y);
   float up=smoothstep(-115.,240.,p.y);
   vec3 direct=sunRGB*sh*(bright+leaf*(.31+.23*max(-ndl,0.)));
@@ -155,36 +158,39 @@ void main(){
   vec3 p=land;
   // 岩層使用世界座標投影，山頂與山壁以法線的三次方混合。
   #ifdef KARST
-    vec3 f=abs(n*n*n);
+    vec3 f=n*n;
+    f*=f;
     f/=max(.001,f.x+f.y+f.z);
-    vec3 q=p*vec3(.041,.021,.041);
-    q.y+=.13*q.x-.093*q.z;
-    vec4 x=texture(shale,q.zy), y=texture(shale,q.xz), z=texture(shale,q.xy);
-    vec4 rock=f.x*x+f.y*y+f.z*z;
-    vec2 macro=vec2(p.x*.011+p.z*.008,p.y*.0047+p.x*.0015);
-    vec4 climate=texture(grain,macro);
-    vec4 layer=texture(shale,macro*vec2(1.3,1.7));
-    vec3 normal=vec3(mix(z.r,y.r,f.y),mix(z.g,x.g,f.x),mix(x.r,y.g,f.y))-.5;
-    float crag=layer.a+climate.r*.68-.72;
-    n=normalize(n+.8*(normal-n*dot(normal,n))+.45*vec3(layer.r-.5,layer.g-.5,layer.r-.5));
-    float moss=smoothstep(.53,.94,n.y*.56+climate.g*.7+climate.a*.5+.065*rock.a);
-    float dry=smoothstep(.22,.84,climate.r+.12*crag);
-    float power=(.087+rock.b*.99+rock.a*.75)*(.19+layer.b*1.31);
-    #ifdef FINE
-      vec2 uv=vec2(.724*p.x+.746*p.z,p.y);
-      vec4 seam=texture(grain,uv*vec2(.065,.009)+vec2(.13*climate.r,.025*rock.g));
-      vec4 detail=texture(shale,uv*vec2(.22,.176)+.0046*layer.ba);
-      float thin=smoothstep(.34,.63,seam.r+.6*seam.g+.247*detail.a-.24);
-      power*=mix(.51,1.07,thin)*(.64+.73*detail.b);
-      moss=sat(moss+.32*smoothstep(.61,.85,rock.b+.17*detail.a)*climate.g);
-    #endif
-    float layers=texture(grain,vec2(dot(p.xz,vec2(.012,.009)),q.y*.43+p.x*.002)).g;
-    power*=.79+.53*layers;
-    col*=mix(vec3(.62,.77,.81),vec3(1.23,1.06,.91),dry);
-    vec3 green=mix(vec3(.011,.039,.024),vec3(.113,.137,.034),climate.r);
+    vec2 st=vec2(p.x*.57+p.z*.83,p.y+.056*p.x-.091*p.z);
+    vec4 climate=texture(grain,st*vec2(.0053,.0041)+vec2(.32,.116));
+    vec4 run=texture(grain,st*vec2(.069,.0077)+.06*climate.rr);
+    vec3 q=p*vec3(.0131,.0099,.0131);
+    q.y+=.13*q.x-.113*q.z;
+    q+=vec3(.047*climate.g,.046*climate.r,.039*climate.a);
+    vec4 x=texture(basalt,q.zy),y=texture(basalt,q.xz),z=texture(basalt,q.xy);
+    vec4 vein=f.x*x+f.y*y+f.z*z;
+    vec3 offset=vec3(f.z*z.r+f.y*y.r,f.x*x.g+f.z*z.g,f.x*x.r+f.y*y.g)-.5*(1.-f);
+    vec4 detail=texture(shale,st*vec2(.116,.106)+vec2(.03*climate.g,.02*run.r));
+    vec3 grit=vec3(detail.r-.5,detail.g-.5,detail.r-.5);
+    float sharp=1.-smoothstep(237.,1190.,length(cameraPosition-p));
+    float streak=smoothstep(.39,.74,.82*run.r+.37*run.a+.18*vein.a-.19);
+    float dry=smoothstep(.24,.85,climate.r+.37*run.g-.138);
+    float stratum=smoothstep(.23,.78,climate.a+.137*vein.g-.071);
+    float age=smoothstep(.13,.84,vein.b);
+    float power=(.24+1.171*vein.b)*(.52+.74*detail.b+.19*detail.a);
+    power*=(.79+.36*dry+.137*stratum)*(1.07-.321*streak);
+    float wet=sat(.16+.54*streak+vein.a*.47-.4*dry);
+    float slope=n.y;
+    float moss=smoothstep(.658,.97,.38*slope+.77*climate.g+.32*vein.a+.22*run.r+.13*detail.g);
+    vec3 green=mix(vec3(.013,.033,.021),vec3(.123,.151,.039),.21+.71*climate.r);
+    offset*=1.666-.22*moss;
+    offset+=grit*(.411+.52*sharp);
+    n=normalize(n+offset-n*dot(offset,n));
+    vec3 color0=mix(vec3(.59,.72,.81),vec3(1.18,1.01,.87),dry);
+    col=col*color0*mix(vec3(1.),vec3(.59,.742,.783),wet);
     col=mix(col,green,moss)*power;
-    o=.39+.61*sat(.87+crag*2.7);
-    rough=mix(.48,.96,max(moss,dry));
+    o=(.411+.599*age)*(1.-.19*moss);
+    rough=clamp(.86-.48*wet+.26*moss,.28,.96);
   #else
     // 材質號 0 灰泥，1 木，2 黃銅，3 鐵，4 瓦，5 窗燈，6 布，7 石砌，8 樹皮。
     // 9 明渠。10 到 13 的街屋立面依各自的公尺座標分間。
@@ -220,13 +226,32 @@ void main(){
     }
     if(id>5.5&&id<6.5) {rough=.91;leaf=.36;}
     if(id>6.5&&id<7.5){
-      vec2 st=uv*vec2(.6,1.3);
-      st.x+=.5*mod(floor(st.y),2.);
-      float edge=min(.5-abs(fract(st.x)-.5),.5-abs(fract(st.y)-.5));
-      float mortar=smoothstep(.012,.047,edge);
-      float resolve=1.-smoothstep(.14,.64,length(fwidth(st)));
-      weather*=mix(1.,.52+.46*mortar+.12*sin(dot(floor(st),vec2(45.2,72.1))),resolve);
-      rough=.72;
+      // 砌塊採公尺座標。立面細縫遠處交給預濾後的風化紋，大尺度仍保留潮痕與青苔。
+      vec2 st=uv*vec2(.487,1.09);
+      vec4 wall=texture(grain,uv*vec2(.063,.019)+.076*dirt.aa);
+      vec4 damp=texture(shale,uv*vec2(.137,.042)+.086*wall.a);
+      float erode=.23*damp.b+.31*wall.g+.71*wall.r-.12;
+      float wet=1.-smoothstep(.18,.49,erode);
+      vec2 seam=st+vec2(.037,.022)*(dirt.ga-.5)+.013*fine.ab;
+      seam.x+=.5*mod(floor(seam.y),2.);
+      vec2 s=fract(seam),border=.5-abs(s-.5);
+      float edge=min(border.x,border.y);
+      float phase=dot(mod(floor(seam),vec2(35.,99.)),vec2(32.841,47.376));
+      float line=smoothstep(.005,.037,edge);
+      float amplitude=1.-smoothstep(.193,.98,length(fwidth(st)));
+      float shade=.841+.164*sin(phase)+.124*cos(phase*1.73);
+      float relief=(1.-smoothstep(.017,.079,border.y))*(s.y>.5?1.:-1.);
+      weather*=.71+.52*wall.a+.17*(damp.b-.5);
+      weather*=mix(.82,shade*(.464+.512*line+.157*relief),amplitude);
+      float drip=smoothstep(.24,.72,wall.a*.87+wall.g*.64+fine.a*.21-.19);
+      float low=.23+.45*(1.-smoothstep(-44.,72.,p.y))+.41*wet;
+      float moss=low*(1.-drip);
+      col=mix(col,vec3(.057,.084,.041),moss*.77);
+      col*=1.-.29*wet;
+      o*=.816+.16*drip;
+      rough=.818-.341*wet;
+      n=normalize(n+vec3(damp.r-.5,damp.g-.5,damp.r-.5)*.261+
+          vec3(.0,amplitude*relief*.396,.0));
     }
     if(id>9.5&&id<13.5&&a.y<.64){
       vec2 room=uv/vec2(3.08,3.66);
@@ -321,15 +346,33 @@ void main() {
 }
 `;
 const skyFrag=air+/* glsl */`
+float hazeLayer(vec2 uv) {
+  vec4 a=texture(grain,uv*vec2(.61,1.)*.73);
+  vec2 p=uv+.183*a.ag;
+  vec4 b=texture(grain,p*vec2(1.87,1.43));
+  vec4 c=texture(grain,p*vec2(5.6,4.27));
+  return a.a+.41*b.r+.215*c.g+.096*c.a+.055*texture(grain,p*31.).g;
+}
 void main() {
   vec3 v=normalize(land);
-  vec3 sky=mix(horizon(v),vec3(.154,.355,.517),pow(smoothstep(.0,.69,v.y),.44));
+  float z=smoothstep(-.025,.675,v.y);
   float glare=max(0.,dot(sun,v));
-  vec2 q=v.xz/(.18+max(.0,v.y))*.138+clock*vec2(.00065,-.00039);
-  float c=texture(grain,q).a+.32*texture(grain,q*2.7).r+.15*texture(grain,q*6.).g;
-  float l=smoothstep(.61,.89,c);
-  sky=mix(sky,vec3(1.37,1.56,1.63)*(.67+c*.52),l*smoothstep(.0,.26,v.y));
-  sky+=vec3(1.6,1.,.63)*(.76*pow(glare,7.)+1.8*pow(glare,46.)+5.*pow(glare,1300.));
+  float d=sqrt(max(0.,2.-2.*glare));
+  float sunset=pow(glare,4.);
+  vec3 zenith=vec3(.074,.198,.312);
+  vec3 rim=mix(vec3(.643,.898,.98),vec3(1.548,.96,.48),sunset);
+  vec3 sky=mix(rim,zenith,pow(z,.38));
+  vec2 q=v.xz/(.273+max(.0,v.y))*.227+clock*vec2(.000584,-.000358);
+  float c=hazeLayer(q);
+  float c1=hazeLayer(q+sun.xz*.013);
+  float shade=smoothstep(-.07,.124,c-c1);
+  float weight=smoothstep(.662,.958,c)*smoothstep(-.01,.18,v.y);
+  vec3 underside=mix(vec3(.34,.476,.57),vec3(1.343,1.116,.976),shade);
+  vec3 cloud=underside*(.91+.31*c+.39*sunset)+vec3(.94,.68,.35)*pow(glare,9.)*.71;
+  sky=mix(sky,cloud,weight);
+  float glow=.0137/(d*d+.0147)+.36*pow(glare,13.)+.184*pow(glare,2.);
+  sky+=vec3(1.63,1.067,.512)*glow*(1.-.66*weight);
+  sky+=vec3(1.173,1.084,.611)*8.1*(1.-smoothstep(.0071,.009,d));
   gl_FragColor=vec4(film(sky),1.);
 }
 `;
@@ -337,7 +380,7 @@ void main() {
 export function sunlight(layer, env, fine) {
   const {renderer,scene}=layer;
   const maps=patina();
-  const sun=new T.Vector3(-.78,.89,-.39).normalize();
+  const sun=new T.Vector3(-.96126,.64941,-.27564).normalize();
   const w=fine?Math.min(4096,renderer.capabilities.maxTextureSize):1536;
   const size=3130;
   const ortho=new T.OrthographicCamera(-size*.5,size*.5,size*.5,-size*.5,3,6600);
@@ -350,7 +393,7 @@ export function sunlight(layer, env, fine) {
   depth.compareFunction=T.LessEqualCompare;
   target.depthTexture=depth;
   const uniforms={
-    clock:{value:0},grain:{value:maps.noise},shale:{value:maps.rock},sun:{value:sun},
+    clock:{value:0},basalt:{value:bedrock(fine?768:384)},grain:{value:maps.noise},shale:{value:maps.rock},sun:{value:sun},
     lightOn:{value:1},clay:{value:0},mistOn:{value:1},penumbra:{value:size/w},
     umbra:{value:depth}, lightVP:{value:new T.Matrix4().multiplyMatrices(ortho.projectionMatrix,ortho.matrixWorldInverse)}
   };
@@ -425,7 +468,7 @@ export function sunlight(layer, env, fine) {
   }
   env.onDispose(()=>{
     detail.dispose();
-    target.dispose();shadow.dispose();maps.noise.dispose();maps.rock.dispose();
+    target.dispose();shadow.dispose();maps.noise.dispose();maps.rock.dispose();uniforms.basalt.value.dispose();
   });
   return {uniforms,defines,build,rock,solid,hydraulic,fabric,sky,bake,sun,moving,update};
 }
