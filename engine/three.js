@@ -133,7 +133,7 @@ export function createThreeLayer(env, options = {}) {
   const gl = canvas.getContext('webgl2', attributes);
   if (!gl) throw new Error('本片需要 WebGL 2。請啟用瀏覽器硬體加速，或改用支援 WebGL 2 的裝置。');
 
-  let renderer;
+  let renderer, shaderError;
   let disposed = false;
   function dispose() {
     if (disposed) return;
@@ -150,6 +150,13 @@ export function createThreeLayer(env, options = {}) {
 
   try {
     renderer = new THREE.WebGLRenderer({ canvas, context: gl, ...attributes });
+    // 著色器可能在第一次畫到某個零件時才編譯。讓該格直接失敗，保護逐格快取和成品。
+    renderer.debug.onShaderError = (driver, program, vertex, fragment) => {
+      const detail = [driver.getProgramInfoLog(program), driver.getShaderInfoLog(vertex),
+        driver.getShaderInfoLog(fragment)].filter(Boolean).join('\n');
+      shaderError = new Error('WebGL 著色器無法編譯或連結。\n' + detail);
+      throw shaderError;
+    };
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -164,6 +171,7 @@ export function createThreeLayer(env, options = {}) {
   function checkContext() {
     signal?.throwIfAborted();
     if (disposed) throw new Error('此 3D 圖層已釋放。');
+    if (shaderError) throw shaderError;
     if (gl.isContextLost()) throw new Error('WebGL 2 繪圖環境已中斷，請重新載入影片。');
   }
 

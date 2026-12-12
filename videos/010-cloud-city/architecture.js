@@ -1,6 +1,6 @@
 // 建築採公尺制。屋面沿歇山脊向四面放樣，底下另設瓦當、挑檐、柱列與廊道。
 import { THREE as T } from '../../engine/three.js';
-import { Block, value } from './masonry.js?v=cb09908e1f40';
+import { Block, value } from './masonry.js?v=a265bf1715bf';
 import { createPRNG } from '../../engine/core.js';
 
 const pi=Math.PI;
@@ -58,7 +58,7 @@ export function lantern(b,x,y,z,k=1) {
 }
 
 // q=0 是遠岸薄影，q=1 附加垂脊，q=2 補齊屋面收邊，q=3 為主殿與橋樓。
-export function roof(b,x,y,z,w,d,h,tile=C.tile,q=1,ridge=.48,crown=C.copper) {
+export function roof(b,x,y,z,w,d,h,tile=C.tile,q=1,ridge=.48,crown=C.copper,ribs=false) {
   const a=w*.5,k=d*.5,lip=Math.min(w,d)*.053;
   const tip=Math.min(.54*h,lip*1.23);
   const t=.5*w*ridge,e=Math.min(t*.46,d*.056),peak=y+h;
@@ -75,6 +75,21 @@ export function roof(b,x,y,z,w,d,h,tile=C.tile,q=1,ridge=.48,crown=C.copper) {
     };
     b.mode=4;
     b.grid(count,rows,at,(u,v)=>value(tile,.56+.53*v+.088*Math.cos(2*u*pi)));
+    if(ribs) {
+      // 近宅每兩列筒瓦抬起一條承水稜。以二折弧面接到滴水，四角隨飛簷上翹。
+      const n=Math.ceil((i%2?d:w)/.91);
+      const tint=value(tile,1.21);
+      for(let j=1;j<n;j++){
+        b.grid(2,rows,(u,v)=>{
+          const p=at((j+(u-.5)*.34)/n,v);
+          p[1]+=.021+.125*(1.-Math.abs(2.*u-1.));
+          return p;
+        },tint);
+        const [a,bottom,c]=at(j/n,0);
+        const dx=i===1?1:i===3?-1:0,dz=i===0?1:i===2?-1:0;
+        b.block(4,a+dx*.086,bottom+.022,c+dz*.086,.244,.174,.244,tint);
+      }
+    }
     b.mode=1;
     const depth=Math.min(.67,lip*.49);
     for(let f=0;f<(q?count:0);f++){
@@ -140,7 +155,9 @@ function house(style,q) {
     }
   }
   const eave=3.18+1.64*r();
-  roof(b,0,h,0,18.33,14.2,eave,tile,q===2?1:0,style%4===1?.79:.47);
+  const close=q===3;
+  roof(b,0,h,0,18.33,14.2,eave,tile,close?2:q===2?1:0,front===1?.79:.47,
+    front===1?C.bronze:value(tile,1.41),close);
   if(q>0) {
     for(const i of [-1,1]) {
       for(const j of [-1,1])b.block(1,i*7.64,h*.5,j*5.66,.52,h,.54,C.red);
@@ -148,13 +165,18 @@ function house(style,q) {
     if(front===0||front===3){
       b.block(7,-5,h+2.34,-.4,1.47,5.7,1.73,C.stone);
       b.block(3,-5,h+5.22,-.4,1.82,.57,2.08,C.iron);
+      if(close) {
+        b.block(7,-5,h+5.65,-.4,1.71,.42,1.93,C.stone);
+        b.block(3,-5,h+5.87,-.4,1.27,.09,1.56,C.soot);
+        for(const s of [-1,1])b.block(2,-5,h+4.59,s*.846-.4,1.49,.17,.155,C.bronze);
+      }
     }
     if(front===1||front===3){
       b.block(1,0,4.13,6.54,13,.23,2.71,C.oiled);
       b.block(6,0,3.82,7.82,13,.69,.14,style%2?C.red:C.oiled);
     }
   }
-  if(q===2){
+  if(q>=2){
     for(let j=0;j<5;j++){
       const x=(j-2)*3.5;
       b.block(1,x,h/2,5.94,.36,h,.43,C.red);
@@ -168,8 +190,52 @@ function house(style,q) {
       for(const s of [-1,1])lantern(b,s*6.34,h-1.53,6.83,.83);
     }
     if(style%3===2) {
-      b.block(0,4,h+3.22,0,4.38,3.76,4.41,body);
-      roof(b,4,h+5.23,0,6.75,6.91,2.34,tile,0,.24);
+      b.block(11,4,h+3.22,0,4.38,3.76,4.41,body);
+      b.block(1,4,h+5.03,0,4.96,.58,5.14,C.red);
+      for(const x of [-2.17,2.17])for(const z of [-2.21,2.21]){
+        b.block(1,4+x,h+3.31,z,.366,3.63,.365,C.red);
+      }
+      roof(b,4,h+5.23,0,6.75,6.91,2.34,tile,close?1:0,.24);
+    }
+  }
+  if(close){
+    // 檐下的雙層托木、側壁窗桁與接住雨水的銅檐溝。
+    for(let i=0;i<4;i++)b.place(0,0,0,i*pi*.5,()=>{
+      const width=i%2?11.47:15.45,z=i%2?7.73:5.74;
+      const n=i%2?4:5;
+      b.block(1,0,h-.743,z+.314,width+.57,.39,.74,C.oiled);
+      b.block(2,0,h-.537,z+.739,width+.49,.179,.131,C.bronze);
+      for(let j=0;j<=n;j++){
+        const x=width*(j/n-.5);
+        if(i!==0)b.block(1,x,h*.53,z+.107,.257,h*.94,.31,C.red);
+        b.block(1,x,h-.581,z+.629,.501,.349,1.524,C.red);
+        b.block(1,x,h-.344,z+.997,1.352,.271,.61,C.cedar);
+        b.beamOf(1,[x,h-1.25,z+.086],[x,h-.39,z+1.22],.224,C.oiled);
+      }
+      for(let y=3.62;y<h-1.8;y+=3.66) {
+        b.block(1,0,y,z+.184,width+.156,.21,.361,C.oiled);
+        b.block(1,0,y+.721,z+.21,width+.123,.18,.388,C.cedar);
+      }
+    });
+    if(deck) {
+      for(const s of [-1,1]){
+        b.block(2,s*6.34,h-.604,6.83,.071,1.093,.078,C.iron);
+        b.block(1,s*5.217,1.26,5.847,1.11,2.56,.431,C.cypress);
+      }
+    } else {
+      // 街舖共用木桿。以不同長短的靛藍布簾、銅扣和招幌收尾。
+      const indigo=style===3||style===9?0x205765:style===1?C.oiled:0x9b3425;
+      b.mode=6;
+      b.grid(12,3,(u,v)=>[(u-.5)*12.9,4.82-.733*v+.16*v*v+.067*Math.cos(12*pi*u),5.74+v*2.11],indigo);
+      for(let j=0;j<6;j++){
+        const x=(j-2.5)*2.13;
+        b.block(6,x,3.903,7.863,2.076,.72,.115,indigo);
+        b.block(6,x,3.618,7.933,2.074,.081,.044,C.chalk);
+      }
+      for(const s of [-1,1]){
+        b.beamOf(1,[6.34*s,3.224,5.69],[6.34*s,4.087,7.88],.142,C.oiled);
+        b.block(2,6.34*s,4.176,7.87,.218,.196,.233,C.brass);
+      }
     }
   }
   return b;
@@ -179,7 +245,7 @@ export function dwellings(world,light,fine){
   const entries=new Map(),patterns=new Map();
   let count=0;
   function add(x,y,z,a,w,d,height,style,scale,dist){
-    const q=dist<227&&fine?2:dist<(fine?512:272)?1:0;
+    const q=dist<168&&fine?3:dist<227&&fine?2:dist<(fine?512:272)?1:0;
     const pattern=style+'-'+q;
     const region=[pattern,Math.floor((x+125)/642),Math.floor((z+21)/642)].join('/');
     if(!entries.has(region))entries.set(region,{pattern,style,q,houses:[]});
@@ -187,10 +253,11 @@ export function dwellings(world,light,fine){
     count++;
   }
   function finish(){
-    const m=new T.Object3D();
+    const m=new T.Object3D(),windows=new Map();
     for(const {pattern,style,q,houses} of entries.values()){
       if(!patterns.has(pattern))patterns.set(pattern,house(style,q).mesh(light.solid).geometry);
-      const mesh=new T.InstancedMesh(patterns.get(pattern),light.solid,houses.length);
+      if(!windows.has(pattern))windows.set(pattern,light.homes(2+style%3,style%4,q));
+      const mesh=new T.InstancedMesh(patterns.get(pattern),windows.get(pattern),houses.length);
       mesh.name='民居 '+pattern;
       houses.forEach(([x,y,z,a,w,d,h,scale],i)=>{
         m.position.set(x,y,z);

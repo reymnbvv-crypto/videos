@@ -14,6 +14,11 @@ CROSSINGS = """async () => {
  const {THREE:T}=await import('./engine/three.js');
  const {flight}=await import('./videos/010-cloud-city/flight.js');
  const {light}=window.valley, sun=light.sun;
+ // 載入貼圖被略過時，畫面仍能用預設晴空顯示。複驗時必須真的用到烘焙的三組資料。
+ const sky=light.sky.material;
+ if(!light.defines.SKY_FIELD||!light.defines.CLOUD_SHADE||!sky.defines.CLOUD_DECK) {
+   throw Error('檢查 skylight、sunfall、cloudband 是否實際載入');
+ }
  const u=new T.Vector3(0,0,-1).cross(sun).normalize();
  const v=sun.clone().cross(u);
  const boundaries=[];
@@ -51,6 +56,35 @@ CROSSINGS = """async () => {
  return boundaries.map(x=>x[0]);
 }"""
 
+# 與橋下低飛相同的斜視角。只放均勻平面，關閉霧，保留實際的景深、接觸陰影與鏡頭。
+PLANE = """async () => {
+ const {THREE:T}=await import('./engine/three.js');
+ const {layer,advance,light,post}=window.valley;
+ const {camera,renderer}=layer;
+ const water=new T.Mesh(new T.PlaneGeometry(15000,15000),new T.MeshBasicMaterial({color:0x919191}));
+ water.rotation.x=-Math.PI/2;
+ water.position.y=-48;
+ const scene=new T.Scene();
+ scene.add(water);
+ const current=light.uniforms.mistOn.value;
+ try{
+   advance(27.74);
+   light.uniforms.mistOn.value=0;
+   renderer.setSize(864,486,false);
+   post(renderer,scene,camera,864,486);
+   return {data:renderer.domElement.toDataURL().split(',')[1]};
+ }finally{
+   water.geometry.dispose();
+   water.material.dispose();
+   light.uniforms.mistOn.value=current;
+ }
+}"""
+
+def bands(image):
+    # 二階差分移除鏡頭暗角的緩慢變化。只取河面中段，避免測到地平線。
+    rows=image[310:462,174:690].mean(axis=(1,2))
+    return np.abs(np.diff(rows,n=2)).max()
+
 def rgb(frame):
     with Image.open(io.BytesIO(base64.b64decode(frame['data']))) as picture:
         return np.array(picture.convert('RGB'),np.int16)
@@ -78,6 +112,10 @@ async def inspect(args):
             changed=(diff.max(2)>4).mean()
             print(f'{cuts[i]:.6f}s　平均差 {med:.6f}　最大 {int(diff.max())}　變動超過四階 {changed:.6%}',flush=True)
             pairs.append([med,changed])
+        ripple=bands(rgb(await page.evaluate(PLANE)))
+        print(f'平面亮度沿列的最大二階差分 {ripple:.4f} 階',flush=True)
+        if ripple>1.:
+            raise ValueError('請檢查超取樣在平滑表面是否留下水平條紋')
         await page.evaluate('window.dispose()')
         if errors:
             raise RuntimeError(errors)

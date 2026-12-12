@@ -1,8 +1,16 @@
 // 從水源到浪花的同一拋物線。v 是水離開邊緣後經過的秒數比例，等時條紋會隨落差加速。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { air } from './daylight.js?v=cb09908e1f40';
-import { tide, mills, isles, spring, cataracts } from './layout.js?v=cb09908e1f40';
+import { air } from './daylight.js?v=a265bf1715bf';
+import { tide, mills, isles, spring, cataracts } from './layout.js?v=a265bf1715bf';
+
+// 不透明幾何先在主緩衝區寫入 1。透明層各自將剩餘能看見牆面的比例乘到 A。
+// 這樣最後的接觸陰影才不會隔著厚實的水簾勾出背後的窗戶和欄杆。
+const waterBlend={
+  transparent:true,depthWrite:false,blending:T.CustomBlending,
+  blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
+  blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneMinusSrcAlphaFactor
+};
 
 const curtainVert=/* glsl */`
 varying vec3 land;
@@ -40,6 +48,7 @@ varying float travel;
 uniform vec4 fall;
 uniform float salt;
 uniform float wild;
+uniform float gate;
 void main(){
   float age=clock-travel;
   vec2 g=vec2(st.x*fall.x*.092+salt,age*.314);
@@ -56,13 +65,22 @@ void main(){
   float wind=smoothstep(.44,.95,st.y);
   float alpha=body*density*(.844-.294*st.y);
   alpha*=1.-wild*wind*.383;
+  // 閘門使水面在出流時接近齊平。中央多層氣泡遮住壩體，邊緣保留細束和破口。
+  float breakup=smoothstep(.514,.971,st.y);
+  float core=gate*smoothstep(-.008,.243,distanceToEdge+.095*(band.a-.5));
+  core*=.99-.53*breakup;
+  float airIn=smoothstep(.013,.36,st.y);
+  float pearl=(.47*band.r+.47*fine.a+.31*drops.r)*airIn;
+  alpha=mix(alpha,.968-.097*st.y-.13*airIn*sat(1.-1.4*lace),core*.955);
+  alpha*=1.-gate*breakup*(.232+.621*sat(.89-.69*slow.a-.51*ridge-.31*band.r));
   if(alpha<.008)discard;
   float white=sat((waves-.211)*2.28+.1*ridge+.06*drops.g+.14*st.y);
   vec3 foam=mix(vec3(.068,.228,.206),vec3(.93,.982,1.),white);
+  white=mix(white,.261+.61*sat(pearl)+.14*ridge,.64*core);
   float sc=shadow(land,vec3(0.,1.,0.))*cloudShade(land);
   vec3 c=foam*(vec3(.437,.596,.71)+sc*vec3(1.52,1.39,1.14))*(.364+.954*fine.g+.162*drops.a);
   float shine=smoothstep(.713,.93,band.a*.31+fine.g*.18+drops.r*.65)*sc;
-  c+=vec3(.863,.737,.396)*shine;
+  c+=vec3(.863,.737,.396)*shine+core*vec3(.147,.173,.194)*pearl;
   gl_FragColor=vec4(film(scatter(c,land)),alpha);
 }
 `;
@@ -107,9 +125,9 @@ void main() {
 `;
 
 // 每個煙囪與飛沫帶各自成批。固定世界座標的發射點供任一格直接回算。
-export function spray(light) {
-  const material=light.build(puffVert,puffFrag,{transparent:true,depthWrite:false});
-  const rnd=createPRNG(191);
+export function spray(light,seed=191) {
+  const material=light.build(puffVert,puffFrag,{...waterBlend});
+  const rnd=createPRNG(seed);
   return function vent(parent,x,y,z,r,dx,dy,dz,count=10,alpha=.43) {
     const g=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
     const centers=[],drift=[],life=[];
@@ -271,7 +289,7 @@ function drain(group,light,uniforms,i) {
   geo.instanceCount=gap.length/4;
   const radius=uniforms.spin.value.x;
   geo.boundingSphere=new T.Sphere(new T.Vector3(),1.55*radius+23);
-  const mesh=new T.Mesh(geo,light.build(jetVert,jetFrag,{uniforms,transparent:true,depthWrite:false,
+  const mesh=new T.Mesh(geo,light.build(jetVert,jetFrag,{uniforms,...waterBlend,
     side:T.DoubleSide,forceSinglePass:true}));
   mesh.renderOrder=6;
   group.add(mesh);
@@ -359,11 +377,11 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(land,1.);
 }
 `;
-function shower(parent,light,fine,stream,seed,bounce=false){
+function shower(parent,light,fine,stream,seed,bounce=false,gate=false){
   const [x,y,z,w,a,speed,,floor=tide]=stream;
   const airTime=bounce?1.62:Math.sqrt(2*(y-floor)/9.81);
   const r=createPRNG(8751+seed);
-  const count=Math.ceil((bounce?168:416)*w*(fine?1:.12));
+  const count=Math.ceil((bounce?168:gate?327:416)*w*(fine?1:.12));
   const geo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
   const points=new Float32Array(count*4),jets=new Float32Array(count*4);
   for(let j=0;j<count;j++){
@@ -371,7 +389,8 @@ function shower(parent,light,fine,stream,seed,bounce=false){
     const flow=1+.137*Math.sin(17*u+seed)+.126*Math.cos(31*u);
     const t=airTime*(.54+.51*r());
     points.set([u*w,(r()-.5)*1.37,(r()-.39)*w*.2,r()],j*4);
-    if(bounce)jets.set([14*(r()-.5),1.4+9.82*r(),(r()+.21)*speed,1/t],j*4);
+    if(gate)jets.set([u*2.02+(r()-.5)*1.32,(r()-.5)*1.3-.41,speed*(.921+.195*r()),1/t],j*4);
+    else if(bounce)jets.set([14*(r()-.5),1.4+9.82*r(),(r()+.21)*speed,1/t],j*4);
     else jets.set([u*3.9+(r()-.5)*2.77,(r()-.5)*3.47,speed*(flow+.264*(r()-.27)),1/t],j*4);
   }
   geo.setAttribute('source',new T.InstancedBufferAttribute(points,4));
@@ -380,7 +399,7 @@ function shower(parent,light,fine,stream,seed,bounce=false){
   // 取最長壽命與初速的上下界，也容納從岩棚濺起的水滴。
   geo.boundingSphere=new T.Sphere(new T.Vector3(0,bounce?0:-(y-floor)*.5,speed*airTime*.5),
     Math.hypot(w*.5+airTime*(bounce?8:4)+2,bounce?36:(y-floor)*.61+2*airTime+3,speed*airTime*1.11+w*.13+3));
-  const sheet=new T.Mesh(geo,light.build(mistVert,sprayFrag,{transparent:true,depthWrite:false,
+  const sheet=new T.Mesh(geo,light.build(mistVert,sprayFrag,{...waterBlend,
     side:T.DoubleSide,forceSinglePass:true}));
   sheet.position.set(x,y,z);sheet.rotation.y=a;sheet.renderOrder=10;
   parent.add(sheet);
@@ -393,7 +412,7 @@ function wetWheel(parent,light,fine,data,i,rnd){
   // 讓排水束、飛沫和貼著水斗的泡沫共用出水位置。
   const lip=Math.atan2(.997,68.078);
   const uniforms={...light.uniforms,spin:{value:new T.Vector4(r,omega,.43*i,lip)}};
-  const options={uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true};
+  const options={uniforms,...waterBlend,side:T.DoubleSide,forceSinglePass:true};
   const wet=new T.Mesh(new T.PlaneGeometry(1,1,fine?(i===0?192:39):13,fine?(i===0?1120:149):62),light.build(spillVert,spillFrag,options));
   wet.geometry.boundingSphere=new T.Sphere(new T.Vector3(-Math.sign(omega)*r*.8,0,0),r);
   wet.renderOrder=4;group.add(wet);
@@ -504,19 +523,28 @@ void main() {
 
 export function river(env,scene,light,fine) {
   const all=new T.Group();all.name='瀑布與河道';scene.add(all);
-  const vent=spray(light);
+  const vent=spray(light),drift=spray(light,29198);
   const mirror=reflection(env,light,fine);
   const lake=new T.Mesh(new T.PlaneGeometry(15000,15000),light.build(lakeVert,lakeFrag,{uniforms:mirror.uniforms}));
   lake.position.y=tide;lake.rotation.x=-Math.PI/2;
   lake.renderOrder=10;all.add(lake);
   const rnd=createPRNG(330);
-  function pour(x,y,z,width,a,speed,down=0,bottom=tide,layers=2,wild=0) {
+  function pour(x,y,z,width,a,speed,down=0,bottom=tide,layers=2,wild=0,gate=0) {
     const duration=(Math.sqrt(down*down+19.62*(y-bottom))-down)/9.81;
     const range=speed*duration/(1+.052*duration);
+    if(gate){
+      shower(all,light,fine,[x,y,z,width,a,speed,down,bottom],Math.round(x)*19+78,false,true);
+      for(const level of [.52,.714,.81]){
+        const fall=level*duration;
+        const mid=speed*fall/(1+.052*fall);
+        drift(all,x+Math.sin(a)*mid,y-4.905*fall*fall,z+Math.cos(a)*mid,width*(.26+.783*level),
+          3+speed*Math.sin(a)*.48,-18.2-14*level,speed*Math.cos(a)*.61,15,.081+.091*level);
+      }
+    }
     for(let i=0;i<layers;i++){
-      const g=new T.PlaneGeometry(1,1,fine?(wild?79:37):18,wild?62:36);
-      const uniforms={...light.uniforms,fall:{value:new T.Vector4(width*(1-.18*i),duration,speed*(1-.057*i),down)},wild:{value:wild},salt:{value:rnd()*17}};
-      const m=new T.Mesh(g,light.build(curtainVert,curtainFrag,{uniforms,transparent:true,side:T.DoubleSide,depthWrite:false,forceSinglePass:true}));
+      const g=new T.PlaneGeometry(1,1,fine?(wild||gate?79:37):18,wild||gate?62:36);
+      const uniforms={...light.uniforms,fall:{value:new T.Vector4(width*(1-.18*i),duration,speed*(1-.057*i),down)},wild:{value:wild},gate:{value:gate},salt:{value:rnd()*17}};
+      const m=new T.Mesh(g,light.build(curtainVert,curtainFrag,{uniforms,...waterBlend,side:T.DoubleSide,forceSinglePass:true}));
       m.position.set(x-i*Math.sin(a),y,z-i*Math.cos(a));
       m.rotation.y=a;
       g.boundingSphere=new T.Sphere(new T.Vector3(0,(bottom-y)/2,range/2),Math.hypot(width*1.04+6,(y-bottom)*.5,range*.89+width*.159+5));

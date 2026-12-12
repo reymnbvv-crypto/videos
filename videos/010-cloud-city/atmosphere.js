@@ -1,7 +1,7 @@
 // 從相機出發到真實表面為止，積分谷霧與陽光。每次由絕對秒數求前後光軸，不讀前一幀。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { pilot } from './flight.js?v=cb09908e1f40';
+import { pilot } from './flight.js?v=a265bf1715bf';
 
 function weather() {
   const n=96, data=new Uint8Array(n*n*n), r=createPRNG(15937);
@@ -43,7 +43,9 @@ uniform vec2 cell;
 uniform vec2 clipZ;
 uniform float clock;
 float distanceZ(vec2 uv) {
-  float z=texture(zbuf,uv).r;
+  // 偶數倍率下，縮圖中心正好落在深度格的交界。固定選同一側的紋素，
+  // 避免浮點誤差讓水平面在法線重建時多出一列列接觸陰影。
+  float z=texture(zbuf,uv+.26/vec2(textureSize(zbuf,0))).r;
   return clipZ.x/(1.-z*clipZ.y);
 }
 float hash(vec2 p){
@@ -199,7 +201,8 @@ float ambient(float z) {
 }
 void main() {
   float z=distanceZ(tc);
-  vec3 rgb=texture(frame,tc).rgb;
+  vec4 front=texture(frame,tc);
+  vec3 rgb=front.rgb;
   vec3 ray=direction(tc);
   vec4 past=motionVP*vec4(ray*z,1.);
   vec2 span=(past.xy/past.w*.5+.5-tc)*blur;
@@ -219,7 +222,7 @@ void main() {
   }
   float shade=ambient(z);
   vec4 vap=cloud(tc,z);
-  vec3 c=rgb*mix(1.,shade,glass);
+  vec3 c=rgb*mix(1.,shade,glass*front.a);
   c=c*(1.-vap.a)+vap.rgb;
   // 光學柔化與高光溢出，保留亮部的顏色。
   vec3 glow=texture(halo,tc).rgb*.046+texture(aura,tc).rgb*.047;
@@ -245,7 +248,7 @@ uniform highp sampler2D full;
 uniform vec2 delta;
 void main(){
   #if GRID == 2
-    vec3 rgb=texture(full,tc).rgb;
+    vec4 rgba=texture(full,tc);
   #else
     #if GRID == 3
       vec2 d=delta*(2./9.);
@@ -253,9 +256,9 @@ void main(){
       vec2 d=delta*.25;
     #endif
     vec2 q=vec2(d.x,-d.y);
-    vec3 rgb=(texture(full,tc+d)+texture(full,tc-d)+texture(full,tc+q)+texture(full,tc-q)).rgb*.25;
+    vec4 rgba=(texture(full,tc+d)+texture(full,tc-d)+texture(full,tc+q)+texture(full,tc-q))*.25;
   #endif
-  gl_FragColor=vec4(rgb,1.);
+  gl_FragColor=rgba;
 }
 `;
 

@@ -1,6 +1,6 @@
 {
   "id": "010-cloud-city",
-  "moduleVersion": "cb09908e1f40",
+  "moduleVersion": "a265bf1715bf",
   "title": "雲山巨城",
   "subtitle": "飛過松林與瀑布，山的另一面藏著一座靠水力運轉的城。",
   "description": "循著水聲越過晨霧，轉過巨大水輪，對岸的山城逐層展開。穿過渡槽，沿著升降架爬上雲港，跟著一艘飛艇離開。",
@@ -24,6 +24,22 @@
   "posterSrc": "media/poster.webp",
   "theme": "cinema-dark",
   "hasVoiceover": false,
+  "assets": {
+    "images": {
+      "cloudband": {
+        "src": "media/cloudband.webp",
+        "caption": "積雲的遮蔽量、太陽和天光，依觀察方向取樣。"
+      },
+      "sunfall": {
+        "src": "media/sunfall.webp",
+        "caption": "沿太陽方向穿過雲帶的消光量，按地景位置與雲速取樣。"
+      },
+      "skylight": {
+        "src": "media/skylight.webp",
+        "caption": "雲山巨城的天光遮蔽與一次山壁反射，按三維座標取樣。"
+      }
+    }
+  },
   "audio": {
     "bgm": {
       "src": "audio/cloud-city.mp3",

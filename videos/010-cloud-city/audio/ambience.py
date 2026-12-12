@@ -77,6 +77,36 @@ def ravine(b,v):
         q.moving(b,start,audio,[.061,.04,.037,.061,.055,.046][j],58,.364,.923)
 
 
+def spillways(b,v):
+    # 壩底的轟鳴擴散得遠。紊流和飛沫分開跟著水幕各段，近掠時左右聲程才有差異。
+    for i,(_,_,_,_,width,_) in enumerate(v.sluices):
+        foot = v.project(v.sluice(i,.957))
+        middle = v.project(v.sluice(i,.36))
+        at,d,_ = middle.nearest()
+        k = (.5*width/11)**.56
+        start = at - min(11.,6.41+d/103)
+        t = clock(min(56.-start,17.9))
+        fade = envelope(t,3.14,3.17)
+        distant = .67*b.noise(t,51,192)+.58*b.noise(t,181,526)+.21*b.noise(t,641,1621)
+        distant *= fade*gust(b,t,1.87,.13)
+        foot.moving(b,start,distant,.0128*k,86,.501,.55)
+        if d > 360:
+            continue
+        wash = .674*b.noise(t,255,861)+.733*b.noise(t,870,2841)
+        wash += .372*b.noise(t,1919,5137)*gust(b,t,6.37,.32)
+        wash *= fade*gust(b,t,2.61,.18)
+        middle.moving(b,start,wash,(.029 if i==1 else .0132)*k,49,.38,.916)
+        if d > 80:
+            continue
+        for edge,r in [(-.71,.271),(.23,.58),(.92,.389)]:
+            sheet = v.project(v.sluice(i,r,edge))
+            # 氣泡破裂和近處水珠的沙聲。高頻隨著機位越過水幕被迅速吸收。
+            t = clock(5.71)
+            drops = b.noise(t,1230,4770)+.74*b.noise(t,3380,9500)+.26*b.noise(t,7200,13000)
+            drops *= gust(b,t,13.2,.57)*gust(b,t,38.7,.39)*gust(b,t,4.2,.27)
+            sheet.moving(b,at-3.04,drops*envelope(t,1.36,1.47),.0213,20,.228,.937,room=0)
+
+
 def pine_needles(b,v):
     # 兩側樹冠先後擦過，幾層針葉聲的短促起音在不同方位。
     for j,(at,duration,vol,side) in enumerate([(-.9,4.63,.014,-.65),(-.43,3.57,.014,.71),
@@ -168,4 +198,5 @@ def compose():
     ravine(b,v)
     pine_needles(b,v)
     foundry(b,v)
+    spillways(b,v)
     return arch_echo(b.print(decay=3.89,room=.72),v)

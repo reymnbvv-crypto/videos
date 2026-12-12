@@ -1,6 +1,6 @@
 // 以公尺為單位的清晨日照。所有不透明表面先留在線性空間計算，再加山谷散射與高光肩部。
 import { THREE as T } from '../../engine/three.js';
-import { patina, bedrock } from './erosion.js?v=cb09908e1f40';
+import { patina, bedrock } from './erosion.js?v=a265bf1715bf';
 
 export const air = /* glsl */`
 uniform sampler2D grain;
@@ -99,10 +99,50 @@ float shadow(vec3 p, vec3 normal) {
     return mix(1.,fixedShadow(p,normal),lightOn);
   #endif
 }
+#ifdef SKY_FIELD
+  uniform highp sampler2D probes;
+  uniform float skyStrength;
+  // 平鋪 16 × 24 層。XY 由 GPU 雙線性讀取，Z 只混合相鄰兩層。
+  // 座標先限在最外層的像素中心，讓接縫旁的探針不會從相鄰圖塊滲色。
+  vec3 planeLuminance(vec2 xy,float index) {
+    vec2 corner=vec2(mod(index,16.),floor(index/16.))*vec2(192.,96.);
+    return texture(probes,(corner+xy)/vec2(3072.,2304.)).rgb;
+  }
+  vec3 indirectLight(vec3 p,vec3 n,vec3 base,vec3 key,out float reflected) {
+    vec3 lo=(p+4.71*n-vec3(-763.,-59.,-2427.))*.125;
+    vec3 size=vec3(191.,95.,383.);
+    vec3 hi=size-lo;
+    vec3 gap=min(lo,hi);
+    float weight=skyStrength*lightOn*smoothstep(.0,9.,min(gap.x,gap.z))*
+      smoothstep(-2.,5.,lo.y)*smoothstep(.0,7.,hi.y);
+    vec3 u=clamp(lo,vec3(0.),size);
+    vec2 xy=u.xy+.5;
+    float z0=floor(u.z);
+    vec3 field=mix(planeLuminance(xy,z0),planeLuminance(xy,min(z0+1.,383.)),fract(u.z));
+    // 朝上的面以餘弦權重看天空。山壁反射以平方根存放，恢復能量後才加至漫射項。
+    float sky=mix(field.r,field.g,sat(n.y));
+    float open=.36+1.001*pow(sky,.678);
+    reflected=mix(1.,min(1.096,open),weight);
+    float stone=field.b*field.b/9.*(1.05+.433*sat(-n.y));
+    return base*mix(1.,open,weight)+key*(stone*weight);
+  }
+#endif
+#ifdef CLOUD_SHADE
+  uniform sampler2D sunfall;
+  uniform float coverStrength;
+#endif
 float cloudShade(vec3 p) {
   vec2 q=p.xz-p.y*sun.xz/sun.y;
   float f=textureLod(grain,q*.00049+vec2(.0017*clock,.271),1.).r;
-  return .42+.58*smoothstep(.184,.539,f);
+  float light=.42+.58*smoothstep(.184,.539,f);
+  #ifdef CLOUD_SHADE
+    // 雲底海拔 3500 公尺，第一層中心在 3504。使用與穹頂同向、同速的平流。
+    vec2 fix=q+3504.*sun.xz/sun.y-vec2(66.+6.6*clock,-760.-1.91*clock);
+    float under=texture(sunfall,fix/16384.).r;
+    float thin=mix(light,1.,.458);
+    light=mix(light,thin*(1.-.62*under),coverStrength);
+  #endif
+  return mix(1.,light,lightOn);
 }
 vec3 surface(vec3 col, vec3 p,vec3 n,float rough,float metal,float openness,float leaf) {
   vec3 v=normalize(cameraPosition-p);
@@ -116,7 +156,12 @@ vec3 surface(vec3 col, vec3 p,vec3 n,float rough,float metal,float openness,floa
   vec3 bounce=vec3(.083,.076,.062)*max(0.,-n.y);
   float up=smoothstep(-115.,240.,p.y);
   vec3 direct=sunRGB*sh*(bright+leaf*(.31+.23*max(-ndl,0.)));
-  vec3 indirect=(fill*(.44+.56*up)+bounce)*openness;
+  vec3 indirect=fill*(.44+.56*up)+bounce;
+  float reflected=1.;
+  #ifdef SKY_FIELD
+    indirect=indirectLight(p,n,indirect,sunRGB,reflected);
+  #endif
+  indirect*=openness;
   vec3 h=normalize(sun+v);
   float ndh=max(0.,dot(n,h));
   // GGX 的高光分佈與 Schlick 掠射反射。降低距離太小的尖峰，讓金屬邊緣通過逐格檢驗。
@@ -128,7 +173,7 @@ vec3 surface(vec3 col, vec3 p,vec3 n,float rough,float metal,float openness,floa
   vec3 S=mix(F,vec3(1.),pow(1.-max(.0,dot(h,v)),5.));
   vec3 ref=reflect(-v,n);
   vec3 env=mix(vec3(.12,.1,.082),vec3(.51,.69,.83),smoothstep(-.28,.35,ref.y));
-  vec3 skyR=mix(F,vec3(1.),pow(1.-facing,5.))*openness*env*(1.-rough*.86);
+  vec3 skyR=mix(F,vec3(1.),pow(1.-facing,5.))*openness*env*reflected*(1.-rough*.86);
   vec3 spec=min(vec3(4.),vis*D*S*bright*sunRGB*sh)+skyR;
   vec3 result=col*(1.-metal*.69)*(indirect+direct)+spec;
   return mix(result,vec3(.43,.42,.4)*(indirect+direct),clay);
@@ -143,6 +188,9 @@ varying vec3 N;
 varying vec3 land;
 varying vec3 objP;
 varying vec3 objN;
+#ifdef TENEMENT
+  flat varying vec2 lot;
+#endif
 void main(){
   tint=color;
   id=kind;
@@ -151,6 +199,9 @@ void main(){
   vec3 n=normal;
   #ifdef USE_INSTANCING
     point=instanceMatrix*point;
+    #ifdef TENEMENT
+      lot=floor(instanceMatrix[3].xz);
+    #endif
     mat3 m=mat3(instanceMatrix);
     n=m*(n/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2])));
     #ifdef USE_INSTANCING_COLOR
@@ -169,6 +220,44 @@ varying vec3 N;
 varying float id;
 varying vec3 objP;
 varying vec3 objN;
+#ifdef TENEMENT
+  flat varying vec2 lot;
+  uniform vec3 home;
+  // 每一面窗依街址、樓高和開間決定明暗。同一盞燈也照到欄杆、窗桁與簷下。
+  float occupied(vec2 flatID,float side){
+    vec3 q=fract(vec3(flatID.x,flatID.y,side)*vec3(.1031,.103,.0973)+lot.xyx*vec3(.127,.131,.197));
+    q+=dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+  }
+  float gleam(vec2 k,float side) {
+    if(k.y<0.||k.y>=home.x)return 0.;
+    return smoothstep(.761,.852,occupied(k,side)+.044*(home.y-1.));
+  }
+  vec2 address(vec3 p,bool lateral){
+    return vec2(lateral?p.z/2.8675:p.x/3.09+.5,p.y/3.66);
+  }
+  float frontage(vec3 p,bool lateral){
+    return lateral?(p.x>0.?1.:2.):(p.z>0.?3.:4.);
+  }
+  vec3 spill(vec3 p,vec3 n,vec3 col,float metal) {
+    bool side=abs(p.x)*5.735>abs(p.z)*7.725;
+    float wall=side?abs(p.x)-7.725:abs(p.z)-5.735;
+    vec2 room=address(p,side)-.5;
+    vec2 i=floor(room);
+    vec2 u=fract(room);
+    float angle=frontage(p,side);
+    float x=mix(gleam(i,angle),gleam(i+vec2(1,0),angle),u.x);
+    float y=mix(gleam(i+vec2(0,1),angle),gleam(i+vec2(1,1),angle),u.x);
+    float glow=mix(x,y,u.y);
+    float warmth=glow*.452/(1.+wall*wall*2.49);
+    if(home.z>1.5&&mod(home.y,2.)<.5) {
+      vec3 L=vec3(sign(p.x)*6.34,home.x*3.66-1.53,6.83)-p;
+      float face=.281+.719*sat(dot(n,normalize(L)));
+      warmth+=face*.854/(.676+dot(L,L));
+    }
+    return vec3(1.28,.481,.099)*warmth*(col+.052+metal*.061);
+  }
+#endif
 #if defined(HYDRAULIC) || defined(RIGGING)
   uniform vec3 paint;
 #endif
@@ -252,11 +341,22 @@ void main(){
       else col=mix(col,vec3(.176,.048,.021),smoothstep(.76,.93,dirt.a+.12*fine.b));
     }
     if(id>3.5&&id<4.5) {
-      rough=.4+.19*dirt.r;
-      vec2 texel=uv*vec2(2.78,2.36);
-      float near=1.-smoothstep(.12,.66,length(fwidth(texel)));
-      float line=.34*pow(.5+.5*cos(texel.x*6.283),2.)+.13*fract(texel.y);
-      weather*=(.68+.43*dirt.a)*mix(1.,.73+line,near);
+      // 屋面按坡向排瓦，瓦隴兩側分別朝向天光與背光。遠處以紋素覆蓋面積逐漸合併。
+      rough=.343+.19*dirt.r;
+      vec2 roofUV=a.z>a.x?objP.xz:objP.zx;
+      vec2 texel=roofUV*vec2(2.46,2.68);
+      float near=1.-smoothstep(.188,.928,length(fwidth(texel)));
+      float wave=texel.x*6.283;
+      float roll=.5+.5*cos(wave);
+      float lap=fract(texel.y);
+      float fleck=.079*cos(dot(floor(texel),vec2(13.67,61.72)));
+      float line=.437*roll*roll+.164*lap+fleck-.27*(1.-smoothstep(.01,.147,lap));
+      vec3 axis=cross(vec3(0.,1.,0.),n);
+      float pitch=length(axis);
+      axis/=max(.007,pitch);
+      n=normalize(n+near*axis*sin(wave)*roll*.652*smoothstep(.03,.143,pitch));
+      weather*=(.79+.48*dirt.a)*mix(1.,.817+line,near);
+      rough-=.109*roll*near;
     }
     if(id>5.5&&id<6.5) {rough=.91;leaf=.36;}
     if(id>6.5&&id<7.5){
@@ -288,13 +388,21 @@ void main(){
           vec3(.0,amplitude*relief*.396,.0));
     }
     if(id>9.5&&id<13.5&&a.y<.64){
-      vec2 room=uv/vec2(3.08,3.66);
+      #ifdef TENEMENT
+        vec2 room=address(objP,a.x>.68);
+      #else
+        vec2 room=uv/vec2(3.08,3.66);
+      #endif
       vec2 window=fract(room);
       vec2 dist=abs(window-.5);
       float footprint=max(length(dFdx(room)),length(dFdy(room)));
       float edge=clamp(footprint*.49,.012,.15);
       float fade=1.-smoothstep(.257,.86,footprint);
-      float lantern=fract(sin(dot(floor(room)+floor(id+.3)*5.22,vec2(79.731,47.33)))*1818.538);
+      #ifdef TENEMENT
+        float lantern=occupied(floor(room),frontage(objP,a.x>.68));
+      #else
+        float lantern=fract(sin(dot(floor(room)+floor(id+.3)*5.22,vec2(79.731,47.33)))*1818.538);
+      #endif
       float post=smoothstep(.446-edge,.446+edge,dist.x);
       float rim=smoothstep(.386-edge,.386+edge,dist.y);
       vec3 stud=mix(vec3(.064,.019,.008),vec3(.156,.029,.006),step(11.5,id));
@@ -304,15 +412,23 @@ void main(){
       float span=.327-.121*step(id,10.5);
       float inside=(1.-smoothstep(span-edge,span+edge,dist.x))*(1.-smoothstep(.267-edge,.267+edge,dist.y));
       float shutter=step(.14,lantern);
-      float lit=smoothstep(.771,.859,lantern+.044*(id-11.))*shutter;
+      float lit=smoothstep(.761,.852,lantern+.044*(id-11.))*shutter;
       vec3 pane=vec3(.022,.032,.033)+vec3(.058,.047,.029)*dirt.g;
       col=mix(col,stud,max(rim,post));
       col=mix(col,mix(pane,stud,bars),inside*shutter);
       col=mix(tint*.61,col,fade);
       weather*=.72+.25*shutter;
-      lamps=vec3(1.35,.502,.111)*lit*inside*max(.0,1.-bars)*(.61+.57*dirt.g)*fade;
+      vec3 paper=mix(vec3(1.29,.416,.086),vec3(1.39,.779,.321),sat(3.7*(lantern-.79)));
+      float curtain=.597+.411*dirt.g+.16*window.y;
+      lamps=paper*lit*inside*max(.0,1.-bars)*curtain*fade;
       o*=mix(.89,.33,inside*shutter*.96);
     }
+    #ifdef TENEMENT
+      if(home.z>.5&&id<13.5&&id!=5.) {
+        vec3 local=normalize(gl_FrontFacing?objN:-objN);
+        lamps+=spill(objP,local,col,metal)*(1.-smoothstep(174.,452.,distance(cameraPosition,p)));
+      }
+    #endif
     #ifdef LIFT
       // 每三跨固定一對燈。沿鋼軌找最近的光源，朝向燈罩的一側能在雨後的金屬上反光。
       float level=clamp(floor((objP.y+1.61)/43.08+.5),.0,7.);
@@ -401,6 +517,9 @@ void main() {
 }
 `;
 const skyFrag=air+/* glsl */`
+#ifdef CLOUD_DECK
+  uniform sampler2D deck;
+#endif
 float hazeLayer(vec2 uv) {
   vec4 a=texture(grain,uv*vec2(.61,1.)*.73);
   vec2 p=uv+.183*a.ag;
@@ -419,15 +538,49 @@ void main() {
   vec3 sky=mix(rim,zenith,pow(z,.38));
   vec2 q=v.xz/(.273+max(.0,v.y))*.227+clock*vec2(.000584,-.000358);
   float c=hazeLayer(q);
+#ifdef CLOUD_DECK
+  // 以雲帶質心高度做視差校正。體積取樣記錄自雲底看上去的總遮蔽、日光和天光。
+  vec3 offset=cameraPosition-vec3(66.+6.6*clock,190.,-760.-1.91*clock);
+  vec3 angle=normalize(v*(4010.-cameraPosition.y)+offset*max(0.,v.y));
+  vec2 st=vec2(.5+atan(angle.x,-angle.z)*.2387324146,asin(clamp(angle.y,.0,1.))*.63661977);
+  // 高度場以上的紊流只改變遠雲外緣，兩層小渦順風緩慢移動。
+  vec2 air=st*vec2(8.2,3.075);
+  vec4 eddy=texture(grain,air+.00051*clock);
+  vec4 curl=texture(grain,air*4.931+.0027*clock+eddy.ag*.217);
+  vec4 dust=texture(grain,air*11.824+.0041*clock+curl.ra*.121);
+  vec2 fringe=.67*(eddy.ra-.5)+.307*(curl.ar-.5)+.139*(dust.ra-.5);
+  vec2 axis=vec2(.00761,.02029);
+  vec3 cloudData=texture(deck,st+axis*fringe).rgb;
+  float noise=.487*eddy.g+.293*curl.a+.22*dust.r;
+  cloudData*=1.+(.72*noise-.32)*(1.-cloudData.r);
+  float f=smoothstep(.038,.671,cloudData.r);
+  cloudData.g*=1.+(noise-.439)*(.61+.477*f);
+  float cover=cloudData.r;
+  float clear=smoothstep(.028,.48,angle.y);
+  float weight=cover*(.73+.27*clear);
+  // 高處的細卷雲先在積雲後方接光。
+  float filament=smoothstep(.592,1.034,c)*smoothstep(.0,.36,v.y);
+  sky=mix(sky,vec3(.844,.854,.892)*(.91+.47*sunset),.195*filament);
+  vec3 base=vec3(.126,.199,.311)*cover;
+  vec3 ambient=vec3(.35,.429,.566)*cloudData.b;
+  vec3 sunward=vec3(1.617,1.247,.849)*cloudData.g*(.92+1.43*sunset);
+  // 雲腹保留藍色的散射，迎著晨光的薄緣則有更亮的銀邊。
+  float fringeLight=texture(deck,st+axis*fringe+vec2(.00174,-.0046)).r;
+  sunward*=1.+.173*(cover-fringeLight)+.44*(1.-cover)*clear;
+  vec3 cloud=base+ambient+sunward;
+  cloud=mix(rim*cover*.927,cloud,.598+.402*clear);
+  sky=sky*(1.-weight)+cloud*(.73+.27*clear);
+#else
   float c1=hazeLayer(q+sun.xz*.013);
   float shade=smoothstep(-.07,.124,c-c1);
   float weight=smoothstep(.662,.958,c)*smoothstep(-.01,.18,v.y);
   vec3 underside=mix(vec3(.34,.476,.57),vec3(1.343,1.116,.976),shade);
   vec3 cloud=underside*(.91+.31*c+.39*sunset)+vec3(.94,.68,.35)*pow(glare,9.)*.71;
   sky=mix(sky,cloud,weight);
+#endif
   float glow=.0137/(d*d+.0147)+.36*pow(glare,13.)+.184*pow(glare,2.);
   sky+=vec3(1.63,1.067,.512)*glow*(1.-.66*weight);
-  sky+=vec3(1.173,1.084,.611)*8.1*(1.-smoothstep(.0071,.009,d));
+  sky+=vec3(1.173,1.084,.611)*8.1*(1.-smoothstep(.0071,.009,d))*(1.-.97*weight);
   gl_FragColor=vec4(film(sky),1.);
 }
 `;
@@ -526,16 +679,54 @@ export function sunlight(layer, env, fine) {
   uniforms.contact={value:contact};
   uniforms.contactVP={value:new T.Matrix4()};
   const defines=fine?{FINE:1}:{};
+  const shade=env.assets?.getImage?.('sunfall');
+  if(shade?.img&&shade.width===1024&&shade.height===1024){
+    const shadowMap=new T.Texture(shade.img);
+    shadowMap.wrapS=shadowMap.wrapT=T.RepeatWrapping;
+    shadowMap.flipY=false;
+    shadowMap.colorSpace=T.NoColorSpace;
+    shadowMap.needsUpdate=true;
+    defines.CLOUD_SHADE=1;
+    uniforms.sunfall={value:shadowMap};
+    uniforms.coverStrength={value:1};
+    env.onDispose(()=>shadowMap.dispose());
+  }
+  const reference=env.assets?.getImage?.('skylight');
+  if(reference?.img&&reference.width===3072&&reference.height===2304&&renderer.capabilities.maxTextureSize>=3072){
+    const volume=new T.Texture(reference.img);
+    volume.flipY=false;
+    volume.colorSpace=T.NoColorSpace;
+    volume.minFilter=volume.magFilter=T.LinearFilter;
+    volume.generateMipmaps=false;
+    volume.needsUpdate=true;
+    defines.SKY_FIELD=1;
+    uniforms.probes={value:volume};
+    uniforms.skyStrength={value:1};
+    env.onDispose(()=>volume.dispose());
+  }
   const build=(vertexShader,fragmentShader,extra={})=>new T.ShaderMaterial({
     uniforms,defines,vertexShader,fragmentShader,...extra
   });
   const rock=build(solidVert,solidFrag,{vertexColors:true,defines:{...defines,KARST:1},side:T.DoubleSide});
   const solid=build(solidVert,solidFrag,{vertexColors:true,side:T.DoubleSide});
+  const homes=(floors,front,q)=>build(solidVert,solidFrag,{vertexColors:true,defines:{...defines,TENEMENT:1},
+    uniforms:{...uniforms,home:{value:new T.Vector3(floors,front,q)}},side:T.DoubleSide});
   const hydraulic=(color)=>build(solidVert,solidFrag,{vertexColors:true,defines:{...defines,HYDRAULIC:1},
     uniforms:{...uniforms,paint:{value:new T.Color(color)}},side:T.DoubleSide});
   const fabric=(color)=>build(solidVert,solidFrag,{vertexColors:true,defines:{...defines,RIGGING:1},
     uniforms:{...uniforms,paint:{value:new T.Color(color)}},side:T.DoubleSide});
-  const sky=new T.Mesh(new T.BoxGeometry(2,2,2),build(skyVert,skyFrag,{side:T.BackSide,depthWrite:false}));
+  const skyOpts={side:T.BackSide,depthWrite:false};
+  const bank=env.assets?.getImage?.('cloudband');
+  if(bank?.img&&bank.width===4096&&bank.height===1536){
+    const deck=new T.Texture(bank.img);
+    deck.colorSpace=T.NoColorSpace;
+    deck.flipY=false;
+    deck.needsUpdate=true;
+    skyOpts.defines={...defines,CLOUD_DECK:1};
+    skyOpts.uniforms={...uniforms,deck:{value:deck}};
+    env.onDispose(()=>deck.dispose());
+  }
+  const sky=new T.Mesh(new T.BoxGeometry(2,2,2),build(skyVert,skyFrag,skyOpts));
   sky.frustumCulled=false;sky.renderOrder=500;scene.add(sky);
   const shadow=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false});
   const street=streetShadows(renderer,env,fine,ortho,shadow,sun,uniforms);
@@ -590,5 +781,5 @@ export function sunlight(layer, env, fine) {
     detail.dispose();
     target.dispose();shadow.dispose();maps.noise.dispose();maps.rock.dispose();uniforms.basalt.value.dispose();
   });
-  return {uniforms,defines,build,rock,solid,hydraulic,fabric,sky,bake,sun,moving,update};
+  return {uniforms,defines,build,rock,solid,homes,hydraulic,fabric,sky,bake,sun,moving,update};
 }

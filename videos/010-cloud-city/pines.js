@@ -1,11 +1,11 @@
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { fbm,noise } from './erosion.js?v=cb09908e1f40';
-import { air } from './daylight.js?v=cb09908e1f40';
-import { flight } from './flight.js?v=cb09908e1f40';
-import { roomForTree } from './karst.js?v=cb09908e1f40';
-import { tide } from './layout.js?v=cb09908e1f40';
-import { Block } from './masonry.js?v=cb09908e1f40';
+import { fbm,noise } from './erosion.js?v=a265bf1715bf';
+import { air } from './daylight.js?v=a265bf1715bf';
+import { flight } from './flight.js?v=a265bf1715bf';
+import { roomForTree } from './karst.js?v=a265bf1715bf';
+import { tide } from './layout.js?v=a265bf1715bf';
+import { Block } from './masonry.js?v=a265bf1715bf';
 
 const tau=2*Math.PI;
 const metreSamples=Array.from({length:217},(_,i)=>flight(i/4));
@@ -174,6 +174,10 @@ void main() {
   float depth=clamp(frag.g/max(.41,.13+frag.a*.87),.087,.94);
   vec3 c=tint*(depth*.93+.14);
   vec3 day=vec3(.25,.34,.42)*(.5+.74*depth);
+  #ifdef SKY_FIELD
+    float reflected;
+    day=indirectLight(land,vec3(0.,.57,0.),day,vec3(3.92,2.68,1.37),reflected);
+  #endif
   float back=pow(sat(dot(-v,sun)),3.);
   vec3 lit=c*(day+vec3(1.2,.93,.42)*spot*(.15+1.6*depth*depth+back));
   lit+=vec3(.095,.080,.029)*depth*back*spot;

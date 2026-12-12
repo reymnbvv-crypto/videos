@@ -1,8 +1,8 @@
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { Shop, colors as C, lantern, roof, rail, pinnacle } from './architecture.js?v=cb09908e1f40';
-import { wards, tide } from './layout.js?v=cb09908e1f40';
-import { value } from './masonry.js?v=cb09908e1f40';
+import { Shop, colors as C, lantern, roof, rail, pinnacle } from './architecture.js?v=a265bf1715bf';
+import { wards, tide, release, sluices } from './layout.js?v=a265bf1715bf';
+import { value } from './masonry.js?v=a265bf1715bf';
 
 const tau=2*Math.PI;
 
@@ -137,6 +137,22 @@ function span(b,start,end,kind) {
     if(kind===2){
       b.beamOf(9,deck(0,1.24),deck(1,1.24),.2,0x6caba0,1.57*w);
     }
+    // 端跨也有落到底座的橋臺。開放側看過去時不讓拱腳或懸索塔浮在水面上。
+    for(const u of [0,1]){
+      const H=y+top(u)-tide+7;
+      const d=arch?2*w+6.4:16.37;
+      const width=arch?15.81:16.3;
+      b.block(7,u*L,top(u)-H*.5,0,width+7,H,d+6,C.stone,width*.79,d*.82);
+      for(const k of [3.5,19.3,39.8,52.3,93.6,138.2]){
+        if(k>=H)continue;
+        b.block(7,u*L,top(u)-k,0,width+1.41,1.78,d+1.92,C.plinth);
+        b.block(1,u*L,top(u)-k+1.36,0,width+1.78,1.07,d+2.26,C.red);
+      }
+      if(arch){
+        b.block(1,u*L,top(u)-39.53,0,18,6.1,2*w+8.27,C.red);
+        b.block(2,u*L,top(u)-42.27,0,18.74,1.46,2*w+8.91,C.copper);
+      }
+    }
     for(const s of [-1,1]){
       const f=s*w;
       b.beamOf(2,deck(0,1.01,f),deck(1,1.01,f),1.34,C.bronze,1.14);
@@ -182,6 +198,79 @@ function span(b,start,end,kind) {
   });
 }
 
+// 閘樓由石壩、檢修台、長槽和兩側絞盤構成。管道隨壩體收分，橋式桁架把水槽接回山壁。
+function headgate(b,w,h,depth,fine) {
+  const m=Math.ceil((h-19)/31),dy=(h-19)/m;
+  const edge=y=>-6-6.5*y/h;
+  b.block(7,0,-h*.5,-18,w+21,h,37,C.stone,w+11,24);
+  b.block(1,0,-4,-.5*depth,w+4,8,depth,C.red);
+  b.block(9,0,.06,-.5*depth,w,.21,depth,0x54999d);
+  const steps=Math.round((depth-21)/14),unit=(depth-21)/steps;
+  const span=w+8;
+  for(let j=0;j<steps;j++){
+    const z=-21-unit*(j+.5);
+    b.block(1,0,-8.63,z,span,1.63,1.69,C.cypress);
+    b.block(2,0,-9.49,z,span+.3,.54,1.73,C.copper);
+    if(j%2===0)b.block(1,0,-20.2,z,w+2,1.15,1.27,C.cedar);
+  }
+  for(let j=0;j<m;j++){
+    const y=-18-dy*j,d=edge(y),a=.5*w+6+4.*(-y/h);
+    // 背水面有鐵鎖箍，臨河面留出壩內巡檢室的木格窗。
+    b.block(7,0,y-1.28,-18,2*a+1.71,2.64,(18+d)*2+1.72,C.plinth);
+    b.block(1,0,y,-18,2*a+2,.74,(18+d)*2+2.41,C.red);
+    b.block(1,0,y,d+2,w+3,.89,5.14,C.cypress);
+    rail(b,0,y+.37,d+4.31,w+2,1.2,fine?2:1);
+    b.block(10+j%4,0,y+4.51,d-.22,w*.78,8.82,1.79,C.oiled);
+    b.block(1,0,y+8.63,d+.29,w*.92,1.18,2.65,C.red);
+    b.block(2,0,y+9.33,d+.5,w+1,.39,4.17,C.bronze);
+    for(const s of [-1,1]){
+      const x=s*(.5*w+1.43);
+      b.beamOf(2,[x,y+10,d+1.34],[x,y-dy+10,edge(y-dy)+1.34],1.97,C.bronze);
+      b.block(2,x,y+3.75,d+1.34,3.66,1.22,3.61,C.copper);
+      b.block(1,x,y+7,d,2.67,5.85,3.78,C.red);
+      b.beamOf(1,[x*.77,y-.1,d+4.23],[x*.77,y-6,d+.18],.8,C.cedar);
+      b.block(1,s*w*.385,y+4.51,d+.81,.74,8.85,1.09,C.red);
+      b.block(1,s*a,y+4.61,-18,1.36,9.21,15.93,C.cypress);
+      b.block(11+j%2,s*a,y+4.66,-18,1.55,7.37,13.68,C.oiled);
+      if(fine)lantern(b,s*w*.298,y+6.91,d+1.79,1.64);
+    }
+  }
+  for(const s of [-1,1]){
+    const u=(w*.5+.94)*s;
+    b.block(7,u,.55,-.5*depth,2.3,3.63,depth,C.plinth);
+    b.block(1,u,3,-.5*depth,1.23,.86,depth,C.red);
+    b.block(1,u,-19.63,-(depth+21)*.5,1.7,1.86,depth-21,C.red);
+    for(let j=0;j<steps;j++){
+      const z=-21-unit*j;
+      b.beamOf(1,[u,-7.93,z],[u,-19.63,z-.5*unit],1.21,C.cedar);
+      b.beamOf(1,[u,-19.63,z-.5*unit],[u,-7.93,z-unit],1.21,C.red);
+      b.block(2,u,-19.75,z-.5*unit,2.1,2.34,2.76,C.copper);
+      b.block(1,u,1.5,z,2.91,5.31,2.61,C.red);
+    }
+    b.block(1,u,6.1,-4,2.19,22.71,2.73,C.red);
+    b.block(1,u,7.41,-11,1.91,16.74,2.73,C.scarlet);
+    b.beamOf(1,[u,7.8,-4],[u,15.3,-11],1.36,C.cedar);
+    b.block(1,u,14,-7.2,4.59,1.12,17.36,C.cypress);
+    b.block(2,u,4.5,-4,2.94,1.43,3.33,C.copper);
+    // 一根縱軸穿過繩鼓和銅箍手輪。輪輻下的繫繩連到閘板。
+    const circle=(i,r)=>[u+r*Math.cos(tau*i),8.88+r*Math.sin(tau*i),-1.16];
+    b.block(3,u,8.88,-5.77,1.17,1.17,11.64,C.iron);
+    b.block(2,u,8.88,-.29,1.54,1.54,1.43,C.brass);
+    for(let j=0;j<16;j++){
+      b.beamOf(2,circle(j/16,3.04),circle((j+1)/16,3.04),.52,C.copper,.71);
+      if(j%2===0)b.beamOf(1,circle(0,0),circle(j/16,3.04),.31,C.cedar,.4);
+    }
+    b.block(3,u-s*2.27,7.52,-3.11,.23,13.48,.29,C.iron);
+    lantern(b,u*.682,12.31,-1.08,fine?2.1:1.69);
+  }
+  b.block(1,0,15.3,-6,w+8,2.61,8.67,C.cypress);
+  b.block(1,0,14.49,-1.23,w+10,.81,1.68,C.scarlet);
+  b.block(2,0,13.95,-1.14,w+7,.31,1.71,C.copper);
+  b.block(1,0,2.71,-3.36,w+1,1.47,1.21,C.cedar);
+  b.block(2,0,1.94,-3.36,w+1,.38,1.39,C.bronze);
+  roof(b,0,16,-6.17,w+14,20,7.35,C.turquoise,fine?2:1,.62,C.copper,fine);
+}
+
 export function skyroads(world,water,light) {
   const group=new T.Group();
   group.name='廊橋與引水閘';
@@ -191,32 +280,12 @@ export function skyroads(world,water,light) {
     const mesh=b.mesh(light.solid);mesh.name='廊橋 '+i;
     group.add(mesh);
   }
-  for(const [x,y,z,a,w,depth] of [
-    [292,183,-736,-1.21,24,117],
-    [-68,130,-814,.82,18,59],[-193,214,-1109,1.35,29,88],
-    [-410,174,-1709,1.24,26,144],[-204,216,-2143,.71,38,154],
-    [368,196,-589,-.74,23,109],
-  ]) {
+  for(const [i,[x,y,z,a,w,depth]] of sluices.entries()) {
     const b=new Shop();
-    const h=y-tide+4;
-    b.block(7,0,-h*.5,-18,w+21,h,37,C.stone,w+11,24);
-    b.block(1,0,-4,-.5*depth,w+4,8,depth,C.red);
-    b.block(9,0,.06,-.5*depth,w,.21,depth,0x54999d);
-    for(const s of [-1,1]){
-      const u=(w*.5+.94)*s;
-      b.block(7,u,.55,-.5*depth,2.3,3.63,depth,C.plinth);
-      b.block(1,u,3,-.5*depth,1.23,.86,depth,C.red);
-      b.block(1,u,7.61,-4,1.91,19.71,2.73,C.red);
-      for(let j=0;j<7;j++) {
-        b.block(2,u,-h*j/7,-6,4.72,1.1,6.52,C.copper);
-        b.block(1,u,-h*(j+.52)/7,-7.41,3.26,h*.15,4.31,C.cedar);
-      }
-    }
-    b.block(1,0,15.3,-4,w+8,2.61,4.12,C.cypress);
-    roof(b,0,16,-4,w+12,16,7.32,C.turquoise,1,.62);
+    headgate(b,w,y-tide+4,depth,i===1);
     const mesh=b.mesh(light.solid);mesh.position.set(x,y,z);mesh.rotation.y=a;
-    mesh.name='溢洪道';group.add(mesh);
-    water.pour(x,y,z,w,a,9.63,.41,tide,2);
+    mesh.name='溢洪道 '+(i+1);group.add(mesh);
+    water.pour(x,y,z,w,a,release.speed,release.down,tide,2,0,1);
   }
   return group;
 }

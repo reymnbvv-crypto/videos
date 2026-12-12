@@ -1,7 +1,7 @@
 import { createPRNG, smoothstep } from '../../engine/core.js';
-import { Block, value } from './masonry.js?v=cb09908e1f40';
-import { ridges, wards, mills, tide, cataracts, fleet, voyage } from './layout.js?v=cb09908e1f40';
-import { fbm, noise } from './erosion.js?v=cb09908e1f40';
+import { Block, value } from './masonry.js?v=a265bf1715bf';
+import { ridges, wards, mills, tide, cataracts, sluices, fleet, voyage } from './layout.js?v=a265bf1715bf';
+import { fbm, noise } from './erosion.js?v=a265bf1715bf';
 
 const tau=2*Math.PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -107,6 +107,7 @@ function cliff(b,seed,anchor,slices,rows,base,ratio=1) {
 }
 
 const streams=cataracts.map(([x,y,z,w,a,v])=>({x,y,z,w,v,s:Math.sin(a),c:Math.cos(a)}));
+const channels=sluices.map(([x,y,z,a,w,length])=>({x,y,z,w,length,s:Math.sin(a),c:Math.cos(a)}));
 // 依各艇的出航位置和航向預留一條安全帶，包含艙底、尾翼及葉尖的伸展範圍。
 const routes=fleet.map(([,y,,a,speed,len],i)=>{
   const [x,,z]=voyage(i,0);
@@ -118,6 +119,14 @@ export function roomForTree(x,y,z,size) {
     if(Math.abs((x-r.x)*r.c+(z-r.z)*r.s)>41*r.k+1.23*size)continue;
     const along=(z-r.z)*r.c-(x-r.x)*r.s;
     if(along>=-75*r.k-r.d-1.23*size&&along<=79*r.k+1.23*size)return false;
+  }
+  for(const q of channels){
+    if(y>q.y+14||Math.abs(x-q.x)>q.length+71||Math.abs(z-q.z)>q.length+71)continue;
+    const along=(x-q.x)*q.s+(z-q.z)*q.c;
+    const across=Math.abs((x-q.x)*q.c-(z-q.z)*q.s);
+    if(along<5&&along> -q.length-size&&across<q.w*.5+size&&y+1.4*size>q.y-14)return false;
+    const t=Math.sqrt(2*Math.max(0,q.y-y)/9.81);
+    if(Math.abs(along-9.63*t/(1+.052*t))<size+11&&across<q.w*(.61+.025*t)+size)return false;
   }
   for(const q of streams){
     if(y>q.y+1.8||Math.abs(x-q.x)>153||Math.abs(z-q.z)>153)continue;

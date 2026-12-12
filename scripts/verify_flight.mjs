@@ -31,12 +31,28 @@ function clearance(t) {
   return {closest,object};
 }
 const checks=chapters.map(c=>({chapter:c.title,near:Infinity,at:null,object:-1}));
+// 雲帶預算 ±120 度。連同相機平移、風速與傾斜角，量測每格天空的有效範圍。
+const ray=new T.Vector3(),origin=new T.Vector3();
+let west=180,east=-180;
+function checkSky(t){
+  origin.set(66+6.6*t,190,-760-1.91*t);
+  for(const x of [-1,1])for(let j=-10;j<=10;j++){
+    ray.set(x,j/10,.5).unproject(camera).sub(camera.position).normalize();
+    if(ray.y<=0)continue;
+    ray.multiplyScalar((4010-camera.position.y)/ray.y).add(camera.position).sub(origin);
+    const angle=Math.atan2(ray.x,-ray.z)*180/Math.PI;
+    west=Math.min(west,angle);east=Math.max(east,angle);
+  }
+}
 const fps=60;
-let last,savedQ,speed=0,rate=0,accel=0,angular=0,peakAt=0,dist=0;
+let last,savedQ,speed=0,rate=0,accel=0,angular=0,maxRate=0,dist=0;
+let velocity,previous,acceleration=0,jerk=0,peak=0,when=0;
 assert.equal(chapters[0].start,0);
 assert.equal(chapters.at(-1).end,length);
 for(let frame=0;frame<=length*fps;frame++) {
   const t=frame/fps, pose=pilot(camera,t);
+  checkSky(t);
+  if(pose.speed>peak){peak=pose.speed;when=t}
   const shot=chapters.findIndex(c=>t<=c.end);
   const {closest,object}=clearance(t);
   if(closest<checks[shot].near) Object.assign(checks[shot],{near:closest,at:t,object});
@@ -48,15 +64,25 @@ for(let frame=0;frame<=length*fps;frame++) {
       accel=Math.max(accel,Math.abs(v-speed)*fps);
       angular=Math.max(angular,Math.abs(r-rate)*fps);
     }
-    if(r>peakAt)peakAt=r;
+    // 速率的一階差分只記錄前進方向的變化。另記入轉向和拉升引起的三維加速度。
+    const vector=camera.position.clone().sub(last).multiplyScalar(fps);
+    if(velocity){
+      const current=vector.clone().sub(velocity).multiplyScalar(fps);
+      acceleration=Math.max(acceleration,current.length());
+      if(previous)jerk=Math.max(jerk,current.distanceTo(previous)*fps);
+      previous=current;
+    }
+    velocity=vector;
+    maxRate=Math.max(maxRate,r);
     speed=v;rate=r;dist+=v/fps;
   }
   last=camera.position.clone();savedQ=camera.quaternion.clone();
 }
 console.table(checks.map(c=>({...c,near:c.near.toFixed(2),at:c.at.toFixed(2)})));
-console.log({metres:dist,accel,maxDegreesPerSecond:peakAt,angular});
+console.log({metres:dist,peak,when,accel,acceleration,jerk,maxDegreesPerSecond:maxRate,angular,west,east});
+assert(west> -120&&east<120,'請檢查天空取樣是否超出預算範圍');
 assert(checks.every(c=>c.near>3),'分鏡機位距離表面過近');
-assert(accel<16 && peakAt<25 && angular<32,'檢查速度與視線曲線');
+assert(accel<16 && acceleration<25 && jerk<25 && maxRate<25 && angular<32,'檢查速度與視線曲線');
 for (const t of [52,48,34.1,20,16.7,3.5,0,20]) {
   const p=flight(t);
   pilot(camera,52);

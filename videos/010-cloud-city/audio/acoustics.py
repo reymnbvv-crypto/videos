@@ -17,14 +17,14 @@ def flight_data():
     # 引擎在高幀率與低幀率預覽間可切換。音效固定使用每秒 120 筆的原始航線。
     js = """
         import {flight,length} from './flight.js';
-        import {lift,cageHeight,mills,cataracts,viaduct,fleet,voyage,isles} from './layout.js';
+        import {lift,cageHeight,mills,cataracts,sluices,tide,release,viaduct,fleet,voyage,isles} from './layout.js';
         const hz = +process.argv[1];
         const rows=[];
         for(let i=0; i<=Math.round(length*hz); i++) {
           const t=i/hz,p=flight(t),ships=fleet.map((_,i)=>voyage(i,t));
           rows.push([t,p.x,p.y,p.z,p.speed,p.yaw,p.pitch,p.bank,p.distance,cageHeight(t),...ships.flat()]);
         }
-        console.log(JSON.stringify({lift,mills,cataracts,viaduct,isles,rows}));
+        console.log(JSON.stringify({lift,mills,cataracts,sluices,tide,release,viaduct,isles,rows}));
     """
     raw = subprocess.check_output(['node','--input-type=module','-e',js,str(CONTROL)],cwd=HERE.parent)
     return json.loads(raw)
@@ -58,6 +58,9 @@ class Valley:
         yaw,pitch,bank = np.radians(records[5:8])
         self.run = records[8]
         self.mills, self.falls, self.isles = data['mills'], data['cataracts'], data['isles']
+        self.sluices = data['sluices']
+        self.release = data['release']
+        self.tide = data['tide']
         # YXZ 依序對應偏航、俯仰和側傾。以影片的方向把世界座標送到兩耳。
         sy,cy = np.sin(yaw),np.cos(yaw)
         sp,cp = np.sin(pitch),np.cos(pitch)
@@ -96,6 +99,16 @@ class Valley:
         age = np.sqrt(2*h/9.81)
         d = speed*age/(1+.052*age)
         return np.array([x+d*np.sin(a),y-h,z+d*np.cos(a)])
+
+    def sluice(self,i,ratio,side=0.):
+        """沿水幕指定相對落差，橫向 0 是閘口中心，兩邊為正負 1。"""
+        x,y,z,a,width,_ = self.sluices[i]
+        down = self.release['down']
+        h = (y-self.tide)*ratio
+        t = (np.sqrt(down**2 + 19.62*h)-down)/9.81
+        d = self.release['speed']*t/(1+.052*t)
+        u = (side*.5+.108*np.sqrt(ratio))*width
+        return np.array([x+d*np.sin(a)+u*np.cos(a),y-h,z+d*np.cos(a)-u*np.sin(a)])
 
     def crane(self,far=False):
         t = self.t - (51 if far else 5)

@@ -84,6 +84,16 @@ CHECK = """async disabled => {
     const layer = createThreeLayer(env, {scale: 0.5, antialias: false});
     layer.draw(ctx);
     check(layer.renderer.domElement.width === 640, '縮放比例錯誤');
+
+    const broken = createThreeLayer(env);
+    broken.scene.add(new THREE.Mesh(new THREE.BoxGeometry(),
+        new THREE.ShaderMaterial({fragmentShader:'void main(){ gl_FragColor = invalidColor; }'})));
+    ctx.fillStyle = '#68dfe4';
+    ctx.fillRect(0, 0, 12, 12);
+    expectError(() => broken.draw(ctx), /著色器.*編譯/);
+    check(ctx.getImageData(6, 6, 1, 1).data[0] === 104, '錯誤影格不可覆蓋原圖');
+    expectError(() => broken.draw(ctx), /著色器.*編譯/);
+    broken.dispose();
     layer.renderer.getContext().getExtension('WEBGL_lose_context').loseContext();
     expectError(() => layer.draw(ctx), /中斷/);
     layer.dispose();
@@ -101,7 +111,7 @@ def main():
                 page.goto(f'http://127.0.0.1:{port}/videos/manifest.json')
                 page.evaluate(CHECK, disabled)
                 browser.close()
-                print('通過 WebGL 2 不可用提示' if disabled else '通過 3D 合成、運鏡、跳轉、取消與繪圖環境中斷')
+                print('通過 WebGL 2 不可用提示' if disabled else '通過 3D 合成、運鏡、跳轉、取消、著色器失效和繪圖環境中斷')
     finally:
         server.shutdown()
         server.server_close()

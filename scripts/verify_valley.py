@@ -92,6 +92,11 @@ async def verify(gl):
         await page.evaluate(setup, dict(meta=meta, width=1920, board=False, mode=''))
         wheels = await page.evaluate((REPO_ROOT/'scripts/rotor_clearance.js').read_text())
         lanes = await page.evaluate((REPO_ROOT/'scripts/dock_clearance.js').read_text())
+        streams = await page.evaluate("""async () => {
+            const {drainCheck}=await import('./scripts/spillway_clearance.js');
+            const {world,grove}=window.valley;
+            return drainCheck([world,grove.trees]);
+        }""")
         report = await page.evaluate(CHECK)
         await page.evaluate('window.dispose()')
     print(f"實景檢查 {report['groups']} 組不透明幾何，超過 32 公尺不記距離")
@@ -101,6 +106,10 @@ async def verify(gl):
             continue
         print(row['shot'], f"{row['metres']:.2f} m 在 {row['when']:.3f} s",
               row['part'], [round(a, 2) for a in row['at']])
+    if any(streams['hits']) or streams['distance'] < 3:
+        raise ValueError(f"檢查溢洪道 {streams}")
+    print(f"{len(streams['hits'])} 處溢洪道主水流無交集，距鏡頭最近 "
+          f"{streams['distance']:.2f} m 在 {streams['time']:.3f} s 第 {streams['index']} 閘")
     rotors = wheels['records']
     print('主輪含外覆件', ' '.join(f"{m['radius']:.3f}m/{m['triangles']}面" for m in wheels['stats']))
     if any(rotors):
