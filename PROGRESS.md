@@ -10,10 +10,11 @@
 - `upload/`：一級外部素材統一收件匣（僅永久保留 `upload/README.md`，素材經取用最佳化移轉後即清空不留存）。
 - `workspace/`：`README.md` 規範與範本；存放製作中影片之專屬臨時工作區 `workspace/<NNN-slug>/`（含 `PLAN.md` 與選配暫存素材），待使用者明確確認完成後刪除並於正式資料夾補上 `README.md`。
 - `scripts/`：`setup_voiceover.sh`、`setup_bgm.sh`、`compose_bgm.py`（FluidSynth＋NumPy 雙引擎離線作曲與外部音樂標準化入庫，含史詩混合交響音色）、`prepare_assets.py`（`upload/` 圖片縮放轉 WebP／數據檔歸檔並自動清除原檔）、`verify*.py`、`tts.py`、`benchmark.py`、`render_mp4.py`（FFmpeg 算圖）、`fixtures/orbit/`（3D 校準場景）。
-- `videos/`：`manifest.json` 索引、`008-dorm-unflushed-life`（16:9 虛構敘事・170.5s `yunxi` 動態敘事人聲＋`corridor-capers`＋17 張連環 AI WebP 插畫・`published` 含正式 `README.md`）、`007-f1-2025-title-race`（9:16 炭黑夜賽・116.4s 無旁白＋`apex-overdrive`＋6 張實選圖＋24 站 CSV 滿版動態追焦總分攀升圖 v2・`published` 含正式 `README.md`）、`006-climate-hygiene`（16:9 暖白雜誌風・274.0s `yunxi` 原聲＋`atelier-breeze`・`published` 含正式 `README.md`）、`005-media-bgm-showcase`（16:9 科普藍・56.5s `yunxi` 原聲＋圖片/CSV/6版型/原創 BGM 新系統校準示範片・`draft` 含正式 `README.md`）、`004-sword-duel`（16:9 暗夜剪影流光・34s 劍決動作片 v2・`published` 含正式 `README.md`）、`003-etops-history`（16:9 航空航圖藍・273.5s `published` 含正式 `README.md`）、`001-quantum-superposition`、`002-deep-work-rule`、`000-studio-welcome`。
+- `videos/`：`manifest.json` 索引、`009-paper-whale`（15 秒 3D 動畫試片，草稿）、`008-dorm-unflushed-life`（16:9 虛構敘事・170.5s `yunxi` 動態敘事人聲＋`corridor-capers`＋17 張連環 AI WebP 插畫・`published` 含正式 `README.md`）、`007-f1-2025-title-race`（9:16 炭黑夜賽・116.4s 無旁白＋`apex-overdrive`＋6 張實選圖＋24 站 CSV 滿版動態追焦總分攀升圖 v2・`published` 含正式 `README.md`）、`006-climate-hygiene`（16:9 暖白雜誌風・274.0s `yunxi` 原聲＋`atelier-breeze`・`published` 含正式 `README.md`）、`005-media-bgm-showcase`（16:9 科普藍・56.5s `yunxi` 原聲＋圖片/CSV/6版型/原創 BGM 新系統校準示範片・`draft` 含正式 `README.md`）、`004-sword-duel`（16:9 暗夜剪影流光・34s 劍決動作片 v2・`published` 含正式 `README.md`）、`003-etops-history`（16:9 航空航圖藍・273.5s `published` 含正式 `README.md`）、`001-quantum-superposition`、`002-deep-work-rule`、`000-studio-welcome`。
 - `.gitignore` / `.nojekyll` / `PROGRESS.md`：忽略 Python 快取及 `renders/` 本機算圖成品、停用 GitHub Pages Jekyll 慢速建置與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
+- **《紙鯨・穿海》劇院試片**　`videos/009-paper-whale/` 以 Three.js 摺紙鯨、四層手繪風山城、程序水面、光紋和音軌完成 15 秒無人聲試片。已通過 `scripts/verify.py --video 009-paper-whale` 與關鍵影格目視檢查。
 - **交付分支**　依使用者指示，本次與往後任務完成並驗證後推送至遠端 `main`。
 - **Studio 2.0 第二階段完成**　[製作指南與實測](docs/RENDERING.md) 記錄 3D 預覽與成片分離、模型載入及命令列算圖。劇院自輕量預覽匯出原生《星軌儀》120 格通過。九片回歸、18 份逐格短片及 006 的 180 秒 1080p60 測試均通過，長片 10,800 格耗時 300.37 秒，較基準增加 4.2%。
 - **縮圖與離線算圖複驗**　搜尋與排序沿用素材快取，慢速懸停保留海報，離開劇院會清除音軌參照。`verify_sessions.py` 驗證八組資源各釋放一次。離線算圖每十秒回報影格數、速度與預估剩餘時間，取消與保留原檔測試通過。

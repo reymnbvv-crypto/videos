@@ -1,8 +1,37 @@
 {
   "studio": "CodeReel Studio",
   "version": 1,
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-12",
   "videos": [
+    {
+      "id": "009-paper-whale",
+      "title": "紙鯨・穿海",
+      "subtitle": "從紙的這一面，游到海的另一面。",
+      "description": "山城上方懸著一片海。怕水的紙鯨，試著把尾鰭伸了進去。這段 15 秒的無配音試片，取自《紙鯨》構想中的 01:36–01:51。",
+      "status": "draft",
+      "featured": false,
+      "category": "動畫短片",
+      "tags": ["原創動畫", "摺紙", "3D", "無配音", "穿海試片"],
+      "aspectRatio": "16:9",
+      "width": 1920,
+      "height": 1080,
+      "renderer": "three",
+      "fps": 60,
+      "duration": 15,
+      "posterTime": 12.9,
+      "theme": "cinema-dark",
+      "hasVoiceover": false,
+      "audio": {
+        "bgm": { "src": "audio/tide.mp3", "volume": 2.4 },
+        "voiceover": null
+      },
+      "createdAt": "2026-12-12",
+      "generation": {
+        "model": "Codex",
+        "prompt": "啟動第三階段，製作《紙鯨》的 15 秒穿海鏡頭，驗證動態、3D、美術與聲音設計。",
+        "notes": "三維摺紙鯨、手繪風多層山城、懸海的折射光紋與半圈翻轉運鏡。原創音軌以摺紙三聲、入水與鯨鳴串起動作。字幕可關閉。"
+      }
+    },
     {
       "id": "008-dorm-unflushed-life",
       "title": "宿舍拉屎哥的一生",
