@@ -167,7 +167,8 @@ export function createThreeLayer(env, options = {}) {
     if (gl.isContextLost()) throw new Error('WebGL 2 繪圖環境已中斷，請重新載入影片。');
   }
 
-  function draw(ctx) {
+  // 選用的後製函式取得本次實際像素尺寸，必須同步畫回預設 framebuffer。
+  function draw(ctx, compose) {
     checkContext();
     const { width, height, purpose, quality, previewLimit } = env.target ?? ctx.canvas;
     const preview = Number.isFinite(previewLimit) && previewLimit > 0 ? Math.min(1280, previewLimit) : 1280;
@@ -185,7 +186,13 @@ export function createThreeLayer(env, options = {}) {
       env.target.layerWidth = w;
       env.target.layerHeight = h;
     }
-    renderer.render(scene, camera);
+    if (compose) {
+      const pending = compose(renderer, scene, camera, w, h);
+      if (pending?.then || renderer.getRenderTarget()) {
+        renderer.setRenderTarget(null);
+        throw new Error('3D 後製必須同步完成，並畫回主畫面。');
+      }
+    } else renderer.render(scene, camera);
     checkContext();
     // 在同一個事件內合成，無需 preserveDrawingBuffer 或逐格回讀像素。
     ctx.drawImage(canvas, 0, 0, env.width, env.height);

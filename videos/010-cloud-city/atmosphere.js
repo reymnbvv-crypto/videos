@@ -1,0 +1,243 @@
+// 從相機出發到真實表面為止，積分谷霧與陽光。每次由絕對秒數求前後光軸，不讀前一幀。
+import { THREE as T } from '../../engine/three.js';
+import { createPRNG } from '../../engine/core.js';
+import { pilot } from './flight.js?v=402cb1b488f8';
+
+function weather() {
+  const n=96, data=new Uint8Array(n*n*n), r=createPRNG(15937);
+  const values=Float32Array.from({length:64**3},()=>r()-.5);
+  const lerp=(a,b,t)=>a+(b-a)*t;
+  function field(size,x,y,z) {
+    const a=size/n;
+    x*=a; y*=a; z*=a;
+    const x0=x|0, y0=y|0, z0=z|0;
+    const i=(x0+1)%size, j=(y0+1)%size, k=(z0+1)%size;
+    const u=x-x0,v=y-y0,w=z-z0;
+    const p=y0*64,q=j*64,b=z0*4096,c=k*4096;
+    const row=t=>lerp(values[t+x0],values[t+i],u);
+    return lerp(lerp(row(b+p),row(b+q),v),lerp(row(c+p),row(c+q),v),w);
+  }
+  for(let z=0,i=0;z<n;z++)for(let y=0;y<n;y++)for(let x=0;x<n;x++,i++) {
+    const v=field(4,x,y,z)+.56*field(8,x,y,z)+.34*field(16,x,y,z)+.23*field(32,x,y,z)+.14*field(64,x,y,z);
+    data[i]=Math.max(0,Math.min(255,127.5+v*171));
+  }
+  const map=new T.Data3DTexture(data,n,n,n);
+  map.format=T.RedFormat;
+  map.minFilter=map.magFilter=T.LinearFilter;
+  map.wrapR=map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.needsUpdate=true;
+  return map;
+}
+const vertex=/* glsl */`
+varying vec2 tc;
+void main(){tc=uv;gl_Position=vec4(position.xy,0.,1.);}
+`;
+const header=/* glsl */`
+varying vec2 tc;
+uniform highp sampler2D zbuf;
+uniform highp sampler2D frame;
+uniform mat4 unproject;
+uniform vec3 origin;
+uniform vec2 delta;
+uniform vec2 cell;
+uniform vec2 clipZ;
+uniform float clock;
+float distanceZ(vec2 uv) {
+  float z=texture(zbuf,uv).r;
+  return clipZ.x/(1.-z*clipZ.y);
+}
+float hash(vec2 p){
+  return fract(52.982*.001*1000.*fract(.06711056*p.x+.00583715*p.y));
+}
+vec3 direction(vec2 uv) {
+  vec4 q=unproject*vec4(uv*2.-1.,1.,1.);
+  return q.xyz;
+}
+float sat(float f){return clamp(f,0.,1.);}
+`;
+
+const vapour=header+/* glsl */`
+uniform highp sampler3D clouds;
+uniform highp sampler2DShadow umbra;
+uniform mat4 lightVP;
+uniform vec3 sun;
+uniform float mistOn;
+
+float plume(vec3 p,float d) {
+  vec3 q=p-vec3(clock*1.33,clock*.09,-clock*.54);
+  float north=1.-smoothstep(-1770.,-1340.,p.z);
+  float outer=smoothstep(-160.,94.,p.z);
+  float valley=max(outer,north);
+  float cap=58.+119.*valley+sin(p.z*.011)*42.+41.*smoothstep(700.,2300.,d);
+  float bank=1.-smoothstep(0.,99.+valley*53.,abs(p.y-cap+25.*sin(p.x*.013)));
+  float high=1.-smoothstep(0.,58.,abs(p.y-311.-p.x*.05-34.*cos(p.z*.007)));
+  float m=texture(clouds,q*vec3(.0019,.0043,.00168)).x;
+  float f=texture(clouds,q*vec3(.006,.012,.0071)+.0009*clock).x;
+  float stratus=max(0.,m+.59*f-1.04+.245*bank);
+  float distant=smoothstep(580.,2000.,d);
+  float density=bank*stratus*(.0024+.0075*valley+.004*distant);
+  density+=high*max(.0,.81*m+.47*f-.808)*.0038;
+  return density*smoothstep(15.,140.,d);
+}
+void main() {
+  vec3 ray=direction(tc);
+  float limit=min(3700.,distanceZ(tc)*length(ray));
+  vec3 rd=normalize(ray);
+  float dust=hash(gl_FragCoord.xy);
+  float remain=1.;
+  vec3 color=vec3(0.);
+  float lobe=pow(sat(dot(sun,rd)),3.);
+  float sky=0.;
+  for(int i=0;i<STEPS;i++) {
+    float u=(float(i)+dust)/float(STEPS);
+    float d=limit*(u*u*.84+.16*u);
+    float len=limit*(1.68*u+.16)/float(STEPS);
+    vec3 p=origin+rd*d;
+    vec3 shadowPos=(lightVP*vec4(p,1.)).xyz*.5+.5;
+    float shade=texture(umbra,shadowPos);
+    if(any(lessThan(shadowPos,vec3(.0)))||any(greaterThan(shadowPos,vec3(1.)))) shade=1.;
+    sky+=remain*shade*len*exp(-.00165*d);
+    float f=plume(p,d);
+    if(f>.00001) {
+      float t=1.-exp(-f*len);
+      float scatter=shade*(.26+.74*exp(-87.*plume(p+sun*49.,d)));
+      vec3 c=mix(vec3(.51,.638,.709),vec3(.963,.924,.86),scatter);
+      c+=lobe*vec3(.19,.112,.058);
+      color+=remain*t*c;
+      remain*=1.-t;
+    }
+  }
+  color+=vec3(1.,.863,.59)*sky*(.000061+.000087*lobe);
+  gl_FragColor=vec4(color*mistOn,(1.-remain)*mistOn);
+}
+`;
+
+const finish=header+/* glsl */`
+uniform sampler2D fog;
+uniform mat4 motionVP;
+uniform float blur;
+uniform float glass;
+vec4 cloud(vec2 p,float z) {
+  vec2 xy=tc/cell-.5;
+  vec2 base=(floor(xy)+.5)*cell;
+  vec2 f=fract(xy);
+  vec4 c=vec4(0.);
+  float ws=0.;
+  for(int i=-1;i<=2;i++) for(int j=-1;j<=2;j++) {
+    vec2 offset=vec2(float(i),float(j)), uv=base+offset*cell;
+    vec2 q=offset-f;
+    float k=1.-min(1.,abs(z-distanceZ(uv))/(z*.23+1.2));
+    float w=exp(-dot(q,q)*.82)*(.003+k*k);
+    ws+=w;
+    c+=texture(fog,uv)*w;
+  }
+  return c/max(.00001,ws);
+}
+float ambient(float z) {
+  if(z>420.)return 1.;
+  float occlusion=.0;
+  vec2 angle=vec2(0.,1.);
+  mat2 turn=mat2(-.737,.676,-.676,-.737);
+  float size=clamp(1.66/z,.003,.042);
+  for (int i=0;i<12;i++) {
+    float stepR=float(i+1)/12.;
+    angle=turn*angle;
+    vec2 v=round(size*angle*(.12+.88*stepR*stepR)*vec2(.5625,1.)/delta)*delta;
+    float a=z-distanceZ(tc+v),b=z-distanceZ(tc-v);
+    float w=.04+length(v)*z;
+    float fall=1.-smoothstep(w,6.*w,max(abs(a),abs(b)));
+    occlusion+=fall*sat((a+b)/w-.13);
+  }
+  return 1.-occlusion/12.*.215*(1.-smoothstep(38.,380.,z));
+}
+void main() {
+  float z=distanceZ(tc);
+  vec3 rgb=texture(frame,tc).rgb;
+  vec3 ray=direction(tc);
+  vec4 past=motionVP*vec4(ray*z,1.);
+  vec2 span=(past.xy/past.w*.5+.5-tc)*blur;
+  float pixels=length(span/delta);
+  span*=min(1.,19./max(pixels,.01));
+  // 只對瞬間近掠和散景邊緣取樣，在景深落差較大的位置拒絕背景漏色。
+  float defocus=1.-smoothstep(3.,26.,z);
+  if (pixels+defocus>.48){
+    float ws=1.;
+    for(int i=0;i<8;i++) {
+      float u=float(i)*.125-.438;
+      vec2 uv=tc+span*u+defocus*delta*3.*vec2(cos(42.*u),sin(42.*u));
+      float w=1.-.94*smoothstep(.1,.6,abs(z-distanceZ(uv))/z);
+      rgb+=texture(frame,uv).rgb*w;ws+=w;
+    }
+    rgb/=ws;
+  }
+  float shade=ambient(z);
+  vec4 vap=cloud(tc,z);
+  vec3 c=rgb*mix(1.,shade,glass);
+  c=c*(1.-vap.a)+vap.rgb;
+  // 光學柔化與高光溢出，保留亮部的顏色。
+  vec3 glow=vec3(0.);
+  for(int i=0;i<10;i++){
+    float a=float(i)*2.4;
+    vec2 q=vec2(cos(a),sin(a))*(2.+float(i)*1.65)*delta;
+    vec3 s=texture(frame,tc+q).rgb;
+    glow+=max(vec3(0.),s-.715)*.032;
+  }
+  float l=dot(c,vec3(.2126,.7152,.0722));
+  c+=glow*glass*.64;
+  c=mix(vec3(l),c,1.065);
+  c=(c-.43)*1.072+.409;
+  c+=vec3(.006,.013,.02)*(1.-smoothstep(.04,.47,l));
+  c*=1.-.254*dot(tc-.5,tc-.5);
+  c+=(hash(gl_FragCoord.xy+317.)-.5)*.009;
+  gl_FragColor=vec4(clamp(c,0.,1.),1.);
+}
+`;
+
+export function atmosphere(layer,light,env,fine){
+  const depth=new T.DepthTexture(1,1,T.UnsignedIntType);
+  const base=new T.WebGLRenderTarget(1,1,{depthTexture:depth,samples:fine?4:0});
+  const mist=new T.WebGLRenderTarget(1,1,{depthBuffer:false});
+  const map=weather();
+  const uniforms={...light.uniforms,zbuf:{value:depth},frame:{value:base.texture},
+    fog:{value:mist.texture},clouds:{value:map},unproject:{value:new T.Matrix4()},
+    origin:{value:layer.camera.position},motionVP:{value:new T.Matrix4()},
+    clipZ:{value:new T.Vector2()},delta:{value:new T.Vector2()},cell:{value:new T.Vector2()},
+    blur:{value:1},glass:{value:1}};
+  const material=(frag)=>new T.ShaderMaterial({vertexShader:vertex,fragmentShader:frag,uniforms,
+    defines:{STEPS:fine?42:17},depthTest:false,depthWrite:false});
+  const clouds=material(vapour),lens=material(finish);
+  const quad=new T.Mesh(new T.PlaneGeometry(2,2),clouds);
+  const camera=new T.OrthographicCamera(-1,1,1,-1,0,1);
+  const old=layer.camera.clone(),rotation=new T.Matrix4(),diff=new T.Vector3();
+  const stats={};
+  quad.frustumCulled=false;
+  function compose(renderer,scene,eye,w,h) {
+    base.setSize(w,h);
+    const stride=fine?3:4;
+    mist.setSize(Math.ceil(w/stride),Math.ceil(h/stride));
+    uniforms.delta.value.set(1/w,1/h);
+    uniforms.cell.value.set(1/mist.width,1/mist.height);
+    uniforms.clipZ.value.set(eye.near,1-eye.near/eye.far);
+    uniforms.unproject.value.copy(eye.matrixWorld).setPosition(0,0,0).multiply(eye.projectionMatrixInverse);
+    pilot(old,uniforms.clock.value-1/60);
+    diff.subVectors(eye.position,old.position);
+    rotation.copy(old.matrixWorld).setPosition(0,0,0).invert();
+    uniforms.motionVP.value.copy(old.projectionMatrix).multiply(rotation).multiply(new T.Matrix4().makeTranslation(diff));
+    uniforms.blur.value=fine?.54:.3;
+    renderer.setRenderTarget(base);
+    renderer.render(scene,eye);
+    Object.assign(stats,renderer.info.render);
+    renderer.setRenderTarget(mist);
+    quad.material=clouds;
+    renderer.render(quad,camera);
+    renderer.setRenderTarget(null);
+    quad.material=lens;
+    renderer.render(quad,camera);
+  }
+  compose.stats=stats;
+  env.onDispose(()=>{
+    base.dispose();mist.dispose();map.dispose();quad.geometry.dispose();
+    clouds.dispose();lens.dispose();
+  });
+  return compose;
+}

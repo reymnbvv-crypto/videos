@@ -1,0 +1,364 @@
+// 以公尺為單位的清晨日照。所有不透明表面先留在線性空間計算，再加山谷散射與高光肩部。
+import { THREE as T } from '../../engine/three.js';
+import { patina } from './erosion.js?v=402cb1b488f8';
+
+export const air = /* glsl */`
+uniform sampler2D grain;
+uniform sampler2D shale;
+uniform sampler2DShadow umbra;
+uniform mat4 lightVP;
+#ifdef FINE
+  uniform sampler2DShadow contact;
+  uniform mat4 contactVP;
+#endif
+uniform vec3 sun;
+uniform float clock;
+uniform float penumbra;
+uniform float lightOn;
+uniform float mistOn;
+uniform float clay;
+varying vec3 land;
+
+float sat(float a){return clamp(a,0.,1.);}
+float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+float sq(float x){return x*x;}
+vec3 film(vec3 z) {
+  z=max(z,vec3(0.));
+  vec3 x=z*.77;
+  vec3 mapped=x*(2.51*x+.03)/(x*(2.43*x+.59)+.14);
+  return pow(clamp(mapped,0.,1.),vec3(.4545));
+}
+vec3 horizon(vec3 d) {
+  float f=pow(sat(dot(d,sun)),4.);
+  return mix(vec3(.68,.91,1.03),vec3(2.8,2.19,1.32),f);
+}
+vec3 scatter(vec3 c,vec3 p) {
+  vec3 rel=p-cameraPosition;
+  float d=length(rel);
+  vec3 v=rel/max(.1,d);
+  float low=exp(-.0065*max(p.y+40.,0.));
+  float nearAir=.49+.51*smoothstep(81.,728.,d);
+  float a=1.-exp(-mistOn*nearAir*(d*.00045+low*(.00091*d+.089)));
+  float sil=smoothstep(350.,4100.,d);
+  float s=sat(dot(v,sun));
+  vec3 haze=mix(vec3(.15,.284,.367),horizon(v),.14+.62*sil);
+  haze+=vec3(1.,.71,.42)*(.53*pow(s,5.)+.88*pow(s,15.));
+  return mix(c,haze,a);
+}
+float shadow(vec3 p, vec3 normal) {
+  vec4 uv=lightVP*vec4(p+normal*penumbra*.83,1.);
+  vec3 q=uv.xyz*.5+.5;
+  q.z-=.000105*penumbra;
+  vec3 e=smoothstep(vec3(0.),vec3(.045),min(q,1.-q));
+  float w=e.x*e.y*e.z;
+  float sample0=texture(umbra,q);
+  #ifdef FINE
+    vec2 stepUV=vec2(.73,.36)/vec2(textureSize(umbra,0));
+    vec3 v=vec3(stepUV,0.);
+    vec3 u=vec3(stepUV.y,-stepUV.x,0.);
+    sample0=(sample0*2.+texture(umbra,q+v)+texture(umbra,q-v)+texture(umbra,q+u)+texture(umbra,q-u))/6.;
+  #endif
+  float result=mix(1.,sample0,w*lightOn);
+  #ifdef FINE
+    // 近景遮蔽採另一張深度圖，讓轉動的輻條和行進中的飛艇遮住自己及背後的構件。
+    vec3 p0=(contactVP*vec4(p+normal*.163,1.)).xyz*.5+.5;
+    p0.z-=.000077;
+    vec3 e0=smoothstep(vec3(.0),vec3(.11),min(p0,1.-p0));
+    float f=e0.x*e0.y*e0.z;
+    if(f>.001){
+      vec3 v0=vec3(.00057,.00025,0.),u0=vec3(v0.y,-v0.x,0.);
+      float d=(2.*texture(contact,p0)+texture(contact,p0+v0)+texture(contact,p0-v0)+texture(contact,p0+u0)+texture(contact,p0-u0))/6.;
+      result=min(result,mix(1.,d,f*lightOn));
+    }
+  #endif
+  return result;
+}
+float cloudShade(vec3 p) {
+  vec2 q=p.xz-p.y*sun.xz/sun.y;
+  float f=textureLod(grain,q*.00049+vec2(.0017*clock,.271),1.).r;
+  return .39+.61*smoothstep(.17,.55,f);
+}
+vec3 surface(vec3 col, vec3 p,vec3 n,float rough,float metal,float openness,float leaf) {
+  vec3 v=normalize(cameraPosition-p);
+  float ndl=dot(n,sun);
+  float bright=max(ndl,0.);
+  float facing=sat(dot(n,v));
+  float sh=shadow(p,n)*cloudShade(p);
+  vec3 zenith=vec3(.338,.458,.617);
+  vec3 fill=mix(vec3(.092,.089,.088),zenith,sat(.41+n.y*.62));
+  vec3 sunRGB=vec3(3.37,2.56,1.56);
+  vec3 bounce=vec3(.083,.076,.062)*max(0.,-n.y);
+  float up=smoothstep(-115.,240.,p.y);
+  vec3 direct=sunRGB*sh*(bright+leaf*(.31+.23*max(-ndl,0.)));
+  vec3 indirect=(fill*(.44+.56*up)+bounce)*openness;
+  vec3 h=normalize(sun+v);
+  float ndh=max(0.,dot(n,h));
+  // GGX 的高光分佈與 Schlick 掠射反射。降低距離太小的尖峰，讓金屬邊緣通過逐格檢驗。
+  float a=max(.09,rough*rough);
+  float D=sq(a)/(3.14159*sq(ndh*ndh*(a*a-1.)+1.));
+  float k=sq(rough+1.)*.125;
+  float vis=.25/max(.018,mix(facing,1.,k)*mix(bright,1.,k));
+  vec3 F=mix(vec3(.032),col,metal);
+  vec3 S=mix(F,vec3(1.),pow(1.-max(.0,dot(h,v)),5.));
+  vec3 ref=reflect(-v,n);
+  vec3 env=mix(vec3(.12,.1,.082),vec3(.51,.69,.83),smoothstep(-.28,.35,ref.y));
+  vec3 skyR=mix(F,vec3(1.),pow(1.-facing,5.))*openness*env*(1.-rough*.86);
+  vec3 spec=min(vec3(4.),vis*D*S*bright*sunRGB*sh)+skyR;
+  vec3 result=col*(1.-metal*.69)*(indirect+direct)+spec;
+  return mix(result,vec3(.43,.42,.4)*(indirect+direct),clay);
+}
+`;
+
+export const solidVert=/* glsl */`
+attribute float kind;
+varying float id;
+varying vec3 tint;
+varying vec3 N;
+varying vec3 land;
+varying vec3 objP;
+varying vec3 objN;
+void main(){
+  tint=color;
+  id=kind;
+  objP=position;objN=normal;
+  vec4 point=vec4(position,1.);
+  vec3 n=normal;
+  #ifdef USE_INSTANCING
+    point=instanceMatrix*point;
+    mat3 m=mat3(instanceMatrix);
+    n=m*(n/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2])));
+    #ifdef USE_INSTANCING_COLOR
+      tint*=instanceColor;
+    #endif
+  #endif
+  N=normalize(mat3(modelMatrix)*n);
+  land=(modelMatrix*point).xyz;
+  gl_Position=projectionMatrix*viewMatrix*vec4(land,1.);
+}
+`;
+
+export const solidFrag=air+/* glsl */`
+varying vec3 tint;
+varying vec3 N;
+varying float id;
+varying vec3 objP;
+varying vec3 objN;
+#ifdef HYDRAULIC
+  uniform vec3 paint;
+#endif
+void main(){
+  vec3 face=gl_FrontFacing?N:-N;
+  vec3 n=normalize(face);
+  vec3 col=tint;
+  float o=1., metal=0., rough=.82, leaf=0.;
+  vec3 p=land;
+  // 岩層使用世界座標投影，山頂與山壁以法線的三次方混合。
+  #ifdef KARST
+    vec3 f=abs(n*n*n);
+    f/=max(.001,f.x+f.y+f.z);
+    vec3 q=p*vec3(.041,.021,.041);
+    q.y+=.13*q.x-.093*q.z;
+    vec4 x=texture(shale,q.zy), y=texture(shale,q.xz), z=texture(shale,q.xy);
+    vec4 rock=f.x*x+f.y*y+f.z*z;
+    vec2 macro=vec2(p.x*.011+p.z*.008,p.y*.0047+p.x*.0015);
+    vec4 climate=texture(grain,macro);
+    vec4 layer=texture(shale,macro*vec2(1.3,1.7));
+    vec3 normal=vec3(mix(z.r,y.r,f.y),mix(z.g,x.g,f.x),mix(x.r,y.g,f.y))-.5;
+    float crag=layer.a+climate.r*.68-.72;
+    n=normalize(n+.8*(normal-n*dot(normal,n))+.45*vec3(layer.r-.5,layer.g-.5,layer.r-.5));
+    float moss=smoothstep(.53,.94,n.y*.56+climate.g*.7+climate.a*.5+.065*rock.a);
+    float dry=smoothstep(.22,.84,climate.r+.12*crag);
+    float power=(.087+rock.b*.99+rock.a*.75)*(.19+layer.b*1.31);
+    #ifdef FINE
+      vec2 uv=vec2(.724*p.x+.746*p.z,p.y);
+      vec4 seam=texture(grain,uv*vec2(.065,.009)+vec2(.13*climate.r,.025*rock.g));
+      vec4 detail=texture(shale,uv*vec2(.22,.176)+.0046*layer.ba);
+      float thin=smoothstep(.34,.63,seam.r+.6*seam.g+.247*detail.a-.24);
+      power*=mix(.51,1.07,thin)*(.64+.73*detail.b);
+      moss=sat(moss+.32*smoothstep(.61,.85,rock.b+.17*detail.a)*climate.g);
+    #endif
+    float layers=texture(grain,vec2(dot(p.xz,vec2(.012,.009)),q.y*.43+p.x*.002)).g;
+    power*=.79+.53*layers;
+    col*=mix(vec3(.62,.77,.81),vec3(1.23,1.06,.91),dry);
+    vec3 green=mix(vec3(.011,.039,.024),vec3(.113,.137,.034),climate.r);
+    col=mix(col,green,moss)*power;
+    o=.39+.61*sat(.87+crag*2.7);
+    rough=mix(.48,.96,max(moss,dry));
+  #else
+    // 材質號 0 灰泥，1 木，2 黃銅，3 鐵，4 瓦，5 窗燈，6 布，7 石砌，8 樹皮。
+    vec3 a=abs(objN);
+    vec2 uv=a.y>.62?objP.xz:vec2(a.x>.68?objP.z:objP.x,objP.y);
+    vec4 dirt=texture(grain,uv*.135);
+    vec4 fine=texture(shale,uv*.61);
+    float weather=.55+.32*dirt.g+.46*fine.b+.28*(fine.a-.5);
+    if(id>.5 && id<1.5 || id>7.5 && id<8.5) {
+      vec4 fibre=texture(grain,uv*vec2(1.37,.057)+.011*dirt.ar);
+      vec4 edge=texture(shale,uv*vec2(2.61,.376));
+      weather*=.35+.72*fibre.r+.35*edge.a;
+      col=mix(col,vec3(.34,.181,.072),smoothstep(.77,.97,dirt.a+edge.b*.14)*.66);
+      rough=.69-fibre.r*.16;
+    }
+    if(id>1.5 && id<3.5) {
+      metal=id<2.5?.81:.66;
+      rough=.194+dirt.r*.35+.074*fine.g;
+      weather+=.10;
+      if(id<2.5) {
+        float verdigris=smoothstep(.62,.92,dirt.a+.21*(fine.a-.38));
+        col=mix(col,vec3(.036,.125,.111),verdigris);
+        metal*=1.-verdigris*.62;
+      }
+      else col=mix(col,vec3(.176,.048,.021),smoothstep(.76,.93,dirt.a+.12*fine.b));
+    }
+    if(id>3.5&&id<4.5) {
+      rough=.4+.19*dirt.r;
+      weather*=.75+.45*dirt.a;
+    }
+    if(id>5.5&&id<6.5) {rough=.91;leaf=.36;}
+    if(id>6.5&&id<7.5){
+      vec2 st=uv*vec2(.6,1.3);
+      st.x+=.5*mod(floor(st.y),2.);
+      float edge=min(.5-abs(fract(st.x)-.5),.5-abs(fract(st.y)-.5));
+      float mortar=smoothstep(.012,.047,edge);
+      float resolve=1.-smoothstep(.14,.64,length(fwidth(st)));
+      weather*=mix(1.,.52+.46*mortar+.12*sin(dot(floor(st),vec2(45.2,72.1))),resolve);
+      rough=.72;
+    }
+    #ifdef HYDRAULIC
+      float rim=smoothstep(54.,66.,length(objP.xy));
+      float damp=sat(.21+.55*rim+(.19-dirt.r*.48));
+      rough=mix(rough,.23,damp);
+      weather*=1.-.52*damp;
+      o*=.66+.21*abs(objN.z)+rim*.09;
+      if(id<1.5&&col.r>col.g*4.1)col=mix(col,paint,.79);
+    #endif
+    vec3 n0=vec3(fine.r-.5,fine.g-.5,fine.r-.5);
+    n=normalize(n+(n0-n*dot(n0,n))*(metal>.2?.085:.27));
+    if(id>8.5&&id<9.5) {
+      vec4 ripple=texture(grain,uv*.15+clock*vec2(.36,-.018));
+      n=normalize(n+vec3(ripple.r-.5,0.,ripple.a-.5)*.48);
+      col*=.22+.7*ripple.g;
+      rough=.15;
+    }
+    col*=weather;
+  #endif
+  vec3 lit=surface(col,p,n,rough,metal,o,leaf);
+  if(id>4.5&&id<5.5) lit=mix(col*vec3(3.1,2.3,1.45),lit,clay);
+  gl_FragColor=vec4(film(scatter(lit,p)),1.);
+}
+`;
+
+const skyVert=/* glsl */`
+varying vec3 land;
+void main() {
+  land=position;
+  vec4 s=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);
+  gl_Position=s.xyww;
+}
+`;
+const skyFrag=air+/* glsl */`
+void main() {
+  vec3 v=normalize(land);
+  vec3 sky=mix(horizon(v),vec3(.154,.355,.517),pow(smoothstep(.0,.69,v.y),.44));
+  float glare=max(0.,dot(sun,v));
+  vec2 q=v.xz/(.18+max(.0,v.y))*.138+clock*vec2(.00065,-.00039);
+  float c=texture(grain,q).a+.32*texture(grain,q*2.7).r+.15*texture(grain,q*6.).g;
+  float l=smoothstep(.61,.89,c);
+  sky=mix(sky,vec3(1.37,1.56,1.63)*(.67+c*.52),l*smoothstep(.0,.26,v.y));
+  sky+=vec3(1.6,1.,.63)*(.76*pow(glare,7.)+1.8*pow(glare,46.)+5.*pow(glare,1300.));
+  gl_FragColor=vec4(film(sky),1.);
+}
+`;
+
+export function sunlight(layer, env, fine) {
+  const {renderer,scene}=layer;
+  const maps=patina();
+  const sun=new T.Vector3(-.78,.89,-.39).normalize();
+  const w=fine?Math.min(4096,renderer.capabilities.maxTextureSize):1536;
+  const size=3130;
+  const ortho=new T.OrthographicCamera(-size*.5,size*.5,size*.5,-size*.5,3,6600);
+  const focus=new T.Vector3(14,185,-790);
+  ortho.up.set(0,0,-1);ortho.position.copy(focus).addScaledVector(sun,3370);
+  ortho.lookAt(focus);ortho.updateMatrixWorld();
+  const target=new T.WebGLRenderTarget(w,w,{depthBuffer:true});
+  const depth=new T.DepthTexture(w,w,T.UnsignedIntType);
+  depth.magFilter=depth.minFilter=T.LinearFilter;
+  depth.compareFunction=T.LessEqualCompare;
+  target.depthTexture=depth;
+  const uniforms={
+    clock:{value:0},grain:{value:maps.noise},shale:{value:maps.rock},sun:{value:sun},
+    lightOn:{value:1},clay:{value:0},mistOn:{value:1},penumbra:{value:size/w},
+    umbra:{value:depth}, lightVP:{value:new T.Matrix4().multiplyMatrices(ortho.projectionMatrix,ortho.matrixWorldInverse)}
+  };
+  const moving=new T.Scene();
+  scene.add(moving);
+  const local=new T.OrthographicCamera(-157,157,157,-157,.1,1600);
+  const localW=fine?Math.min(renderer.capabilities.maxTextureSize,1792):4;
+  const detail=new T.WebGLRenderTarget(localW,localW,{depthBuffer:true});
+  const contact=new T.DepthTexture(localW,localW,T.UnsignedIntType);
+  contact.minFilter=contact.magFilter=T.LinearFilter;
+  contact.compareFunction=T.LessEqualCompare;
+  detail.depthTexture=contact;
+  uniforms.contact={value:contact};
+  uniforms.contactVP={value:new T.Matrix4()};
+  const defines=fine?{FINE:1}:{};
+  const build=(vertexShader,fragmentShader,extra={})=>new T.ShaderMaterial({
+    uniforms,defines,vertexShader,fragmentShader,...extra
+  });
+  const rock=build(solidVert,solidFrag,{vertexColors:true,defines:{...defines,KARST:1},side:T.DoubleSide});
+  const solid=build(solidVert,solidFrag,{vertexColors:true,side:T.DoubleSide});
+  const hydraulic=(color)=>build(solidVert,solidFrag,{vertexColors:true,defines:{...defines,HYDRAULIC:1},
+    uniforms:{...uniforms,paint:{value:new T.Color(color)}},side:T.DoubleSide});
+  const sky=new T.Mesh(new T.BoxGeometry(2,2,2),build(skyVert,skyFrag,{side:T.BackSide,depthWrite:false}));
+  sky.frustumCulled=false;sky.renderOrder=500;scene.add(sky);
+  const shadow=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false});
+  // 固定的陽光、靜態的山谷。只在裝載後做一次深度測量，移動中的模型另行處理。
+  function bake(group,grove) {
+    const old=renderer.getRenderTarget();
+    const shadowScene=new T.Scene();
+    shadowScene.overrideMaterial=shadow;
+    shadowScene.add(group);
+    renderer.setRenderTarget(target);
+    renderer.render(shadowScene,ortho);
+    if (grove) {
+      const leaves=new T.MeshBasicMaterial({map:grove.map,alphaTest:.44,side:T.DoubleSide,colorWrite:false});
+      shadowScene.remove(group);
+      shadowScene.add(grove.trees);
+      shadowScene.overrideMaterial=leaves;
+      const clear=renderer.autoClear;
+      renderer.autoClear=false;
+      renderer.render(shadowScene,ortho);
+      renderer.autoClear=clear;
+      leaves.dispose();
+      scene.add(grove.trees);
+    }
+    renderer.setRenderTarget(old);
+    scene.add(group);
+  }
+  const point=new T.Vector3(),across=new T.Vector3(),up=new T.Vector3();
+  across.setFromMatrixColumn(ortho.matrixWorld,0);
+  up.setFromMatrixColumn(ortho.matrixWorld,1);
+  function update(eye) {
+    if(!fine)return;
+    eye.getWorldDirection(point).multiplyScalar(84).add(eye.position);
+    // 把視錐對齊陰影紋素。靜物的影子不會隨鏡頭移動打顫。
+    for(const u of [across,up]){
+      const k=point.dot(u),scale=314/localW;
+      point.addScaledVector(u,Math.round(k/scale)*scale-k);
+    }
+    local.position.copy(point).addScaledVector(sun,806);
+    local.quaternion.copy(ortho.quaternion);
+    local.updateMatrixWorld();
+    uniforms.contactVP.value.multiplyMatrices(local.projectionMatrix,local.matrixWorldInverse);
+    const old=renderer.getRenderTarget();
+    moving.overrideMaterial=shadow;
+    renderer.setRenderTarget(detail);
+    renderer.render(moving,local);
+    renderer.setRenderTarget(old);
+    moving.overrideMaterial=null;
+  }
+  env.onDispose(()=>{
+    detail.dispose();
+    target.dispose();shadow.dispose();maps.noise.dispose();maps.rock.dispose();
+  });
+  return {uniforms,defines,build,rock,solid,hydraulic,sky,bake,sun,moving,update};
+}

@@ -25,7 +25,7 @@ SETUP = """async ({meta,width,board,mode})=>{
    const now=performance.now();
    session.paint(ctx,t,'off');
    ctx.getImageData(0,0,1,1);
-   const stats=session.state.layer?.renderer.info.render;
+   const stats=session.state.post?.stats??session.state.layer?.renderer.info.render;
    return {ms:Math.round(performance.now()-now),calls:stats?.calls,triangles:stats?.triangles,data:canvas.toDataURL().split(',')[1]};
  };
  return Math.round(performance.now()-start);

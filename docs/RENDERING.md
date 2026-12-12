@@ -62,6 +62,18 @@ python3 scripts/cloud_frames.py --width 1920 --out look 4 12.8 16 27.5 33 42.1 5
 
 無獨立顯示卡的 Linux 機器可以在後兩行加上 `--gl-egl`，讓本機離線 Chromium 透過 ANGLE 使用 EGL。雲端測試環境的後端是 Mesa llvmpipe。這個選項會略過該次算圖瀏覽器的 GPU 驅動封鎖清單，限使用已知相容的本機驅動與自己信任的場景。先用幾秒片段比較時間與畫面。若 EGL 無法啟動，移除選項即可使用原本的瀏覽器設定。
 
+每次改機位或實景後，另跑下列檢查。它在瀏覽器中建立原生模型，使用正式算圖的 `advance(t)` 和動畫。全長每 1/60 秒量測鏡頭中心至 32 公尺內不透明三角面的距離。樹葉採完整卡片計，遇到水幕、粒子和頂點著色器位移還要人工看抽格。
+
+```bash
+python3 scripts/verify_valley.py --gl-egl
+```
+
+`videos/010-cloud-city/models` 內有 Blender 4.3.2 可編輯的場景，網頁僅使用自包含 GLB。要依程式重建才執行下列指令，會重寫同名的 .blend 和 .glb。主軸、副齒輪各用一個原點，在 Blender 編輯時請保留名稱與軸心。材質名稱以數字與底線開頭，對應 `daylight.js` 的材質號。木紋、銅綠、石紋和水痕由 Three.js 著色器加上。若更新模型也要更新載入網址的版本號，再執行 `python3 scripts/version_video.py 010-cloud-city`。
+
+```bash
+blender -b -t 4 --factory-startup -P videos/010-cloud-city/models/watermill.py
+```
+
 ## 交付有章節的原畫質 MP4
 
 先依照上一節匯出原生全片，保留混音並用 `--no-subtitles` 關掉字幕燒錄。若要給剪接師或觀眾一個能跳鏡、自由開關聲音字幕的單一 MP4，執行以下指令。

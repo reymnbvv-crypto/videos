@@ -1,0 +1,107 @@
+"""檢查《雲山巨城》原生機位和實景。每格量測不透明幾何的最短距離，取樣時不算圖。"""
+import argparse
+import asyncio
+import json
+from cloud_frames import REPO_ROOT, SETUP, render_page
+
+# 先以物件包圍球排除大部分地形。剩下的按連續 96 面分盒檢查。
+# 葉片算整張卡片，結果偏保守。忽略透明的霧、河水、飛沫與著色器中的頂點位移。
+CHECK = """async ()=>{
+ const {THREE:T}=await import('./engine/three.js');
+ const {layer,advance,light,water}=window.valley;
+ const {scene,camera}=layer;
+ const groups=[],bounds=new WeakMap(),pt=new T.Vector3(),itemMatrix=new T.Matrix4();
+ const matrix=new T.Matrix4(),inverse=new T.Matrix4(),local=new T.Vector3();
+ const v=new T.Vector3(),triangle=new T.Triangle();
+ scene.traverseVisible(m=>{
+   if(!m.isMesh || m===light.sky || m.material.transparent || m.geometry.isInstancedBufferGeometry)return;
+   if(!m.geometry.index)throw Error('尚未支援非索引模型 '+m.name);
+   if(m.parent===water.all)return;
+   if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();
+   groups.push(m);
+ });
+ function cells(g){
+   if(bounds.has(g))return bounds.get(g);
+   const boxes=[],idx=g.index.array,p=g.attributes.position;
+   for(let i=0;i<idx.length;i+=288){
+     const end=Math.min(idx.length,i+288);
+     const b=new T.Box3();
+     for(let j=i;j<end;j++)b.expandByPoint(v.fromBufferAttribute(p,idx[j]));
+     boxes.push([b,i,end]);
+   }
+   bounds.set(g,boxes);return boxes;
+ }
+ const fps=60,limit=32,checks=[];
+ const {chapters}=await import('./videos/010-cloud-city/shots.js');
+ const table=chapters.map(c=>({shot:c.title,metres:limit,when:null,part:null}));
+ const sphere=new T.Sphere(),solution=new T.Vector3();
+ let min=limit;
+ for(let frame=0;frame<=54*fps;frame++){
+   const t=frame/fps;
+   advance(t);
+   scene.updateMatrixWorld(true);
+   const pos=camera.position;
+   let d=limit,tag=null;
+   function test(m,M){
+     const g=m.geometry;
+     sphere.copy(g.boundingSphere).applyMatrix4(M);
+     if(sphere.distanceToPoint(pos)>d)return;
+     inverse.copy(M).invert();
+     local.copy(pos).applyMatrix4(inverse);
+     const max=d*inverse.getMaxScaleOnAxis();
+     const idx=g.index.array,p=g.attributes.position;
+     for(const [box,start,end] of cells(g)){
+       if(box.distanceToPoint(local)>max)continue;
+       for(let i=start;i<end;i+=3){
+         triangle.a.fromBufferAttribute(p,idx[i]).applyMatrix4(M);
+         triangle.b.fromBufferAttribute(p,idx[i+1]).applyMatrix4(M);
+         triangle.c.fromBufferAttribute(p,idx[i+2]).applyMatrix4(M);
+         triangle.closestPointToPoint(pos,pt);
+         const dd=pos.distanceToSquared(pt);
+         if(dd<d*d){
+           d=Math.sqrt(dd);solution.copy(pt);
+           tag=[m.parent.name,m.name].filter(Boolean).join(' ')||'未命名網格';
+         }
+       }
+     }
+   }
+   for(const m of groups){
+     if(!m.isInstancedMesh){test(m,m.matrixWorld);continue}
+     if(!m.boundingSphere)m.computeBoundingSphere();
+     if(sphere.copy(m.boundingSphere).applyMatrix4(m.matrixWorld).distanceToPoint(pos)>d)continue;
+     for(let i=0;i<m.count;i++){
+       m.getMatrixAt(i,itemMatrix);
+       test(m,matrix.multiplyMatrices(m.matrixWorld,itemMatrix));
+     }
+   }
+   const row=table[chapters.findIndex(c=>t<=c.end)];
+   if(d<row.metres)Object.assign(row,{metres:d,when:t,part:tag,at:solution.toArray()});
+   min=Math.min(min,d);
+   if(d<2 && checks.length<5)checks.push({t,d,tag});
+ }
+ return {table,checks,min,groups:groups.length}
+}"""
+
+
+async def verify(gl):
+    meta = json.loads((REPO_ROOT/'videos/010-cloud-city/meta.json').read_text())
+    async with render_page(gl_egl=gl) as (page, _):
+        setup = SETUP.replace('window.dispose=', 'window.valley=session.state;window.dispose=')
+        await page.evaluate(setup, dict(meta=meta, width=1920, board=False, mode=''))
+        report = await page.evaluate(CHECK)
+        await page.evaluate('window.dispose()')
+    print(f"實景檢查 {report['groups']} 組不透明幾何，超過 32 公尺不記距離")
+    for row in report['table']:
+        if row['part'] is None:
+            print(row['shot'], '≥ 32 m')
+            continue
+        print(row['shot'], f"{row['metres']:.2f} m 在 {row['when']:.3f} s",
+              row['part'], [round(a, 2) for a in row['at']])
+    if report['min'] < 3:
+        raise ValueError(f"檢查近掠 {report['min']} m {report['checks']}")
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--gl-egl', action='store_true')
+    asyncio.run(verify(parser.parse_args().gl_egl))
