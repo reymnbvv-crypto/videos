@@ -12,6 +12,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 from contextlib import asynccontextmanager
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -139,9 +140,10 @@ async def render_page():
 async def transfer(page, server, track, target, total, block, params=None):
     """逐塊寫入，確認每個編號只出現一次且資料量符合預期。"""
     received = 0
+    started = last_report = time.monotonic()
 
     def receive(path, size, source):
-        nonlocal received
+        nonlocal received, last_report
         index = received // block
         if path != f"{server.sink}/{track}/{index}" or size != min(total - received, block) or size <= 0:
             raise ValueError("資料長度或順序異常")
@@ -149,8 +151,13 @@ async def transfer(page, server, track, target, total, block, params=None):
         if len(data) != size or target.write(data) != size:
             raise OSError("資料傳輸中斷")
         received += size
-        if track == "video" and ((index + 1) % 300 == 0 or received == total):
-            print(f"  已傳送 {index + 1} / {total // block} 格", flush=True)
+        now = time.monotonic()
+        if track == "video" and (now - last_report >= 10 or received == total):
+            last_report = now
+            rate = (index + 1) / max(now - started, 0.001)
+            remain = (total // block - index - 1) / rate
+            estimate = f" · 約剩 {remain:.0f} 秒" if received < total else " · 正在封裝"
+            print(f"  已傳送 {index + 1} / {total // block} 格 · 平均 {rate:.2f} 格/秒{estimate}", flush=True)
 
     server.receive = receive
     try:

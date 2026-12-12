@@ -59,20 +59,35 @@ def check_navigation(page, url):
     page.evaluate("location.hash = '#/'")
     page.wait_for_function("""() => entries.some(e => e.purpose === 'thumbnail' && e.release) &&
         entries.some(e => e.purpose === 'thumbnail' && e.draws && e.disposals)""")
+    assert page.evaluate("window.__CODEREEL_APP__.player.audio === null")
+    # 模擬已有海報，在懸停的慢速 setup 完成前不應清空畫布。
+    slow_canvas = page.locator(f'.video-card[data-video-id="{SLOW}"] canvas')
+    slow_canvas.evaluate("c => c.getContext('2d').fillRect(0, 0, 1, 1)")
+    page.locator(f'.video-card[data-video-id="{SLOW}"]').dispatch_event('mouseenter')
+    page.wait_for_function("entries.filter(e => e.purpose === 'thumbnail' && e.release).length === 2")
+    assert slow_canvas.evaluate("c => c.getContext('2d').getImageData(0, 0, 1, 1).data[3]") == 255
+    assert page.evaluate("""id => {
+        const gallery = window.__CODEREEL_APP__.gallery;
+        const cached = gallery.moduleCache.get(id);
+        gallery.renderGrid();
+        return cached && cached === gallery.moduleCache.get(id);
+    }""", SLOW)
+    page.wait_for_function("""entries.filter(e => e.purpose === 'thumbnail' && e.release).length === 3 &&
+        entries.filter(e => e.purpose === 'thumbnail' && e.draws && e.disposals).length === 2""")
     page.locator(f'.video-card[data-video-id="{FAST}"]').dispatch_event('mouseenter')
     page.wait_for_function("entries.some(e => e.purpose === 'thumbnail' && e.draws > 1 && !e.disposals)")
     page.evaluate("location.hash = '#/bgm'")
     page.wait_for_selector('#bgm-audition-deck')
     assert page.evaluate("entries.some(e => e.purpose === 'thumbnail' && e.release && e.signal.aborted)")
-    page.evaluate("entries.find(e => e.purpose === 'thumbnail' && e.release).release()")
+    page.evaluate("entries.filter(e => e.purpose === 'thumbnail' && e.release).forEach(e => e.release())")
     page.wait_for_function('entries.every(e => e.disposals && e.cleanups)')
     records = page.evaluate("""entries.map(e => [e.id, e.purpose, e.draws, e.cleanups,
         e.disposals, e.signal.aborted])""")
-    assert len(records) == 5, records
+    assert len(records) == 8, records
     for vid, purpose, draws, cleanups, disposals, aborted in records:
         assert cleanups == disposals == 1 and aborted, records
         assert (draws == 0 if vid == SLOW else draws > 0), (purpose, records)
-    print('劇院切片、靜態縮圖與懸停預覽離頁均阻止過期畫面，五組資源各釋放一次')
+    print('劇院切片、縮圖、懸停與重排阻止過期畫面，保留海報和素材快取，八組資源各釋放一次')
 
 
 EXPORT_CASE = """async mode => {
