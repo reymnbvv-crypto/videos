@@ -50,6 +50,38 @@ python3 scripts/render_mp4.py --video 002-deep-work-rule \
 - 畫布逐格送入 FFmpeg，使用 H.264、CRF 16、BT.709、yuv420p 及 faststart。有聲時加入 48 kHz 立體聲 AAC，目標 192 kbps。記憶體仍需容納場景、貼圖與離線混音。
 - 輸出位置限專案內的 `.mp4`。建議放在 Git 忽略的 `renders/`。完成後以 ffprobe 解碼，核對尺寸、時長、格數與音軌規格，再取代同名成品。中途按 Ctrl+C 可保留既有檔案。
 
+## 交付有章節的原畫質 MP4
+
+先依照上一節匯出原生全片，保留混音並用 `--no-subtitles` 關掉字幕燒錄。若要給剪接師或觀眾一個能跳鏡、自由開關聲音字幕的單一 MP4，執行以下指令。
+
+```bash
+python3 scripts/screening_mp4.py --video 009-paper-whale --input renders/film.mp4 --offline renders/film-chapters.mp4
+```
+
+`--offline` 只建立新檔。它保留輸入的畫質與音質，逐軌比對 H.264 和 AAC 封包的 SHA-256，再解碼檢查影格、章節和字幕。選用字幕採用 MP4 的 mov_text，預設關閉。章節選單和字幕開關取決於播放器，片庫頁的「流暢播放」另有網頁控制項。若只想重新包裝，修改鏡名或字幕後用新檔名執行即可，無須重畫全片。
+
+## 把成片放進網站
+
+在裝置上看[《紙鯨》流暢播放版](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale?watch=1)。這條路徑使用瀏覽器內建的 MP4 播放器，不會載入影片場景、Three.js 或另外下載混音。從片庫、即時劇院、3D 載入失敗的提示頁都能進入。分鏡選單可跳到指定鏡頭，按 C 或「繁中字幕」開關聲音字幕。下載影片或字幕時，請把兩個同名檔放在一起。
+
+1. 先逐格算出完整原生 MP4。保留混音，關掉字幕燒錄。
+2. 從原生 MP4 產生網站版本。以下指令會改寫該片的 `media/screening.mp4`、兩份 WebVTT 與兩處 JSON 索引。原生 MP4 留在 `renders/`。
+3. 用 `verify_screening.py` 測試《紙鯨》的連結、選鏡、字幕、片尾、手機版面、網路中斷及劇院往返。其他影片可透過 `verify.py --video <ID>` 檢查登錄與檔案。
+
+```bash
+python3 scripts/render_mp4.py --video 009-paper-whale --no-subtitles --output renders/film.mp4
+python3 scripts/screening_mp4.py --video 009-paper-whale --input renders/film.mp4 --bitrate 3600
+python3 scripts/verify_screening.py --full
+```
+
+`--full` 會從網站檔驗證一次離線封裝，再以正常速度從頭播放到片尾，核對 30 個鏡頭與 41 句字幕，並列出本次瀏覽器顯示影格與等候資料的統計。省略時保留跳轉、字幕、重試、停用 WebGL 與即時劇院測試。
+
+`--bitrate` 指整部片的目標視訊位元率，單位 kb/s。FFmpeg 先分析每一格，再按畫面複雜度分配位元。長邊最多 1280 像素，每兩秒設一個跳轉點，保留原幀率，直接複製 AAC 音軌。重製後以 ffprobe 實際解碼，核對時間戳、影格、尺寸與音軌起訖。若接近 GitHub 單檔大小限制，可在保留原生檔的情況下調低位元率再試。
+
+- `screening` 欄位同時登錄於 `meta.json`、`videos/manifest.json`。`src`、`captions`、`chapters` 都以該片目錄為基準。三檔內容決定同一個媒體版號。字幕來自 `subtitles.json`，鏡次來自 `video.js` 的 `chapters`，沒有對應資料時省略該軌。畫面或混音有變時，先重算原生檔。
+- `#/video/009-paper-whale?watch=1&t=103.55` 可直接停在穿海瞬間。「複製此刻連結」保留秒數。切去即時劇院後即可檢查機位與分軌。
+- 支援 HTTP Range 的伺服器可按播放位置回傳片段。若本機靜態伺服器只給完整檔案，播放器會沿用這次回應建立暫時的本機位址。載入完成再跳轉，離開頁面時釋放。請等「正在開啟影片」提示消失後再試播。
+
 ## 為影片加入 3D
 
 依 [導演手冊](DIRECTOR.md) 建立影片，在 `meta.json` 加入 `"renderer": "three"` 啟用劇院畫質選單。於 `videos/<影片 ID>/video.js` 引入本機的 [Three.js r180](../engine/vendor/three/README.md)。此例使用兩個攝影機關鍵影格和一個旋轉的琺瑯色圓環。

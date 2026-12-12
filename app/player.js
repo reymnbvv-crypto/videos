@@ -6,12 +6,14 @@
  */
 
 import { fetchWithRetry, importVideoModule, preloadVideoAssets } from '../engine/assets.js?v=20261212-3';
-import { AudioEngine, BGM_PRESETS, loadBgmCatalog, resolveBgmLabel } from '../engine/audio.js?v=20261212-4';
+import { AudioEngine, BGM_PRESETS, loadBgmCatalog, resolveBgmLabel } from '../engine/audio.js?v=20261212-7';
 import { clamp, formatTimecode, resolveVideoDimensions } from '../engine/core.js';
-import { exportVideoToFile, getSupportedExportFormat } from '../engine/exporter.js?v=20261212-1';
+import { exportVideoToFile, getSupportedExportFormat } from '../engine/exporter.js?v=20261212-7';
 import { createRenderSession } from '../engine/render-session.js';
+import { FONT_FAMILIES } from '../engine/components.js';
 import { exportToSRT, getActiveSubtitle } from '../engine/subtitles.js';
-import { StudyPanel } from './study.js?v=20261212-5';
+import { StudyPanel } from './study.js?v=20261212-7';
+import { mountScreening, screeningPath } from './screening.js?v=20261212-7';
 import { getTheme } from '../engine/themes.js';
 
 const STATUS_LABELS = {
@@ -22,6 +24,37 @@ const STATUS_LABELS = {
 
 const PREVIEW_LIMITS = [480, 640, 960, 1280];
 const SPEEDS = [0.25, 0.5, 1, 1.25, 1.5, 2];
+
+// 圖文版型第一次碰到某字級時，瀏覽器可能要搜尋中文備援字型。
+// 在同一畫布的空閒時間逐一量字，不預繪下一鏡，也不等待網路字型。
+function prepareMediaText(canvas, env, signal) {
+  if (!canvas || !window.requestIdleCallback || !env.assets.imageCount || env.meta.renderer === 'three') return;
+  const { display, sans, mono } = FONT_FAMILIES;
+  const portrait = env.height > env.width;
+  const title = portrait ? 60 : 66;
+  // 只提示引擎準備 drawSplitMediaLayout 和 drawImageFrame 常用的幾種字級。
+  const fonts = [
+    `700 ${title}px ${display}`, `400 ${portrait ? 28 : 30}px ${sans}`,
+    `500 ${portrait ? 26 : 27}px ${sans}`, `600 ${Math.round(title * .3)}px ${mono}`,
+    `600 24px ${sans}`, `500 17px ${mono}`
+  ];
+  const ctx = canvas.getContext('2d');
+  const sample = (env.meta.title || '圖文').slice(0, 6) + ' Aa';
+  let idle;
+  function prepare() {
+    if (signal.aborted || !canvas.isConnected) return;
+    ctx.save();
+    try {
+      ctx.font = fonts.shift();
+      ctx.measureText(sample);
+    } finally {
+      ctx.restore();
+    }
+    if (fonts.length) idle = requestIdleCallback(prepare);
+  }
+  idle = requestIdleCallback(prepare);
+  signal.addEventListener('abort', () => cancelIdleCallback(idle), { once: true });
+}
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -111,11 +144,21 @@ export class PlayerController {
       return;
     }
 
+    this.meta = baseMeta;
+    const start = Number(params.get('t'));
+    this.currentTime = Number.isFinite(start) ? clamp(start, 0, Number(baseMeta.duration) || 0) : 0;
+    // 直接播放途徑須在 importVideoModule 與音訊引擎之前分流。
+    if (baseMeta.screening?.src && params.get('watch') === '1') {
+      mountScreening(this.container, this.app, baseMeta, this.currentTime, signal);
+      return;
+    }
+
     // 載入模組與音軌期間立即顯示友善進度畫面，避免長時間或異常時出現空白頁
     this.container.innerHTML = `
       <div class="empty-state">
         <h2>正在載入影片：${escapeHtml(baseMeta.title)}</h2>
         <p>正在預載畫布分鏡、素材與音軌，請稍候…</p>
+        ${baseMeta.screening?.src ? `<a class="btn" href="${screeningPath(videoId, this.currentTime)}">直接播放 MP4</a>` : ''}
       </div>
     `;
 
@@ -177,7 +220,6 @@ export class PlayerController {
       }
       this.env = session.env;
       this.renderState = session.state;
-      const start = Number(params.get('t'));
       this.currentTime = Number.isFinite(start) ? clamp(start, 0, this.env.duration) : 0;
       this.isPlaying = false;
       this.study = new StudyPanel(this, params);
@@ -201,6 +243,7 @@ export class PlayerController {
       this._syncBgmOverrideUI();
       this.ready = true;
       this._exposeQaHook();
+      prepareMediaText(this.container.querySelector('#player-canvas'), this.env, signal);
     } catch (err) {
       if (token !== this._mountToken) return;
       this._showRenderError(err, baseMeta.title);
@@ -218,7 +261,8 @@ export class PlayerController {
         <p>請檢查裝置支援與網路連線後重試。</p>
         <p style="font-family: var(--font-mono); font-size: 12px; opacity: 0.75; word-break: break-all;">${escapeHtml(detail)}</p>
         <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px;">
-          <button type="button" class="btn btn-primary" id="player-retry-btn">強制重新載入</button>
+          ${this.meta?.screening?.src ? `<a class="btn btn-primary" id="screening-fallback" href="${screeningPath(videoId, this.currentTime)}">流暢播放 MP4</a>` : ''}
+          <button type="button" class="btn ${this.meta?.screening?.src ? '' : 'btn-primary'}" id="player-retry-btn">強制重新載入</button>
           <button type="button" class="btn" id="player-error-back-btn">返回片庫</button>
         </div>
       </div>
@@ -330,6 +374,7 @@ export class PlayerController {
         </div>
 
         <div class="player-topbar-right">
+          ${this.meta.screening?.src ? `<button type="button" class="btn screening-shortcut" id="screening-btn" title="從目前時間直接播放已算好的 MP4"><span aria-hidden="true">▶</span> 流暢播放</button>` : ''}
           ${this.meta.renderer === 'three' ? `
             <select class="filter-select" id="preview-mode" aria-label="3D 預覽品質" title="只調整 3D 預覽，不影響匯出">
               <option value="auto">自動預覽</option>
@@ -507,6 +552,9 @@ export class PlayerController {
     const q = (sel) => this.container.querySelector(sel);
 
     q('#back-to-gallery-btn').addEventListener('click', () => this.app.navigateHome());
+    q('#screening-btn')?.addEventListener('click', () => {
+      location.hash = screeningPath(this.videoId, this.currentTime);
+    });
     q('#player-fav-btn').addEventListener('click', () => {
       const active = this.app.toggleFavorite(this.meta.id);
       const btn = q('#player-fav-btn');

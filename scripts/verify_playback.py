@@ -13,11 +13,18 @@ from websockets.sync.client import connect
 from verify import REPO_ROOT, start_temp_server
 
 
+class NavigationInterrupted(RuntimeError):
+    """初始文件被真正的劇院頁面取代。"""
+
+
 def command(ws, method, **params):
     ws.send(json.dumps(dict(id=1, method=method, params=params)))
     while True:
         reply = json.loads(ws.recv(timeout=20))
         if reply.get('id') == 1:
+            error = reply.get('error', {})
+            if error.get('code') == -32000 and 'Execution context was destroyed' in error.get('message', ''):
+                raise NavigationInterrupted(error)
             assert 'error' not in reply, reply
             return reply['result']
 
@@ -29,9 +36,22 @@ def evaluate(ws, expression):
     return result['result'].get('value')
 
 
+def wait_for_player(tab, url):
+    # /json/list 可能先顯示目的網址，舊文件的 JS 環境隨後才卸載。
+    # 起播前只查詢狀態，不讓帶副作用的播放測試跨導覽重跑。
+    end = time.monotonic() + 20
+    while time.monotonic() < end:
+        try:
+            if evaluate(tab, f"location.href === {json.dumps(url)} && !!window.__CODEREEL_PLAYER__"):
+                return
+        except NavigationInterrupted:
+            pass
+        time.sleep(0.05)
+    raise TimeoutError("等待劇院播放器就緒逾時")
+
+
 def run_checks(browser, tab, target):
     evaluate(tab, """(async () => {
-        while (!window.__CODEREEL_PLAYER__) await new Promise(r => setTimeout(r, 50));
         await document.fonts.ready;
         window.player = window.__CODEREEL_APP__.player;
         window.audioEngine = player.audio;
@@ -114,9 +134,11 @@ def run_checks(browser, tab, target):
         time.sleep(seconds)
         command(browser, 'Target.activateTarget', targetId=target)
         metrics = evaluate(tab, '(async () => { while (!window.returnSample) await nextFrame(); return returnSample; })()')
-        assert abs(metrics['voice'] - before - seconds * rate) < 0.7, (before, metrics)
+        advanced = metrics['voice'] - before
+        assert abs(advanced - seconds * rate) < 0.7, (before, metrics)
         assert metrics['gap'] < 0.1 and metrics['subtitle'] == metrics['expected'], metrics
-        print(f"{rate}× 背景 {seconds} 秒，返回首幀與旁白相差 {metrics['gap'] * 1000:.1f} ms，字幕正確")
+        print(f"{rate}× 背景 {seconds} 秒，旁白前進 {advanced:.3f} 秒，"
+              f"返回首幀與旁白相差 {metrics['gap'] * 1000:.1f} ms，字幕正確")
 
     result = evaluate(tab, """(async () => {
         player.loop = false;
@@ -189,8 +211,11 @@ def main():
                 else:
                     raise RuntimeError('等待劇院初始導覽逾時')
                 with connect(f'ws://127.0.0.1:{debug_port}{path}') as browser, connect(page['webSocketDebuggerUrl']) as tab:
+                    wait_for_player(tab, url)
                     run_checks(browser, tab, page['id'])
                     command(browser, 'Browser.close')
+                    # 先讓 Chromium 收尾，避免程序仍在寫入即將清理的暫存設定檔。
+                    proc.wait(timeout=10)
             finally:
                 if proc.poll() is None:
                     proc.terminate()

@@ -1,7 +1,7 @@
 /** 跟著劇院時間更新的分鏡筆記、取景比較及分軌試聽。只讀取影片公開的鏡次和選配教學資料。 */
 import { clamp, formatTimecode } from '../engine/core.js';
 import { fetchWithRetry } from '../engine/assets.js?v=20261212-3';
-import { resolveBgmLabel } from '../engine/audio.js?v=20261212-4';
+import { resolveBgmLabel } from '../engine/audio.js?v=20261212-7';
 
 const esc = text => String(text ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;');

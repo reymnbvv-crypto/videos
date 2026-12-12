@@ -24,6 +24,12 @@ python3 scripts/verify_paper_whale.py --clip renders/film.mp4
 
 `--no-subtitles` 讓成片保留乾淨畫面。省略這個選項可燒錄聲音字幕。`--storyboard` 固定輸出 12 fps、無字幕、無聲音，需要影片目錄內有 `storyboard.js`。從全片剪下的 15 秒會銜接下一鏡，與有片尾淡出的獨立預映略有差別。最後一行專門核對原生三分鐘成片，短片請用下方通用檢查。
 
+如果影片要交給別人，可再做一份含章節和選用字幕的[原畫質離線版](../RENDERING.md#交付有章節的原畫質-mp4)。保留乾淨母帶，另選新檔名。
+
+```bash
+python3 scripts/screening_mp4.py --video 009-paper-whale --input renders/film.mp4 --offline renders/film-chapters.mp4
+```
+
 ## 不要漏掉最後一格
 
 | 版本 | 格數 | 每格取樣時間 | 最後一格的起點 |
@@ -50,8 +56,13 @@ ffmpeg -hide_banner -i renders/film.mp4 -vn -af ebur128=peak=true -f null -
 | 從結尾倒拖到開頭，比較同秒像素 | 使用上一格狀態、隨機順序改變 | `scripts/verify_paper_whale.py` |
 | 拖動對照線，改變機位、音軌再匯出 | 幕後選擇外漏到正式輸出 | `scripts/verify_study.py` |
 | 進指南，切章、試聽，下載企劃 | 錯誤的深連結、失效的範例或時間表 | `scripts/verify_guide.py` |
+| 停用 WebGL，從 103.55 秒開啟 MP4 | 第一次請求失敗、選鏡、字幕時間和劇院切換 | `scripts/verify_screening.py` |
 | 手機橫直向、切到背景再回來 | 按鈕遮擋、字幕顯示、時鐘與起播競態 | `scripts/verify_mobile.py`、`scripts/verify_playback.py` |
 | 高畫質和即時匯出，取消後重試 | 缺音、掉格、跨分頁多錄時間 | `scripts/verify_export.py`、`scripts/verify_render_mp4.py` |
+
+### 不用 WebGL 看全片
+
+直接[從穿海前進入流暢播放](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale?watch=1&t=96)。開啟繁中聲音字幕，檢查「轟然入水」是否落在 01:43.55。裝置有 WebGL 2 時，暫停後按「看這一鏡的幕後」對照畫面。製作同類網站播放檔的指令見[離線算圖指南](../RENDERING.md)。
 
 ### 如果只有更新過的電腦無法載入
 

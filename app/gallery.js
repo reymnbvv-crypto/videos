@@ -289,11 +289,12 @@ export class GalleryController {
       this.observer.observe(card);
 
       card.addEventListener('click', (e) => {
-        if (e.target.closest('.card-star-btn')) return;
+        if (e.target.closest('.card-star-btn, a')) return;
         this.app.navigateToVideo(id);
       });
 
       card.addEventListener('keydown', (e) => {
+        if (e.target !== card) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           this.app.navigateToVideo(id);
@@ -313,7 +314,9 @@ export class GalleryController {
       });
 
       // 懸停微動畫預覽
-      card.addEventListener('mouseenter', () => this._startHoverPreview(card, id));
+      card.addEventListener('mouseenter', () => {
+        if (!card.querySelector('.card-screening:hover')) this._startHoverPreview(card, id);
+      });
       card.addEventListener('mouseleave', () => this._stopHoverPreview(card, id));
     });
   }
@@ -348,6 +351,8 @@ export class GalleryController {
         <div class="card-body">
           <div class="card-head-row">
             <h2 class="card-title">${escapeHtml(v.title)}</h2>
+            ${v.screening?.src ? `<a class="card-screening screening-shortcut" href="#/video/${encodeURIComponent(v.id)}?watch=1"
+              aria-label="流暢播放《${escapeHtml(v.title)}》" title="直接播放 MP4，不需即時算圖"><span aria-hidden="true">▶</span> 流暢播放</a>` : ''}
             <span class="status-badge status-${escapeHtml(status)}">${STATUS_LABELS[status] || status}</span>
           </div>
           <p class="card-desc">${escapeHtml(v.description || v.subtitle || '')}</p>

@@ -4,7 +4,7 @@
  */
 
 import { preloadVideoAssets } from './assets.js';
-import { AudioEngine } from './audio.js?v=20261130-2';
+import { AudioEngine } from './audio.js?v=20261212-7';
 import { createRenderSession } from './render-session.js';
 
 /** 偵測瀏覽器最佳支援的錄製封裝格式（優先 MP4，備援 WebM） */

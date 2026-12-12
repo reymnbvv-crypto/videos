@@ -14,6 +14,7 @@ CodeReel Studio — Antigravity Remote 自動化驗證與視覺自檢工具
 
 import argparse
 import functools
+import hashlib
 import http.server
 import io
 import json
@@ -60,6 +61,46 @@ def start_temp_server(root_dir: Path):
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
     return httpd, port
+
+
+def media_version(files):
+    digest = hashlib.sha256()
+    for path in files:
+        if path.suffix == ".vtt":
+            # Git 在 Windows 上可能取出 CRLF。相同字幕在不同平台應得到同一版號。
+            digest.update(path.read_text(encoding="utf-8").encode("utf-8"))
+            continue
+        with path.open("rb") as source:
+            for block in iter(lambda: source.read(1024 * 1024), b""):
+                digest.update(block)
+    return digest.hexdigest()[:12]
+
+
+def validate_screening(vdir, meta, entry):
+    info = meta.get("screening")
+    if info != entry.get("screening"):
+        raise RuntimeError(f"{vdir.name} 的網站播放檔與影片索引不同步")
+    if info is None:
+        return
+    if (not isinstance(info, dict) or not info.get("src") or info.get("fps") != meta.get("fps")
+            or not all(isinstance(info.get(k), int) and info[k] > 0 for k in ("width", "height", "bytes"))
+            or abs(info["width"] * meta["height"] / meta["width"] - info["height"]) > 1):
+        raise RuntimeError(f"{vdir.name} 的網站播放檔規格不符")
+    paths = []
+    for field in ("src", "captions", "chapters"):
+        if field not in info:
+            continue
+        path = (vdir / info[field]).resolve()
+        if not path.is_relative_to(vdir.resolve()) or not path.is_file():
+            raise RuntimeError(f"{vdir.name} 的播放檔缺少 {field}")
+        if field == "src":
+            if path.suffix != ".mp4" or path.stat().st_size != info["bytes"]:
+                raise RuntimeError(f"{vdir.name} 的網站 MP4 格式或檔案大小有誤")
+        elif path.suffix != ".vtt" or not path.read_text(encoding="utf-8").startswith("WEBVTT\n"):
+            raise RuntimeError(f"{vdir.name} 的播放檔缺少有效的 WebVTT")
+        paths.append(path)
+    if info.get("version") != media_version(paths):
+        raise RuntimeError(f"{vdir.name} 的網站播放檔版號過期，請重跑 scripts/screening_mp4.py")
 
 
 def validate_bgm_library():
@@ -117,6 +158,7 @@ def validate_manifest_and_files(target_video_id=None, bgm_map=None):
             raise RuntimeError(f"{vid}/meta.json 的 id 與 manifest 不一致")
         if "moduleVersion" in meta or "moduleVersion" in entry:
             update_versions(vid, check=True)
+        validate_screening(vdir, meta, entry)
         poster = meta.get("posterSrc")
         if poster != entry.get("posterSrc"):
             raise RuntimeError(f"{vid} 的片庫封面路徑與 meta.json 不一致")

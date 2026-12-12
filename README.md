@@ -8,9 +8,11 @@ CodeReel Studio 以時間軸驅動 Canvas 2D、選用的 Three.js / WebGL 2 圖�
 
 ## 跟著《紙鯨》做一部無配音短片
 
-[觀看《紙鯨》](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale)　·　[十章製作指南](https://reymnbvv-crypto.github.io/videos/#/guide)　·　[五段企劃表](https://reymnbvv-crypto.github.io/videos/#/guide/plan)　·　[三十鏡製作手記 PDF](docs/cinematics/Paper-Whale.pdf)
+[流暢播放《紙鯨》](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale?watch=1)　·　[即時劇院](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale)　·　[十章製作指南](https://reymnbvv-crypto.github.io/videos/#/guide)　·　[五段企劃表](https://reymnbvv-crypto.github.io/videos/#/guide/plan)　·　[三十鏡製作手記 PDF](docs/cinematics/Paper-Whale.pdf)
 
 [![紙鯨與金魚從倒懸的山城下方游過](docs/cinematics/frames/cover.webp)](https://reymnbvv-crypto.github.io/videos/#/guide)
+
+第一次看，建議選「流暢播放」。三分鐘的 720p60 MP4 保留原始電影混音，可切換繁中聲音字幕、選鏡和下載。按「看這一鏡的幕後」能從同一秒進入即時劇院。劇院的「流暢播放」也會記住當前時間。
 
 1. 看[第 18 鏡的機位圖](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale?tab=study&t=103.55&mode=camera)。劇院「幕後」可逐鏡閱讀動作設計、拖曳分鏡對照、切換線框和圖層，再從對應函式看實作。
 2. 在[聲音章](https://reymnbvv-crypto.github.io/videos/#/guide/sound)比較兩版入水，進劇院單聽配樂、環境及動作。一般播放只載入混音。幕後的預覽設定不會寫進匯出檔。
@@ -217,6 +219,7 @@ python3 scripts/verify_render_mp4.py
 # 劇院幕後、製作指南、片庫封面與三分鐘正片的相容性
 python3 scripts/verify_study.py
 python3 scripts/verify_guide.py
+python3 scripts/verify_screening.py
 python3 scripts/verify_paper_whale.py
 
 # 量測全片庫，或用既有長片測試 180 秒原生解析度連續匯出

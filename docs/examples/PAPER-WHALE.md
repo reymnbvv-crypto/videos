@@ -1,6 +1,6 @@
 # 《紙鯨》製作紀錄｜三十個鏡頭如何接成三分鐘
 
-[進入劇院](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale)　·　[圖解與練習](https://reymnbvv-crypto.github.io/videos/#/guide)　·　[導演手冊](../CINEMATIC.md)　·　[離線分鏡手記 PDF](../cinematics/Paper-Whale.pdf)
+[流暢播放](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale?watch=1)　·　[進入劇院](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale)　·　[圖解與練習](https://reymnbvv-crypto.github.io/videos/#/guide)　·　[導演手冊](../CINEMATIC.md)　·　[離線分鏡手記 PDF](../cinematics/Paper-Whale.pdf)
 
 ![紙鯨在倒懸海游過金魚群](../cinematics/frames/cover.webp)
 
@@ -64,12 +64,25 @@
 
 全片共用 [`stage.js`](../../videos/009-paper-whale/stage.js) 管理相機與三維場景。立體紙鯨、街道、金魚、水珠與手繪遠景在不同階段合成。水面以投影遮罩和著色器折射，依最終鏡位設計。可以在幕後觀察真實相機參數與主角網格。自由改動運鏡時，手繪遠景、反射和螢幕空間遮罩也需要跟著校準。
 
+## 對照輸出和原始畫面
+
+這版正片為 1920 × 1080、60 fps，180 秒。第 0 至 10,799 格覆蓋全片。在 [驗證與匯出](../cinematics/QA.md) 的逐格檢查之外，再做三種對照。
+
+| 問題 | 做法 | 本片的結果 |
+| --- | --- | --- |
+| 快速亮暗變化是壞格嗎？ | 將每格縮成 320 × 180，對照相鄰影格的亮度差、鏡次表，再看原尺寸連續畫面 | 第 65.7 秒是纜線掠過機位。最亮的一格在穿海的 103.55 秒。只有最後三格有超過 95% 的取樣亮度低於 8／255，對應片尾淡出。 |
+| 畫面是否對到正確時間？ | 從開頭、片尾與 30 鏡挑出 78 個時間點，對比原生繪製的 PNG 和成片解碼的 RGB | RGB 三個通道的平均絕對誤差為 2.67／255，細節差異最大的是 151.50 秒的雨巷。 |
+| 聲音壓縮後移位了嗎？ | 每鏡選一點，另取 14 個音效及首尾兩點。每點取前後各 0.32 秒，分聲道與未壓縮 WAV 做互相關 | 92 段的相關峰值都在零偏移。AAC 全片 −15.8 LUFS，真峰值 −2.3 dBTP。穿海前後同一組時間窗在完整 MP4 相差 18.2 dB。 |
+
+量測時保留檔名和版本。手記的波形取自 24 位元 WAV，兩個時窗相差 18.1 dB。網站版直接複製三分鐘原生 MP4 的 AAC，不再壓縮音訊。
+
 ## 重製與交付
 
 1. 網站只需靜態 HTTP。播放用的混音與三個分軌已包含於影片目錄。重新製作音樂才需要[樂器取樣與 Python 合成環境](../cinematics/SOUND.md)。
 2. [鏡次表](../../videos/009-paper-whale/shots.js)決定動態分鏡、劇院分鏡及幕後筆記。修改影片目錄內 JS 後先執行 `python3 scripts/version_video.py 009-paper-whale`。
 3. 依[驗證與匯出](../cinematics/QA.md)逐格產生 12 fps 無聲分鏡、60 fps 有聲短樣和 10,800 格成片。`scripts/verify_paper_whale.py` 會檢查舊快取情境、四個 180 秒音檔、三種預覽的跨場倒拖與手機畫幅。
 4. 如果鏡頭構圖有變，調整[圖版索引](../cinematics/guide.json)中的時間，再跑 `python3 scripts/guide_stills.py`。它會從實際模組重畫各章對照圖和片庫封面。可只指定章名，例如 `python3 scripts/guide_stills.py camera vfx`。
-5. 執行 `python3 scripts/verify_guide.py` 和 `python3 scripts/verify_study.py`。核對指南章節和鏡次連結，特別檢查單聽期間另開匯出時仍會取用原有混音。
+5. 從原生 MP4 依[算圖指南](../RENDERING.md)製作網站播放檔，用 `scripts/verify_screening.py` 檢查原生播放器、分段讀取、字幕和劇院跳轉。
+6. 執行 `python3 scripts/verify_guide.py` 和 `python3 scripts/verify_study.py`。核對指南章節和鏡次連結，特別檢查單聽期間另開匯出時仍會取用原有混音。
 
 [前往五秒練習](https://reymnbvv-crypto.github.io/videos/#/guide/modeling)　·　[為自己的原創短片寫企劃](https://reymnbvv-crypto.github.io/videos/#/guide/plan)

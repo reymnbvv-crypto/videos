@@ -4,17 +4,19 @@
 - `README.md`：繁體中文專案說明、快速預覽、GitHub Pages 部署、AI 創作範例與驗證指令。
 - `AGENTS.md` / `docs/DIRECTOR.md` / `docs/VOICEOVER.md` / `docs/BGM.md`：專案最高開發規範、AI 導演創作手冊、人聲配音與原創 BGM 曲庫協作規範。
 - `index.html` / `styles.css`：零建置單頁應用入口與亮暗雙主題設計系統（放映室炭黑／編輯桌紙白）。
-- `app/`：`main.js`（路由 `#/`、`#/bgm`、`#/video/:id`、`#/guide`、`#/lab/orbit` 與狀態持久化）、`gallery.js`（片庫篩選、真實縮圖與懸停預覽、提示詞彈窗）、`bgm-library.js`（純淨 BGM 曲庫試聽頁）、`player.js`（劇院播放器、混音器即時試配／一鍵還原原片 BGM、5 分頁側欄、瀏覽器匯出）、`study.js`（跟著時間前進的鏡次說明、視圖、分軌試聽和來源定位）、`guide.js` 與 `guide.css`（製作指南與企劃練習）。
+- `app/`：`main.js`（路由 `#/`、`#/bgm`、`#/video/:id`、`#/guide`、`#/lab/orbit` 與狀態持久化）、`gallery.js`（片庫篩選、真實縮圖與懸停預覽、提示詞彈窗）、`bgm-library.js`（純淨 BGM 曲庫試聽頁）、`player.js`（劇院播放器、混音器即時試配／一鍵還原原片 BGM、5 分頁側欄、瀏覽器匯出）、`screening.js`（原生 MP4 播放、時間連結和選用聲音字幕）、`study.js`（跟著時間前進的鏡次說明、視圖、分軌試聽和來源定位）、`guide.js` 與 `guide.css`（製作指南與企劃練習）。
 - `docs/CINEMATIC.md`、`docs/cinematics/` 與 `docs/examples/`　十章導演手冊、對照圖、五秒 3D 範例和《紙鯨》30 鏡實例。
 - `engine/`：`core.js`、`themes.js`（6 套美學主題）、`assets.js`（圖片解碼與 CSV/JSON 統一預載）、`components.js`（含 `drawImageFrame`/`drawCalloutPin`/`drawDataTable` 與 6 套預製圖文數據版型）、`audio.js`（三軌混音、曲庫引用、1x 無縫循環＋倍速保調、即時試配／還原原片與母帶保護鏈）、`subtitles.js`、`render-session.js`（狀態與釋放）、`three.js` 與 `glb.js`（選用 3D）、`exporter.js` 與 `export-mp4.js`（瀏覽器匯出）。
 - `library/bgm/`：全站共用固定旋律 BGM 曲庫（`manifest.json` 索引、`scores/*.json` 可編輯多聲部樂譜與 `tracks/*.mp3` 無縫循環母帶；已入庫 5 首原創曲：`maritime-chronicle`、`prism-discovery`、`atelier-breeze`、`apex-overdrive`、`corridor-capers`）。
 - `upload/`：一級外部素材統一收件匣（僅永久保留 `upload/README.md`，素材經取用最佳化移轉後即清空不留存）。
 - `workspace/`：`README.md` 規範與範本；存放製作中影片之專屬臨時工作區 `workspace/<NNN-slug>/`（含 `PLAN.md` 與選配暫存素材），待使用者明確確認完成後刪除並於正式資料夾補上 `README.md`。
-- `scripts/`：`setup_voiceover.sh`、`setup_bgm.sh`、`compose_bgm.py`（FluidSynth＋NumPy 雙引擎離線作曲與外部音樂標準化入庫，含史詩混合交響音色）、`prepare_assets.py`（`upload/` 圖片縮放轉 WebP／數據檔歸檔並自動清除原檔）、`verify*.py`、`tts.py`、`benchmark.py`、`render_mp4.py`（FFmpeg 算圖）、`fixtures/orbit/`（3D 校準場景）。
+- `scripts/`：`setup_voiceover.sh`、`setup_bgm.sh`、`compose_bgm.py`（FluidSynth＋NumPy 雙引擎離線作曲與外部音樂標準化入庫，含史詩混合交響音色）、`prepare_assets.py`（`upload/` 圖片縮放轉 WebP／數據檔歸檔並自動清除原檔）、`verify*.py`、`tts.py`、`benchmark.py`、`render_mp4.py`（FFmpeg 算圖）、`screening_mp4.py` 與 `mp4_tracks.py`（網站版轉檔、原畫質離線章節與字幕封裝）、`fixtures/orbit/`（3D 校準場景）。
 - `videos/`：`manifest.json` 索引、`009-paper-whale`（三分鐘 3D 動畫《紙鯨》，草稿）、`008-dorm-unflushed-life`（16:9 虛構敘事・170.5s `yunxi` 動態敘事人聲＋`corridor-capers`＋17 張連環 AI WebP 插畫・`published` 含正式 `README.md`）、`007-f1-2025-title-race`（9:16 炭黑夜賽・116.4s 無旁白＋`apex-overdrive`＋6 張實選圖＋24 站 CSV 滿版動態追焦總分攀升圖 v2・`published` 含正式 `README.md`）、`006-climate-hygiene`（16:9 暖白雜誌風・274.0s `yunxi` 原聲＋`atelier-breeze`・`published` 含正式 `README.md`）、`005-media-bgm-showcase`（16:9 科普藍・56.5s `yunxi` 原聲＋圖片/CSV/6版型/原創 BGM 新系統校準示範片・`draft` 含正式 `README.md`）、`004-sword-duel`（16:9 暗夜剪影流光・34s 劍決動作片 v2・`published` 含正式 `README.md`）、`003-etops-history`（16:9 航空航圖藍・273.5s `published` 含正式 `README.md`）、`001-quantum-superposition`、`002-deep-work-rule`、`000-studio-welcome`。
 - `.gitignore` / `.nojekyll` / `PROGRESS.md`：忽略 Python 快取及 `renders/` 本機算圖成品、停用 GitHub Pages Jekyll 慢速建置與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
+- **《紙鯨》完整 MP4 和流暢播放**　母帶 1920 × 1080、60 fps、10,800 格。原畫質章節版保留原始影音封包。網站版 1280 × 720、60 fps、86.7 MB，沿用同一條 AAC 音軌。全片 −15.8 LUFS，真峰值 −2.3 dBTP。片庫與劇院可切換至 `?watch=1`，可在無 WebGL 時播放、選鏡、開關字幕、下載和分享指定時間。[製作與驗證指令](docs/RENDERING.md) 可用於後續作品。
+- **劇院高負載播放**　喇叭預覽向 Web Audio 請求 18 ms 緩衝。與雨巷逐格算圖同時測試，兩次背景 30 秒的旁白分別前進 29.994 和 30.029 秒。匯出仍使用獨立時鐘。片庫、劇院、混音、幕後和匯出引用同版音訊模組。圖文影片在瀏覽器空閒時依序準備常用字級。兩次高負載測試中，1,150 ms 停頓後的首格都與旁白對齊。
 - **第六階段里程碑　離線分鏡手記**　[16 頁 PDF](docs/cinematics/Paper-Whale.pdf) 含 30 組同秒圖版、聲音落點、實測穿海波形、展紙與五段練習。已核對 120 個鏡次連結、兩組 QR 碼、字形及按需下載。另從空白片庫依照建模章完成劇院和 5 秒 1080p60 匯出，實際解碼 300 格。
 - **第六階段里程碑　製作指南與導演手冊**　`#/guide` 有十章互動圖版、兩版穿海試聽、可拆解的五秒摺紙示範與可下載企劃。`scripts/verify_guide.py` 驗證幕後連結、30 鏡案例、範例、企劃表、行動裝置和停用 WebGL 的狀況。片庫先顯示預算好的封面，指向時才啟動 3D。全站十部影片及五首曲庫驗證通過。
 - **第六階段里程碑　劇院幕後**　所有影片可複製鏡次提示詞及連結。《紙鯨》30 鏡支援成片、動態分鏡、左右比對、線框、素模和機位，另有 7 層開關、14 個定位點、聲音分軌和原始碼跳轉。`scripts/verify_study.py` 已驗證交錯載入、真實瀏覽器短樣匯出隔離、舊片與觸控操作。
@@ -52,9 +54,9 @@
 - **`008-dorm-unflushed-life`《宿舍拉屎哥的一生》正式結案（完成）**：新增原創幽默懸疑曲《深夜走廊檔案》（`corridor-capers`，35.56s 無縫循環）與 4 組敘事 SFX（`door-knock`／`cctv-beep`／`tension-sting`／`footstep-sneak`）；完成 17 張高一致度校園漫畫×白圓臉表情包 16:9 WebP 插畫歸檔並清空 `upload/`、親聽複檢修正 8 處發音之 `yunxi` 動態敘事旁白（`170.03s`／27 句一致字幕），以及全 8 幕 `video.js`（開頭 JS「宿舍拉屎哥」超大縮入進場、Canvas 精準對位中英雙語紅紙公告、監視器 `REC` 紅框鎖定、三連敲門物理微震與右下角常駐半透明「虛構劇情，請勿當真」水印）；獲使用者確認結案後已刪除臨時工作區 `workspace/008-dorm-unflushed-life/` 並補齊 `videos/008-dorm-unflushed-life/README.md`。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- [ ] **《紙鯨》第四至六階段**　三分鐘正片已在劇院可播。正在逐格輸出並驗證 1080p60，接著完成低負擔播放與影音交付。
+- [ ] **《紙鯨》待驗收**　第四至六階段已完成。等待使用者確認正片畫面、聲音與教學。確認後再轉為 `published`，補上正式影片說明並依規範清理工作區。
 
 ## 4. 活躍文件導航
-- [009-paper-whale《紙鯨》](workspace/009-paper-whale/PLAN.md)　三分鐘正片、幕後拆解與製作指南已上線，完整 MP4 製作中。
+- [009-paper-whale《紙鯨》](workspace/009-paper-whale/PLAN.md)　三分鐘正片、1080p60 匯出、網站播放、幕後拆解與製作指南均已完成，保留工作區供驗收。
 
 

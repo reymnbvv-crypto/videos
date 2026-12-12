@@ -4,7 +4,7 @@
  * 搜尋與情緒篩選、進度條拖曳、循環控制與一鍵複製 meta.json 引用片段。
  */
 
-import { AudioEngine, BGM_PRESETS, loadBgmCatalog } from '../engine/audio.js';
+import { AudioEngine, BGM_PRESETS, loadBgmCatalog } from '../engine/audio.js?v=20261212-7';
 import { clamp, formatDuration } from '../engine/core.js';
 
 function escapeHtml(str) {

@@ -205,7 +205,11 @@ export class AudioEngine {
     if (this.ctx) return this.ctx;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
-    this.ctx = new AudioCtx();
+    // 劇院與即時試聽讓裝置多留一點音訊緩衝。大量 3D 工作可能擠掉短週期的回呼。
+    // 這只影響現場播放，沒有改動播放速率、離線混音或錄製用的時鐘。
+    this.ctx = this.outputToSpeakers && window.AudioContext
+      ? new AudioCtx({ latencyHint: 0.018 })
+      : new AudioCtx();
     this._setupBusGraph(this.ctx);
     return this.ctx;
   }

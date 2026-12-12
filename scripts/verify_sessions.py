@@ -149,6 +149,32 @@ def check_exports(page, url):
     print('高畫質匯出遇編碼器不支援時拒絕降級，初始化失敗、繪製失敗、取消與成功均釋放資源')
 
 
+def check_idle_typography(page, url):
+    # 先攔下閒置工作。重播量字時，要保留畫布內容及字型，切片時則應取消。
+    page.goto(f'{url}/index.html#/bgm', wait_until='domcontentloaded')
+    page.wait_for_selector('#bgm-audition-deck')
+    page.evaluate("""() => {
+        window.deferred = new Map();
+        let id = 0;
+        window.requestIdleCallback = fn => { deferred.set(++id, fn); return id; };
+        window.cancelIdleCallback = id => deferred.delete(id);
+        location.hash = '#/video/005-media-bgm-showcase';
+    }""")
+    page.wait_for_function('window.__CODEREEL_PLAYER__ && deferred.size > 0')
+    assert page.evaluate("""() => {
+        const canvas = document.querySelector('#player-canvas');
+        const ctx = canvas.getContext('2d'), font = ctx.font, before = canvas.toDataURL();
+        const [id, fn] = deferred.entries().next().value;
+        deferred.delete(id);
+        fn();
+        return deferred.size === 1 && canvas.toDataURL() === before && ctx.font === font;
+    }""")
+    page.evaluate("location.hash = '#/bgm'")
+    page.wait_for_selector('#bgm-audition-deck')
+    assert page.evaluate("deferred.size === 0")
+    print('圖文預覽在閒置時準備字型，保留當格內容、繪製狀態並於離開時取消')
+
+
 def main():
     server, port = start_temp_server(REPO_ROOT)
     try:
@@ -161,6 +187,9 @@ def main():
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.on('console', lambda msg: errors.append(msg.text) if msg.type == 'error' else None)
             url = f'http://127.0.0.1:{port}'
+            check_idle_typography(page, url)
+            # 移除上個案例攔截的 idle callback，下一輪才會在新文件載入測試片庫。
+            page.goto('about:blank')
             check_navigation(page, url)
             check_exports(page, url)
             assert not errors, errors
