@@ -8,7 +8,7 @@
 import { fetchWithRetry, importVideoModule, preloadVideoAssets } from '../engine/assets.js?v=20261212-3';
 import { AudioEngine, BGM_PRESETS, loadBgmCatalog, resolveBgmLabel } from '../engine/audio.js?v=20261212-7';
 import { clamp, formatTimecode, resolveVideoDimensions } from '../engine/core.js';
-import { showExportDialog } from './export-dialog.js?v=20261213-7';
+import { showExportDialog } from './export-dialog.js?v=20261213-8';
 import { createRenderSession } from '../engine/render-session.js';
 import { FONT_FAMILIES } from '../engine/components.js';
 import { exportToSRT, getActiveSubtitle } from '../engine/subtitles.js';

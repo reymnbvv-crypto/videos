@@ -12,11 +12,11 @@ from verify import CHROME_PATH, REPO_ROOT, start_temp_server, sync_playwright
 
 # 每格的上半部是影片絕對時間的十位元條碼，下半部留白供核對燒錄字幕。
 # 1.22 秒起的音效在 1.25 秒選段開始時仍在響，3.45 秒的音效落在續算接點之後。
-EXPORT = """async ({stopAt, grids, size, probe, ...options}) => {
+EXPORT = """async ({stopAt, grids, size, probe, renderer, ...options}) => {
     const { exportVideoToFile, exportCheckpoint } = await import('/engine/exporter.js');
     const controller = new AbortController();
     const meta = { id: 'export-test', moduleVersion: '123456abcdef', width: size || 640,
-                   height: (size || 640) * 9 / 16, duration: 6, fps: 60 };
+                   height: (size || 640) * 9 / 16, duration: 6, fps: 60, renderer };
     const log = { times: [], video: [], audio: [], progress: [], releases: 0, disposals: 0 };
     const originals = [];
     const Frame = window.VideoFrame;
@@ -175,9 +175,10 @@ def export(page, folder, cfg, skip=0):
     fps = cfg['fps']
     count = math.ceil((cfg['end'] - cfg['start']) * fps - 1e-9)
     compat = cfg.get('compatibility', False)
+    pixels = compat or cfg.get('renderer') == 'three'
     assert log['filename'].endswith('-compat.mp4') == compat, log['filename']
-    assert log['inputs'] == ['RGBA' if compat else 'canvas'] * (count - skip), log['inputs']
-    assert log['reads'] == ([[*output, True]] * (count - skip) if compat else []), log['reads']
+    assert log['inputs'] == ['RGBA' if pixels else 'canvas'] * (count - skip), log['inputs']
+    assert log['reads'] == ([[*output, compat]] * (count - skip) if pixels else []), log['reads']
     assert all(v.get('hardwareAcceleration') == ('prefer-software' if compat else None)
                for v in log['video']), log['video']
     assert len(log['times']) == count - skip, log['times']
@@ -233,6 +234,19 @@ def run(page, folder):
     check_probe(page)
     check_no_fallback(page)
     assert not downloads
+    # 對照尚未加入 readback 時的簽章，僅停用曾經直接送畫布的 3D 暫存。
+    assert page.evaluate("""async () => {
+        const { planExport, checkpointKey } = await import('/engine/export-settings.js');
+        const codec = { video: { codec: 'avc1.42002a' } };
+        for (const renderer of ['canvas', 'three']) for (const compatibility of [true, false]) {
+            const opts = { meta: { renderer, duration: 3 }, videoModule: {}, resume: true, compatibility };
+            const plan = planExport(opts);
+            const { readback, ...legacy } = plan;
+            const same = await checkpointKey(opts, plan, codec) === await checkpointKey(opts, legacy, codec);
+            if (same !== (renderer !== 'three' || compatibility)) return false;
+        }
+        return true;
+    }""")
 
     # 1.25 - 1.15 的浮點數乘 60 會稍大於 6，尾端不應多出一格。
     export(page, folder, DEFAULT | dict(sampleGrid=1, grids=[], start=1.15, end=1.25, size=1920,
@@ -266,6 +280,14 @@ def run(page, folder):
     jobs = page.evaluate(entries)
     assert len(jobs) == 3 and all(job['frames'] == 60 for job in jobs) and len(downloads) == 8
     print('相容模式讀回 RGBA、軟體編碼偏好、續算隔離與免重算下載均通過')
+    # 3D 預設使用獨立像素，讓瀏覽器自選編碼器。相容模式仍保留軟體編碼偏好。
+    three = pending | dict(renderer='three', fps=60)
+    export(page, folder, three)
+    export(page, folder, three, skip=150)
+    export(page, folder, three | dict(compatibility=True))
+    jobs = page.evaluate(entries)
+    assert len(jobs) == 5 and len(downloads) == 11, jobs
+    print('3D 自動編碼與相容模式 60 fps 逐格讀回、字幕及舊快取隔離通過')
     for job in jobs:
         page.evaluate("key => import('/engine/export-cache.js').then(m => m.clearExportCheckpoint(key))", job['key'])
     assert not page.evaluate(entries)

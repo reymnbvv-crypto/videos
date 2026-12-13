@@ -1,7 +1,7 @@
 /** 劇院的影片匯出面板。試算、下載和預覽各有獨立的場景及生命週期。 */
-import { exportVideoToFile, exportCheckpoint, getSupportedExportFormat } from '../engine/exporter.js?v=20261213-6';
-import { AUDIO_KBPS, exportSize, MAX_RENDER_EDGE, needsFrameEncoding, planExport, sampleGridsFor } from '../engine/export-settings.js?v=20261213-6';
-import { benchmarkExport, readGpuLimits } from '../engine/export-probe.js?v=20261213-6';
+import { exportVideoToFile, exportCheckpoint, getSupportedExportFormat } from '../engine/exporter.js?v=20261213-8';
+import { AUDIO_KBPS, exportSize, MAX_RENDER_EDGE, needsFrameEncoding, planExport, sampleGridsFor } from '../engine/export-settings.js?v=20261213-8';
+import { benchmarkExport, readGpuLimits } from '../engine/export-probe.js?v=20261213-8';
 import { resolveBgmLabel } from '../engine/audio.js?v=20261212-7';
 
 const count = n => n.toLocaleString('zh-TW');
@@ -269,7 +269,8 @@ export function showExportDialog(player) {
       bits.options[0].textContent = opts.bitrate ? '自動' : `自動（${bitrate / 1e6} Mbps）`;
       if (!format) throw new Error('此瀏覽器無法匯出影片。');
       const mode = plan.compatibility ? '逐格讀回像素，優先用軟體編碼。下載後會記住本片的選擇。' :
-        '編碼失敗時停止。若成片出現黑塊，請勾選「相容模式」重試。';
+        (plan.readback ? '逐格讀回像素，自動選擇編碼器。' : '編碼失敗時停止。') +
+        '若出現黑塊，請勾選「相容模式」重試。';
       hint.textContent = (plan.strict ? `逐格 MP4 · 目標 ${bitrate / 1e6} Mbps。${mode}` :
         canEncode ? '優先逐格匯出 MP4，裝置需要時使用即時錄製。' : `將即時錄製 ${format.label}，複雜場景可能掉格。`) +
         '切換分頁會暫停。';

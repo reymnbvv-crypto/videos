@@ -51,9 +51,10 @@ export function planExport({
     throw new RangeError('影片位元率請填 1 到 120 Mbps。');
   if (includeAudio && !AUDIO_KBPS.includes(audioBitrate / 1000))
     throw new RangeError('不支援這個音訊位元率。');
-  // 未啟用時沿用舊版的續算識別碼。相容模式不能重用直接傳送畫布的編碼結果。
+  // 3D 畫布的紋理會在下一格重繪。一般逐格匯出固定先取得私有像素，仍讓瀏覽器挑選編碼器。
   return { width, height, fps, start, end, duration, frameCount, sampleGrid, bitrate: bits, audioBitrate,
     includeAudio, strict, sceneWidth: width * sampleGrid, sceneHeight: height * sampleGrid,
+    readback: meta.renderer === 'three' || compatibility,
     ...(compatibility && { compatibility: true }) };
 }
 
@@ -61,11 +62,13 @@ export function planExport({
 export async function checkpointKey(options, plan, config) {
   const { videoModule, meta, subtitles = [], burnSubtitles = true, subtitleStyle = 'auto' } = options;
   if (!globalThis.crypto?.subtle) throw new Error('請使用 HTTPS 或本機 localhost 以啟用續算。');
+  // 只換掉曾直接送出 3D 畫布的簽章，保留原本 2D 和相容模式的有效進度。
+  const { readback, ...settings } = plan;
   const signature = JSON.stringify({
-    version: 1, meta, base: options.videoBaseUrl, source: options.sourceVersion,
+    version: readback && !plan.compatibility ? 2 : 1, meta, base: options.videoBaseUrl, source: options.sourceVersion,
     setup: String(videoModule.setup), draw: String(videoModule.render),
     captions: burnSubtitles ? [subtitles, subtitleStyle] : null,
-    plan, codec: config.video,
+    plan: settings, codec: config.video,
   });
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(signature));
   return (meta.id || 'codereel-video') + ':' +

@@ -20,7 +20,9 @@ function videoCodecs(width, height, fps, bitrate) {
   return [...avc.filter(fits(blocks)), ...vp9.filter(fits(width * height))].map(row => row[0]);
 }
 
-export async function selectMp4Config({ width, height, fps, bitrate, audioBitrate = 128000, includeAudio, compatibility = false }) {
+export async function selectMp4Config({
+  width, height, fps, bitrate, audioBitrate = 128000, includeAudio, compatibility = false, readback = compatibility,
+}) {
   if (!window.VideoEncoder?.isConfigSupported || typeof VideoFrame === 'undefined') return null;
   let audio = null;
   if (includeAudio) {
@@ -38,12 +40,12 @@ export async function selectMp4Config({ width, height, fps, bitrate, audioBitrat
     const video = { codec, width, height, framerate: fps, bitrate, latencyMode: 'quality' };
     if (compatibility) video.hardwareAcceleration = 'prefer-software';
     if (codec.startsWith('avc')) video.avc = { format: 'avc' };
-    if ((await VideoEncoder.isConfigSupported(video)).supported) return { video, audio, compatibility };
+    if ((await VideoEncoder.isConfigSupported(video)).supported) return { video, audio, compatibility, readback };
   }
   return null;
 }
 
-// 相容模式只讀取完成後製和字幕合成的成片尺寸，避免傳遞 GPU 畫布或共用紋理。
+// 只讀取完成後製和字幕合成的成片尺寸，避免傳遞 GPU 畫布或共用紋理。
 // getImageData 預設回傳 sRGB 的 RGBA。每格使用獨立緩衝區，可轉移時直接交給 VideoFrame。
 function readFrame(ctx, timing) {
   const { width, height } = ctx.canvas;
@@ -97,9 +99,11 @@ export async function encodeMp4(options) {
 async function encode({ canvas, renderAt, config, duration, fps, frameCount, audioBuffer, audioStartSample = 0,
                         signal, onProgress = () => {}, onStatus = () => {}, checkpoint }) {
   const { video, audio, compatibility } = config;
-  const readback = compatibility ? canvas.getContext('2d') : null;
-  if (compatibility && !readback) throw new Error('相容模式無法讀取匯出畫布。');
-  const batchSize = compatibility ? 2 : 8;
+  const readback = config.readback ? canvas.getContext('2d') : null;
+  if (config.readback && !readback) throw new Error('無法讀取匯出畫布。');
+  // 讀回一批像素以 64 MiB 為預算。1080p 維持八格，4K 每批兩格。
+  const maxBatch = readback ? Math.max(1, Math.floor(64 * 1024 ** 2 / (video.width * video.height * 4))) : 8;
+  const batchSize = Math.min(compatibility ? 2 : 8, maxBatch);
   const durationUs = Math.round(duration * 1e6);
   const segmentSize = Math.max(1, Math.round(fps * 2));
   const cachedFrames = checkpoint?.frames ?? 0;
