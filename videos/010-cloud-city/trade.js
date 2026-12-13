@@ -1,8 +1,8 @@
 // 隨船、貨架與港台移動的工人，足底為各自的局部原點。身高約 1.7 公尺。
 import { smoothstep } from '../../engine/core.js';
 import { THREE as T } from '../../engine/three.js';
-import { value } from './masonry.js?v=87780d20f821';
-import { Shop, colors as C } from './architecture.js?v=87780d20f821';
+import { value } from './masonry.js?v=238aebfb186c';
+import { Shop, colors as C } from './architecture.js?v=238aebfb186c';
 
 export function worker(b,x,y,z,yaw,coat=C.scarlet,job=0) {
   const skin=0xb16c42,cloth=0x32333b;
@@ -200,4 +200,94 @@ export function pennants(parent,light,list) {
     geom.computeVertexNormals();geom.computeBoundingSphere();
   }
   flutter(0);return flutter;
+}
+
+// 雲港岸側往返的腳夫。每步前半足底鎖在棧板上，後半以平滑的弧線提起。
+// 在局部空間解膝角，以固定腿長接到腳踝。逆向拖動和超取樣共用相同姿態。
+export function porters(parent,light,fine) {
+  const troupe=new T.Group();troupe.name='埠頭行人';parent.add(troupe);
+  const jobs=[];
+  for(const dir of [-1,1])for(let i=0;i<6;i++){
+    if(!fine&&i%2)continue;
+    const b=new Shop(),bones=[];
+    function part(draw){
+      const start=b.mat.length,pose=new T.Matrix4();
+      draw();bones.push({pose,start,end:b.mat.length});
+      return pose;
+    }
+    const skin=0xa56040,ink=0x242c34;
+    const coat=[C.turquoise,C.chalk,C.scarlet,C.cloud,0x455f78,C.red][(i+dir+1)%6];
+    const pack=(i+dir+1)%3===0;
+    const torso=part(()=>{
+      b.column(6,0,0,0,[[.247,-.127],[.178,.102],[.221,.372],[.189,.45],[.118,.53]],9,coat);
+      b.column(6,0,0,0,[[.218,.023],[.212,.114]],9,C.cypress);
+      b.beamOf(6,[-.151,.456,.091],[.082,.113,.203],.057,pack?C.oiled:C.red);
+      b.column(0,0,.563,.045,[[.079,-.069],[.087,.042],[.119,.088],[.128,.201],[.076,.277]],9,skin);
+      b.column(6,0,.738,-.012,[[.131,-.049],[.145,.03],[.08,.119],[0,.136]],9,ink);
+      if(i%3!==2){
+        b.column(1,0,.759,0,[[.018,-.048],[.345,.004],[.345,.037],[.071,.187],[0,.197]],12,0xc89053);
+      }else{
+        b.column(6,0,.74,0,[[.141,-.027],[.147,.017]],10,C.chalk);
+      }
+      if(pack){
+        b.column(1,0,.047,-.364,[[.173,-.113],[.241,.391],[.253,.422],[.212,.443],[0,.43]],9,C.oiled);
+        for(const q of [0,.357])b.column(6,0,.047,-.364,[[.19+.177*q,q],[.198+.177*q,q+.044]],9,C.black);
+        for(const s of [-1,1])b.beamOf(1,[s*.136,.353,-.36],[s*.183,.478,.059],.065,C.cedar);
+      }
+    });
+    const legs=[-1,1].map(s=>{
+      const thigh=part(()=>b.column(6,0,0,0,[[.088,-.477],[.125,-.041],[.111,.004]],8,ink));
+      const calf=part(()=>{
+        b.column(6,0,0,0,[[.061,-.441],[.092,-.184],[.088,.031]],8,ink);
+        b.column(6,0,0,0,[[.069,-.395],[.088,-.222]],8,C.cypress);
+      });
+      const foot=part(()=>{
+        b.block(1,0,-.043,.049,.162,.094,.282,C.soot,.141,.252);
+        b.block(6,0,.01,0,.134,.087,.146,C.soot);
+      });
+      const sleeve=part(()=>{
+        b.beamOf(6,[0,0,0],[s*.059,-.318,.011],.167,coat);
+        b.beamOf(6,[s*.059,-.318,.011],[s*.074,-.55,.147],.139,coat);
+        b.block(0,s*.074,-.567,.162,.102,.142,.125,skin);
+      });
+      return {s,thigh,calf,foot,sleeve};
+    });
+    const m=b.mesh(light.solid),g=m.geometry,p=g.attributes.position,n=g.attributes.normal;
+    m.name='岸上腳夫';troupe.add(m);
+    p.setUsage(T.DynamicDrawUsage);n.setUsage(T.DynamicDrawUsage);
+    const normal=n.array.slice(),v=new T.Vector3();
+    g.boundingSphere.set(new T.Vector3(0,.94,0),1.24);
+    const speed=1.049+.071*Math.sin(6.178+2.685*i+dir);
+    const z0=-1374+21.166*i+(dir>0?0:9.41)+2.473*Math.sin(i*3.846);
+    const rate=.921+.038*Math.cos(1.67*i+dir);
+    const stride=speed/rate;
+    m.rotation.y=dir>0?0:Math.PI;
+    m.position.set(dir>0?303.561:305.292,.091+282,z0);
+    jobs.push(t=>{
+      const phase=rate*t+.236*i+.29*dir;
+      const bob=Math.sin(2*Math.PI*phase);
+      const y=.861-.024*Math.cos(4*Math.PI*(phase-.036));
+      m.position.z=z0+dir*speed*(t-27);
+      torso.makeRotationX((pack?.131:.052)+.012*Math.cos(4*Math.PI*phase))
+           .setPosition(.032*bob,y,0);
+      for(const {s,thigh,calf,foot,sleeve} of legs){
+        const cycle=phase+(s===1?.5:0),u=cycle-Math.floor(cycle);
+        const z=stride*(.286-u+smoothstep(.572,1,u));
+        const lift=.149*Math.sin(Math.PI*Math.max(0,(u-.572)/.428))**2;
+        const down=y-.09-lift,alpha=Math.acos(Math.min(1,Math.hypot(down,z)/.886));
+        const tilt=-Math.atan2(z,down),a=tilt-alpha;
+        const x=.122*s;
+        thigh.makeRotationX(a).setPosition(x,y,0);
+        calf.makeRotationX(tilt+alpha).setPosition(x,y-.443*Math.cos(a),-.443*Math.sin(a));
+        foot.makeTranslation(x,.09+lift,z);
+        sleeve.makeRotationX(.347*Math.cos(2*Math.PI*u-.258)).setPosition(.182*s,.419,0).premultiply(torso);
+      }
+      for(const {pose,start,end} of bones)for(let j=start;j<end;j++){
+        v.fromArray(b.xyz,j*3).applyMatrix4(pose);p.setXYZ(j,v.x,v.y,v.z);
+        v.fromArray(normal,j*3).transformDirection(pose);n.setXYZ(j,v.x,v.y,v.z);
+      }
+      p.needsUpdate=n.needsUpdate=true;
+    });
+  }
+  return t=>{for(const animate of jobs)animate(t)};
 }

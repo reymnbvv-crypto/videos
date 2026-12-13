@@ -10,6 +10,8 @@ CHECK = """async ()=>{
  const {THREE:T}=await import('./engine/three.js');
  const {layer,advance,light,water}=window.valley;
  const {scene,camera}=layer;
+ const {quayCheck}=await import('./scripts/quay_clearance.js');
+ const quay=quayCheck(window.valley);
  const groups=[],bounds=new WeakMap(),pt=new T.Vector3(),itemMatrix=new T.Matrix4();
  const matrix=new T.Matrix4(),inverse=new T.Matrix4(),local=new T.Vector3();
  const v=new T.Vector3(),triangle=new T.Triangle();
@@ -95,6 +97,7 @@ CHECK = """async ()=>{
    const t=frame/fps;
    advance(t);
    scene.updateMatrixWorld(true);
+   quay.sample(frame);
    for(const person of crew)person.sample(t);
    banner();
    let pos=camera.position;
@@ -159,7 +162,7 @@ CHECK = """async ()=>{
      }
    }
  }
- return {table,checks,min,flags,habitat,groups:groups.length,signals:crew.map(c=>c.record)}
+ return {table,checks,min,flags,habitat,quay:quay.result(),groups:groups.length,signals:crew.map(c=>c.record)}
 }"""
 
 
@@ -207,6 +210,9 @@ async def verify(gl):
         raise ValueError(f"檢查索道 {trams}")
     print(f"雙線索道 {trams['sections']} 段掃掠盒無交集，交會吊點距離 {trams['gap']:.2f} m，"
           f"第 19 至 24 秒東西向車廂中心入鏡 {trams['visible'][1]} / {trams['visible'][0]} 格")
+    quay = report['quay']
+    print(f"港區交接時台車移動中貨盤至少淨空 {quay['clearance']:.2f} m，"
+          f"行人 {quay['steps']} 次著地，踩實後每格位移至多 {quay['slip']*1000:.3f} mm")
     flags = report['flags']
     if not .96 < flags['min'] <= 1 <= flags['max'] < 1.04:
         raise ValueError(f"檢查垂幡的布面伸縮 {flags}")
