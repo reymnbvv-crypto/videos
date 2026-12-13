@@ -5,7 +5,7 @@
 
 import { preloadVideoAssets } from './assets.js';
 import { AudioEngine } from './audio.js?v=20261212-7';
-import { checkpointKey, planExport } from './export-settings.js?v=20261213-3';
+import { checkpointKey, planExport } from './export-settings.js?v=20261213-6';
 import { createRenderSession } from './render-session.js';
 
 /** 偵測瀏覽器最佳支援的錄製封裝格式（優先 MP4，備援 WebM） */
@@ -78,7 +78,7 @@ function mixSettings({ includeAudio = true, bgmOverrideConfig, volumes }) {
 /** 先詢問同一套編碼器，讓劇院可在正式建立場景之前顯示續算進度。 */
 export async function exportCheckpoint(options) {
   const plan = planExport(options);
-  const { selectMp4Config } = await import('./export-mp4.js?v=20261213-3');
+  const { selectMp4Config } = await import('./export-mp4.js?v=20261213-6');
   const config = await selectMp4Config(plan);
   if (!config) throw new Error('此裝置無法逐格編碼所選規格。請調低解析度、影格率或位元率。');
   const key = await checkpointKey(options, plan, config);
@@ -112,6 +112,7 @@ export async function exportCheckpoint(options) {
  * @param {object} [options.volumes] 各軌音量
  * @param {object} [options.bgmOverrideConfig] 試配的 BGM
  * @param {boolean} [options.resume=false] 啟用本機影像分段快取
+ * @param {boolean} [options.compatibility=false] 逐格讀回像素並優先使用軟體編碼
  * @param {*} [options.sourceVersion] 識別相依素材和程式版本的可序列化資料
  * @param {function} [options.onProgress] 接收進度比例、已完成秒數、選段秒數和階段名稱
  * @param {function} [options.onStatus] 接收狀態說明
@@ -132,7 +133,7 @@ export async function exportVideoToFile(options) {
   onStatus('正在確認編碼規格…');
   let config, encodeMp4, key;
   if (format.frameBased) {
-    const encoder = await import('./export-mp4.js?v=20261213-3');
+    const encoder = await import('./export-mp4.js?v=20261213-6');
     config = await encoder.selectMp4Config(plan);
     encodeMp4 = encoder.encodeMp4;
     if (!config) format = getRecordingFormat();
@@ -154,7 +155,7 @@ export async function exportVideoToFile(options) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', plan.compatibility ? { willReadFrequently: true } : undefined);
   if (!ctx) throw new Error('無法建立匯出畫布，請降低解析度。');
   let session;
   try {
@@ -211,7 +212,7 @@ export async function exportVideoToFile(options) {
     checkCancellation(signal);
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
     const suffix = start || end !== meta.duration ? `-${start}-${end}s` : '';
-    const filename = `${meta.id || 'codereel-video'}${suffix}.${ext}`;
+    const filename = `${meta.id || 'codereel-video'}${suffix}${plan.compatibility ? '-compat' : ''}.${ext}`;
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

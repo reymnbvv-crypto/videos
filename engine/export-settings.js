@@ -13,16 +13,16 @@ export function sampleGridsFor(videoModule) {
 
 export function needsFrameEncoding({
   meta, sampleGrid = 1, scale = 1, start = 0, end = meta.duration, fps = meta.fps ?? 60,
-  bitrate, resume = false, includeAudio = true, audioBitrate = 128000,
+  bitrate, resume = false, includeAudio = true, audioBitrate = 128000, compatibility = false,
 }) {
-  return sampleGrid > 1 || resume || scale > 1 || start > 0 || end !== meta.duration ||
+  return compatibility || sampleGrid > 1 || resume || scale > 1 || start > 0 || end !== meta.duration ||
     fps !== (meta.fps ?? 60) || bitrate != null || (includeAudio && audioBitrate !== 128000);
 }
 
 export function planExport({
   meta, videoModule, scale = 1, fps = meta.fps ?? 60, quality = 'standard',
   sampleGrid = 1, start = 0, end = meta.duration, bitrate, audioBitrate = 128000,
-  includeAudio = true, resume = false,
+  includeAudio = true, resume = false, compatibility = false,
 }) {
   const { width, height } = exportSize(meta, scale);
   if (![scale, width, height].every(n => Number.isFinite(n) && n > 0))
@@ -43,7 +43,7 @@ export function planExport({
       || (includeAudio && Math.round(duration * 48000) < 1))
     throw new RangeError('選段太短，請調整起點或終點。');
   const strict = quality === 'high' || needsFrameEncoding({
-    meta, sampleGrid, scale, start, end, fps, bitrate, resume, includeAudio, audioBitrate,
+    meta, sampleGrid, scale, start, end, fps, bitrate, resume, includeAudio, audioBitrate, compatibility,
   });
   const mbps = scale > 1.5 ? 80 : scale > 1 ? 35 : scale >= 1 ? 20 : 10;
   const bits = bitrate ?? (strict ? mbps * 1e6 : scale >= 1 ? 8000000 : 4500000);
@@ -51,8 +51,10 @@ export function planExport({
     throw new RangeError('影片位元率請填 1 到 120 Mbps。');
   if (includeAudio && !AUDIO_KBPS.includes(audioBitrate / 1000))
     throw new RangeError('不支援這個音訊位元率。');
+  // 未啟用時沿用舊版的續算識別碼。相容模式不能重用直接傳送畫布的編碼結果。
   return { width, height, fps, start, end, duration, frameCount, sampleGrid, bitrate: bits, audioBitrate,
-    includeAudio, strict, sceneWidth: width * sampleGrid, sceneHeight: height * sampleGrid };
+    includeAudio, strict, sceneWidth: width * sampleGrid, sceneHeight: height * sampleGrid,
+    ...(compatibility && { compatibility: true }) };
 }
 
 // 只重用完全相同的影像。混音每次都重新排程，不把聲音素材寫進瀏覽器快取。

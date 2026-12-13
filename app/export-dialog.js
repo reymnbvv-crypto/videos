@@ -1,7 +1,7 @@
 /** 劇院的影片匯出面板。試算、下載和預覽各有獨立的場景及生命週期。 */
-import { exportVideoToFile, exportCheckpoint, getSupportedExportFormat } from '../engine/exporter.js?v=20261213-3';
-import { AUDIO_KBPS, exportSize, MAX_RENDER_EDGE, needsFrameEncoding, planExport, sampleGridsFor } from '../engine/export-settings.js?v=20261213-3';
-import { benchmarkExport, readGpuLimits } from '../engine/export-probe.js?v=20261213-3';
+import { exportVideoToFile, exportCheckpoint, getSupportedExportFormat } from '../engine/exporter.js?v=20261213-6';
+import { AUDIO_KBPS, exportSize, MAX_RENDER_EDGE, needsFrameEncoding, planExport, sampleGridsFor } from '../engine/export-settings.js?v=20261213-6';
+import { benchmarkExport, readGpuLimits } from '../engine/export-probe.js?v=20261213-6';
 import { resolveBgmLabel } from '../engine/audio.js?v=20261212-7';
 
 const count = n => n.toLocaleString('zh-TW');
@@ -76,6 +76,7 @@ function template(meta, grids, subtitles, overridden) {
           ${check('audio','包含音訊混音',true)}
           ${check('subtitles','燒錄字幕',subtitles)}
           ${check('resume','分段續算',false)}
+          ${check('compat','相容模式',false)}
         </div>
         ${overridden ? `<div class="export-bgm-note">${check('use-override-bgm','匯出時採用目前試配中的 BGM',true)}<small></small></div>` : ''}
         <div id="export-cache-note" class="hidden"><span></span>
@@ -119,6 +120,8 @@ export function showExportDialog(player) {
   const scale = get('scale-select'), grid = get('grid-select'), quality = get('quality-select');
   const fps = get('fps-select'), bits = get('bitrate-select'), rate = get('audio-rate-select');
   const sound = get('audio-check'), burn = get('subtitles-check'), resume = get('resume-check');
+  const compat = get('compat-check');
+  compat.parentElement.title = '匯出後出現黑塊或閃爍時，可先勾選並試匯幾秒。';
   const start = get('start'), end = get('end'), custom = get('custom-mbps');
   const download = get('start-btn'), test = get('test-btn'), cancel = get('cancel-btn');
   const cache = get('cache-note'), clear = get('clear-cache');
@@ -176,7 +179,7 @@ export function showExportDialog(player) {
       scale: +scale.value, quality: quality.value, sampleGrid: +grid.value,
       fps: +fps.value, start: start.valueAsNumber, end: end.valueAsNumber,
       bitrate: bits.value === 'auto' ? undefined : Math.round((bits.value === 'custom' ? custom.valueAsNumber : +bits.value) * 1e6),
-      audioBitrate: +rate.value * 1000, includeAudio: sound.checked, resume: resume.checked,
+      audioBitrate: +rate.value * 1000, includeAudio: sound.checked, resume: resume.checked, compatibility: compat.checked,
       burnSubtitles: burn.checked, subtitleStyle: player.subtitleMode === 'off' ? 'auto' : player.subtitleMode,
       bgmOverrideConfig: get('use-override-bgm-check')?.checked ? audio.getActiveBgmConfig() : null,
       volumes: { ...audio.volumes },
@@ -225,6 +228,7 @@ export function showExportDialog(player) {
     rate.disabled = !canEncode || !sound.checked;
     burn.disabled = !subtitles.length;
     resume.disabled = !canResume;
+    compat.disabled = !canEncode;
     get('custom').classList.toggle('hidden', bits.value !== 'custom');
     if (override) body.querySelector('.export-bgm-note').classList.toggle('hidden', !sound.checked);
     cache.classList.toggle('hidden', !resume.checked);
@@ -239,7 +243,7 @@ export function showExportDialog(player) {
     quality.options[0].disabled = requiresMp4;
     quality.disabled = !canEncode;
     const signature = JSON.stringify([opts.scale, opts.start, opts.end, opts.fps, opts.bitrate, opts.includeAudio,
-      opts.audioBitrate, opts.burnSubtitles, opts.quality]);
+      opts.audioBitrate, opts.burnSubtitles, opts.quality, opts.compatibility]);
     if (lastTest !== signature) {
       results.replaceChildren();
       get('probe-note').textContent = defaultHint;
@@ -260,7 +264,8 @@ export function showExportDialog(player) {
       get('bytes').textContent = mb >= 1000 ? `約 ${(mb / 1000).toFixed(2)} GB` : `約 ${+mb.toPrecision(3)} MB`;
       bits.options[0].textContent = opts.bitrate ? '自動' : `自動（${bitrate / 1e6} Mbps）`;
       if (!format) throw new Error('此瀏覽器無法匯出影片。');
-      hint.textContent = (plan.strict ? `逐格 MP4 · 目標 ${bitrate / 1e6} Mbps，編碼失敗時停止。` :
+      const mode = plan.compatibility ? '逐格讀回像素，優先用軟體編碼，可能較慢。' : '編碼失敗時停止。';
+      hint.textContent = (plan.strict ? `逐格 MP4 · 目標 ${bitrate / 1e6} Mbps。${mode}` :
         canEncode ? '優先逐格匯出 MP4，裝置需要時使用即時錄製。' : `將即時錄製 ${format.label}，複雜場景可能掉格。`) +
         '切換分頁會暫停。';
       if (resume.checked) cacheTimer = setTimeout(() => checkCache(opts, revision), 200);

@@ -19,6 +19,24 @@ EXPORT = """async ({stopAt, grids, size, probe, ...options}) => {
                    height: (size || 640) * 9 / 16, duration: 6, fps: 60 };
     const log = { times: [], video: [], audio: [], progress: [], releases: 0, disposals: 0 };
     const originals = [];
+    const Frame = window.VideoFrame;
+    const proto = CanvasRenderingContext2D.prototype;
+    const read = proto.getImageData;
+    log.reads = [];
+    log.inputs = [];
+    originals.push(() => { window.VideoFrame = Frame; proto.getImageData = read; });
+    proto.getImageData = function(x, y, width, height, ...rest) {
+        log.reads.push([width, height, this.getContextAttributes().willReadFrequently]);
+        return read.call(this, x, y, width, height, ...rest);
+    };
+    window.VideoFrame = new Proxy(Frame, {
+        construct(target, [data, init]) {
+            log.inputs.push(data instanceof HTMLCanvasElement ? 'canvas' :
+                ArrayBuffer.isView(data) && data.byteLength === init.codedWidth * init.codedHeight * 4
+                    ? init.format : 'unknown');
+            return new target(data, init);
+        },
+    });
     // 記錄瀏覽器實際收到的參數。編碼與封裝仍由正式 WebCodecs 路徑執行。
     for (const [type, list] of [[VideoEncoder, log.video], [AudioEncoder, log.audio]]) {
         const configure = type.prototype.configure;
@@ -156,6 +174,12 @@ def export(page, folder, cfg, skip=0):
     assert log['progress'][-1] == 1 and log['progress'] == sorted(log['progress']), log['progress']
     fps = cfg['fps']
     count = math.ceil((cfg['end'] - cfg['start']) * fps - 1e-9)
+    compat = cfg.get('compatibility', False)
+    assert log['filename'].endswith('-compat.mp4') == compat, log['filename']
+    assert log['inputs'] == ['RGBA' if compat else 'canvas'] * (count - skip), log['inputs']
+    assert log['reads'] == ([[*output, True]] * (count - skip) if compat else []), log['reads']
+    assert all(v.get('hardwareAcceleration') == ('prefer-software' if compat else None)
+               for v in log['video']), log['video']
     assert len(log['times']) == count - skip, log['times']
     for i, t in enumerate(log['times'], skip):
         assert abs(t - (cfg['start'] + i / fps)) < 1e-9 and t < cfg['end'], (i, t)
@@ -173,6 +197,9 @@ def check_probe(page):
     assert [r['grid'] for r in log['rows']] == settings['probe'], log
     assert log['rows'][2].get('error') and log['disposals'] == log['releases'] == 3, log
     assert not log['video'] and not log['audio'] and len(log['times']) == 15, log
+    assert log['reads'] == [[1, 1, False]] * 15, log['reads']
+    compat = page.evaluate(EXPORT, settings | dict(compatibility=True, probe=[2]))
+    assert compat['reads'] == [[640, 360, True]] * 5 and not compat['video'], compat
     for row in (log['rows'][0], log['rows'][1], log['rows'][3]):
         assert row['frames'] == 4 and row['fps'] > 0 and row['seconds'] > 0, row
     for t in log['times']:
@@ -186,7 +213,7 @@ def check_probe(page):
 def check_no_fallback(page):
     # 即時錄製無法保證選段首尾的聲畫時間，進階設定不可退回 MediaRecorder。
     page.evaluate('VideoEncoder.isConfigSupported = async () => ({ supported: false }); void 0')
-    for cfg in [dict(start=1.25), dict(end=2.5), dict(resume=True), dict(sampleGrid=3),
+    for cfg in [dict(start=1.25), dict(end=2.5), dict(resume=True), dict(sampleGrid=3), dict(compatibility=True),
                 dict(scale=2), dict(fps=30), dict(bitrate=8_000_000), dict(audioBitrate=192_000)]:
         log = page.evaluate(EXPORT, dict(quality='standard') | cfg)
         assert 'error' in log and 'session' not in log, (cfg, log)
@@ -231,6 +258,14 @@ def run(page, folder):
     export(page, folder, pending, skip=60)
     jobs = page.evaluate(entries)
     assert len(jobs) == 2 and all(job['frames'] == 60 for job in jobs) and len(downloads) == 6
+    # 同一組解析度、取樣及時間，改成相容模式應讀回全部像素，不能重用原有編碼。
+    compat = pending | dict(compatibility=True)
+    export(page, folder, compat)
+    page.reload()
+    export(page, folder, compat, skip=60)
+    jobs = page.evaluate(entries)
+    assert len(jobs) == 3 and all(job['frames'] == 60 for job in jobs) and len(downloads) == 8
+    print('相容模式讀回 RGBA、軟體編碼偏好、續算隔離與免重算下載均通過')
     for job in jobs:
         page.evaluate("key => import('/engine/export-cache.js').then(m => m.clearExportCheckpoint(key))", job['key'])
     assert not page.evaluate(entries)

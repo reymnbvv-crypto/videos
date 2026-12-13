@@ -1,6 +1,6 @@
 /** 劇院的匯出前試算。僅借用已解碼的素材，畫布與場景均由每輪試算獨立持有。 */
 import { preloadVideoAssets } from './assets.js';
-import { MAX_RENDER_EDGE, sampleGridsFor } from './export-settings.js?v=20261213-3';
+import { MAX_RENDER_EDGE, sampleGridsFor } from './export-settings.js?v=20261213-6';
 import { createRenderSession } from './render-session.js';
 
 /** 可借用預覽的 context 查詢上限。瀏覽器可能隱藏顯示卡名稱，不能由此推斷硬體編碼。 */
@@ -74,8 +74,8 @@ async function measureGrid({ videoModule, env, plan, times, grid, style, signal,
   try {
     canvas.width = width;
     canvas.height = height;
-    // 主動保留一般匯出的合成路徑，避免瀏覽器因連續讀取像素自動轉用 CPU。
-    const ctx = canvas.getContext('2d', { willReadFrequently: false });
+    // 相容模式和正式輸出一樣讀回整格，其他模式只同步一個像素。
+    const ctx = canvas.getContext('2d', { willReadFrequently: !!plan.compatibility });
     if (!ctx) throw new Error('無法建立輸出畫布，請降低解析度。');
     session = await createRenderSession(videoModule, { ...env, sampleGrid: grid === 1 ? undefined : grid }, {
       purpose: 'export', quality: 'high', width, height, signal,
@@ -84,7 +84,8 @@ async function measureGrid({ videoModule, env, plan, times, grid, style, signal,
     function paint(t) {
       session.paint(ctx, t, style);
       // 強制完成合成。僅量測提交繪圖指令的時間會嚴重低估實際成本。
-      ctx.getImageData(width >> 1, height >> 1, 1, 1);
+      if (plan.compatibility) ctx.getImageData(0, 0, width, height);
+      else ctx.getImageData(width >> 1, height >> 1, 1, 1);
       if (ctx.isContextLost?.() || (gl && (gl.isContextLost() || gl.getError() !== gl.NO_ERROR))) {
         throw new Error('繪圖資源不足或畫布已中斷，請降低倍率或解析度。');
       }
@@ -124,7 +125,7 @@ export async function benchmarkExport({
   const allowed = sampleGridsFor(videoModule);
   const times = sampleTimes(plan, videoModule.chapters ?? [], meta.posterTime);
   const style = burnSubtitles ? subtitleStyle : 'off';
-  const { selectMp4Config } = await import('./export-mp4.js?v=20261213-3');
+  const { selectMp4Config } = await import('./export-mp4.js?v=20261213-6');
   const config = await selectMp4Config(plan);
   signal?.throwIfAborted();
   if (plan.strict && !config) throw new Error('此裝置無法逐格編碼所選規格。請調低解析度、影格率或位元率。');

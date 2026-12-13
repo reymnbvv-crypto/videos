@@ -20,7 +20,7 @@ function videoCodecs(width, height, fps, bitrate) {
   return [...avc.filter(fits(blocks)), ...vp9.filter(fits(width * height))].map(row => row[0]);
 }
 
-export async function selectMp4Config({ width, height, fps, bitrate, audioBitrate = 128000, includeAudio }) {
+export async function selectMp4Config({ width, height, fps, bitrate, audioBitrate = 128000, includeAudio, compatibility = false }) {
   if (!window.VideoEncoder?.isConfigSupported || typeof VideoFrame === 'undefined') return null;
   let audio = null;
   if (includeAudio) {
@@ -36,10 +36,24 @@ export async function selectMp4Config({ width, height, fps, bitrate, audioBitrat
   }
   for (const codec of videoCodecs(width, height, fps, bitrate)) {
     const video = { codec, width, height, framerate: fps, bitrate, latencyMode: 'quality' };
+    if (compatibility) video.hardwareAcceleration = 'prefer-software';
     if (codec.startsWith('avc')) video.avc = { format: 'avc' };
-    if ((await VideoEncoder.isConfigSupported(video)).supported) return { video, audio };
+    if ((await VideoEncoder.isConfigSupported(video)).supported) return { video, audio, compatibility };
   }
   return null;
+}
+
+// 相容模式只讀取完成後製和字幕合成的成片尺寸，避免傳遞 GPU 畫布或共用紋理。
+// getImageData 預設回傳 sRGB 的 RGBA。每格使用獨立緩衝區，可轉移時直接交給 VideoFrame。
+function readFrame(ctx, timing) {
+  const { width, height } = ctx.canvas;
+  const { data } = ctx.getImageData(0, 0, width, height);
+  if (ctx.isContextLost?.()) throw new Error('讀取畫面時畫布已中斷，請降低解析度或超採樣倍率。');
+  return new VideoFrame(data, {
+    ...timing, format: 'RGBA', codedWidth: width, codedHeight: height,
+    colorSpace: { primaries: 'bt709', transfer: 'iec61966-2-1', matrix: 'rgb', fullRange: true },
+    transfer: [data.buffer],
+  });
 }
 
 function waitForVisiblePage(signal, onStatus) {
@@ -82,7 +96,10 @@ export async function encodeMp4(options) {
 
 async function encode({ canvas, renderAt, config, duration, fps, frameCount, audioBuffer, audioStartSample = 0,
                         signal, onProgress = () => {}, onStatus = () => {}, checkpoint }) {
-  const { video, audio } = config;
+  const { video, audio, compatibility } = config;
+  const readback = compatibility ? canvas.getContext('2d') : null;
+  if (compatibility && !readback) throw new Error('相容模式無法讀取匯出畫布。');
+  const batchSize = compatibility ? 2 : 8;
   const durationUs = Math.round(duration * 1e6);
   const segmentSize = Math.max(1, Math.round(fps * 2));
   const cachedFrames = checkpoint?.frames ?? 0;
@@ -204,14 +221,15 @@ async function encode({ canvas, renderAt, config, duration, fps, frameCount, aud
         addVideo(cached[i % segmentSize]);
       } else {
         renderAt(i / fps);
-        const frame = new VideoFrame(canvas, { timestamp, duration: end - timestamp });
+        const timing = { timestamp, duration: end - timestamp };
+        const frame = readback ? readFrame(readback, timing) : new VideoFrame(canvas, timing);
         try {
           videoEncoder.encode(frame, { keyFrame });
         } finally { frame.close(); }
       }
 
       const lastInSegment = (i + 1) % segmentSize === 0 || i + 1 === frameCount;
-      if ((i + 1) % 8 !== 0 && !lastInSegment && performance.now() - lastReport < 750) continue;
+      if ((i + 1) % batchSize !== 0 && !lastInSegment && performance.now() - lastReport < 750) continue;
       if (audio) {
         const limit = Math.min(audioBuffer.length - audioStartSample, Math.round(end * audio.sampleRate / 1e6));
         while (audioOffset < limit) {

@@ -34,6 +34,9 @@ def cloud(browser, base, out, full):
     scale = '#export-scale-select'
     download = page.locator('#export-start-btn')
     assert page.input_value('#export-quality-select') == 'high'
+    assert not page.is_checked('#export-compat-check')
+    page.check('#export-compat-check')
+    assert '軟體編碼' in page.inner_text('#export-format-hint')
     assert page.input_value(grid) == '1'
     assert page.inner_text('#export-frame-count').endswith('3,240 格')
     for n in [2,3,4]:
@@ -54,6 +57,7 @@ def cloud(browser, base, out, full):
     assert download.is_disabled()
     page.click('#export-range-all')
     page.click('#export-reset')
+    assert not page.is_checked('#export-compat-check')
     select(grid, '4')
     select('#export-audio-rate-select','320')
     select('#export-bitrate-select','35')
@@ -135,6 +139,8 @@ def controls(browser, base, out):
     page.wait_for_selector('.export-result')
     assert 'fps' in page.inner_text('#export-results')
     page.wait_for_function("!document.getElementById('export-start-btn').disabled")
+    page.check('#export-compat-check')
+    assert not page.locator('.export-result').count()
     page.locator('#export-modal .modal-card').screenshot(path=out/'light.png')
     assert page.evaluate('p.currentTime === 3 && !p.isPlaying')
     page.check('#export-resume-check')
@@ -159,9 +165,16 @@ def controls(browser, base, out):
     assert '配樂或音量已變更' in page.inner_text('#export-cache-note')
     assert page.input_value('#export-start')=='3' and page.input_value('#export-end')=='5.5'
     assert page.input_value('#export-fps-select')=='24' and page.input_value('#export-custom-mbps')=='7.5'
+    assert page.is_checked('#export-compat-check')
+    page.uncheck('#export-compat-check')
+    page.wait_for_function("document.getElementById('export-cache-note').textContent.includes('其他設定')")
+    assert '開始' in page.inner_text('#export-start-btn')
+    page.check('#export-compat-check')
+    page.wait_for_function("document.getElementById('export-start-btn').textContent.includes('繼續')")
     with page.expect_download() as download:
         page.click('#export-start-btn')
     page.wait_for_selector('#export-modal', state='hidden')
+    assert download.value.suggested_filename.endswith('-compat.mp4')
     film=out/'resume.mp4'
     download.value.save_as(film)
     stats=dict(duration=2.5,scale=.667,bytes=film.stat().st_size,frameBased=True)
@@ -178,14 +191,14 @@ def controls(browser, base, out):
     page.wait_for_selector('#export-modal', state='hidden')
     assert not page.locator('#export-modal-body > *').count()
     assert not errors, errors
-    print('亮色面板、試算、選段、位元率、音軌、停止及重新載入續算 48 → 60 格通過', flush=True)
+    print('亮色面板、試算、選段、位元率、音軌、相容模式、停止及重新載入續算 48 → 60 格通過', flush=True)
     page.close()
     page, errors = setup(browser)
     page.add_init_script("Object.defineProperty(window, 'VideoEncoder', {value:undefined})")
     visit(page, url)
     page.click('#open-export-btn')
     for selector in ('#export-fps-select','#export-grid-select','#export-start','#export-range-here',
-                     '#export-audio-rate-select','#export-bitrate-select','#export-resume-check'):
+                     '#export-audio-rate-select','#export-bitrate-select','#export-resume-check','#export-compat-check'):
         assert page.is_disabled(selector), selector
     assert page.is_enabled('#export-start-btn')
     page.keyboard.press('Escape')
