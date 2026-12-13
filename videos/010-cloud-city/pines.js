@@ -1,11 +1,11 @@
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { fbm,noise } from './erosion.js?v=aa02f4a548d6';
-import { air } from './daylight.js?v=aa02f4a548d6';
-import { routePoint } from './flight.js?v=aa02f4a548d6';
-import { roomForTree } from './karst.js?v=aa02f4a548d6';
-import { tide } from './layout.js?v=aa02f4a548d6';
-import { Block } from './masonry.js?v=aa02f4a548d6';
+import { fbm,noise } from './erosion.js?v=b26cc527a80b';
+import { air } from './daylight.js?v=b26cc527a80b';
+import { routePoint } from './flight.js?v=b26cc527a80b';
+import { roomForTree } from './karst.js?v=b26cc527a80b';
+import { tide } from './layout.js?v=b26cc527a80b';
+import { Block } from './masonry.js?v=b26cc527a80b';
 
 const tau=2*Math.PI;
 const metreSamples=Array.from({length:217},(_,i)=>routePoint(i/4));
@@ -13,6 +13,30 @@ function clearance(x,y,z) {
   let d=Infinity;
   for(const p of metreSamples) d=Math.min(d,(x-p.x)**2+(y-p.y)**2+(z-p.z)**2);
   return Math.sqrt(d);
+}
+
+// 依整條航線判斷一棵樹可能佔的畫面高度。一次選定，飛行時不更換枝幹。
+const sight=metreSamples.map(p=>{
+  const rad=Math.PI/180;
+  const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(p.pitch*rad,-p.yaw*rad,p.bank*rad,'YXZ'));
+  const ratio=Math.tan(.5*p.fov*rad);
+  return {x:p.x,y:p.y,z:p.z,ratio,e:m.elements};
+});
+function crownPixels(x,y,z,h){
+  let size=0;
+  for(const p of sight) {
+    const dz=z-p.z,dx=x-p.x,dy=y+h*.53-p.y;
+    const dist=dx*dx+dz*dz+dy*dy;
+    if(dist>h*h*610||dist>402*402)continue;
+    const e=p.e;
+    const depth=-(dx*e[8]+dy*e[9]+dz*e[10]);
+    if(depth<1)continue;
+    const half=depth*p.ratio;
+    if(Math.abs(dx*e[0]+dy*e[1]+dz*e[2])>half*1.89+h*.72+6)continue;
+    if(Math.abs(dx*e[4]+dy*e[5]+dz*e[6])>half*1.08+h*.68+5)continue;
+    size=Math.max(size,540*h/half);
+  }
+  return size;
 }
 
 // 松針簇從一節細枝向外扇形展開。四種疏密、長短和偏斜分開畫出，皆以方格中央接枝。
@@ -57,10 +81,60 @@ function needles(ctx,size,slot) {
   ctx.restore();
 }
 
-// 圖譜裡有五種迎風松、兩種闊葉樹、一簇矮松與四種近景松針。
-function leafBook(){
+// 近樹的闊葉簇。葉片從分叉向外伸展，葉脈兩邊的受光不同。
+function sprays(ctx,size,slot){
+  const r=createPRNG(17892+941*slot);
+  const stroke=(x,y,tx,ty,w,k)=>{
+    ctx.lineWidth=w;
+    ctx.strokeStyle=`rgb(${k} ${k} ${k})`;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(tx,ty);ctx.stroke();
+  };
+  const leaf=(x,y,a,L,k)=>{
+    const dx=L*Math.cos(a),dy=L*Math.sin(a);
+    for(let sign=-1;sign<=1;sign+=2){
+      const b=Math.min(255,Math.floor(k*(1+sign*.19)));
+      ctx.fillStyle=`rgb(${b} ${b} ${b})`;
+      const v=(.164+r()*.239)*sign;
+      ctx.beginPath();ctx.moveTo(x,y);
+      ctx.quadraticCurveTo(x+dx*.51+dy*v,y+dy*.51-dx*v,x+dx,y+dy);
+      ctx.fill();
+    }
+  };
+  ctx.save();ctx.translate(size*(slot+.5),size*3.5);ctx.scale(.816,.816);
+  for(let i=0;i<19;i++){
+    const side=i%2?-1:1,arc=side*(.22+1.38*r());
+    const a=arc-.59*Math.PI+slot*.083;
+    const L=146*(.37+.62*r()),lx=L*Math.cos(a),ly=L*Math.sin(a);
+    stroke(0,8,lx,ly,3.8,52);
+    for(let j=0;j<10;j++){
+      const t=.14+(j+r())*.087;
+      const x=lx*t,y=8+(ly-8)*t;
+      const turn=a+(j%2?1:-1)*(.61+.82*r());
+      const reach=(62+r()*41)*(1-.41*t);
+      const dx=reach*Math.cos(turn),dy=reach*Math.sin(turn);
+      stroke(x,y,x+dx,y+dy,1.6,89);
+      const bright=26+r()*53+i*2+41*t;
+      for(let k=0;k<6;k++){
+        const u=(k+r())/6,cx=x+dx*u,cy=y+dy*u;
+        const angle=turn+(k%2?-1:1)*(.4+.75*r());
+        const span=13+r()*19;
+        const tx=cx+Math.cos(angle)*span,ty=cy+Math.sin(angle)*span;
+        stroke(cx,cy,tx,ty,1.39,98);
+        for(let m=0;m<5;m++){
+          const v=(m+r())*.2;
+          leaf(cx+(tx-cx)*v,cy+(ty-cy)*v,
+            angle+(m%2?-1:1)*(.58+r()*.67),12+16*r(),bright+29*u+v*36+43*r()-34);
+        }
+      }
+    }
+  }
+  ctx.restore();
+}
+
+// 圖譜裡有五種迎風松、兩種闊葉樹、一簇矮松、四種近景松針及四種闊葉簇。
+function leafBook(fine){
   const canvas=document.createElement('canvas'),size=448;
-  canvas.width=size*4;canvas.height=size*3;
+  canvas.width=size*4;canvas.height=size*4;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   const r=createPRNG(7654);
   const line=(x,y,x1,y1,w,c)=>{
@@ -136,7 +210,10 @@ function leafBook(){
     }
     ctx.restore();
   }
-  for(let i=0;i<4;i++)needles(ctx,size,i);
+  if(fine)for(let i=0;i<4;i++){
+    needles(ctx,size,i);
+    sprays(ctx,size,i);
+  }
   const map=new T.CanvasTexture(canvas);
   map.anisotropy=2;
   return map;
@@ -146,8 +223,17 @@ const pineVertex=/* glsl */`
 varying vec3 land;
 varying vec3 tint;
 varying vec2 leafUV;
+attribute float kind;
+uniform float clock;
 void main(){
   land=position;
+  #ifdef FINE
+    if(kind>0.){
+      float phase=dot(land,vec3(.164,.013,-.062))-.819*clock;
+      float ripple=sin(phase)+.29*sin(dot(land,vec3(.573,.218,-.41))-3.512*clock);
+      land+=vec3(.951*ripple,.242*sin(phase*2.1),-.364*ripple)*kind;
+    }
+  #endif
   tint=color;
   leafUV=uv;
   gl_Position=projectionMatrix*viewMatrix*vec4(land,1.);
@@ -159,7 +245,7 @@ varying vec2 leafUV;
 uniform sampler2D canopy;
 void main() {
   vec4 frag=texture(canopy,leafUV);
-  vec2 tile=fract(leafUV*vec2(4.,3.));
+  vec2 tile=fract(leafUV*vec2(4.));
   vec2 margin=min(tile,1.-tile);
   float a=smoothstep(.16,.515,frag.a)*smoothstep(.003,.046,min(margin.x,margin.y));
   #if defined(FINE) && !defined(SUPERSAMPLE)
@@ -181,18 +267,82 @@ void main() {
   float back=pow(sat(dot(-v,sun)),3.);
   vec3 lit=c*(day+vec3(1.2,.93,.42)*spot*(.15+1.6*depth*depth+back));
   lit+=vec3(.095,.080,.029)*depth*back*spot;
+  lit+=c*depth*(1.-spot)*(.112+.188*back)*vec3(1.23,1.,.71);
   lit=mix(lit,vec3(.25,.27,.25)*(.43+spot)*depth,clay);
   gl_FragColor=vec4(film(scatter(lit,land)),a);
 }
 `;
+// 單獨生長的中近景樹。松枝沿樹幹錯開輪生，闊葉樹的枝梢向外分成兩層。
+// 亂數種子綁在樹根位置，增減枝條不影響同一片山林裡其他樹的位置。
+function sapling(trunks,grove,x,y,z,h,index,col,extent){
+  const r=createPRNG(Math.floor(15319*x+77113*y-1729*z)>>>0);
+  const broad=index>=5,close=extent>137;
+  const phi=r()*tau,lean=(r()-.5)*.31,crook=(.023+.051*r());
+  const axis=t=>{
+    const phase=phi+t*3.18+.21*Math.sin(t*11);
+    const bend=h*crook*t;
+    return [x+h*lean*t+bend*Math.cos(phase),y+h*(t-.085),z+bend*Math.sin(phase)];
+  };
+  trunks.mode=8;
+  const w=(.0097+r()*.0067)*h;
+  const n=close?10:6;
+  const path=Array.from({length:n+1},(_,i)=>axis(.994*i/n));
+  bough(trunks,path,path.map((p,i)=>w*(.11+(1-i/n)**.81+(i?0:.38))),close?6:4,0x664a31);
+  const brush=(point,angle,span,rise,lum)=>{
+    const tint=col.map((s,k)=>s*lum*(k===1?.861:k===2?1.121:.995));
+    const size=broad?12:8;
+    const yaw=angle+r()*1.37,skew=rise*(r()-.5)*.448;
+    for(let j=0;j<2;j++){
+      const leaf=size+Math.floor(4*r());
+      const width=span*(.81+r()*.41);
+      grove.card(point[0],point[1]-rise*.436,point[2],width,rise,
+        yaw+j*1.432,leaf,tint,(r()-.5)*rise*.27,skew*(j?-.6:1),(j?1:-1)*(.194+r()*.831));
+    }
+  };
+  const branches=(broad?9:11)+(close?5:0)+Math.floor(r()*4);
+  const shift=.22+.19*r(),base=r()*tau;
+  for(let i=0;i<branches;i++){
+    const t=(i+.52*r())/branches;
+    const s=shift+t*(.938-shift),joint=axis(s);
+    const a=base+i*2.399+r()*.652;
+    const scale=broad?.15+.134*Math.sin(t*3.51):.35-.232*t;
+    const span=h*scale*(.59+r()*.525);
+    const lift=broad?(.6+r()*.49)*(.223-.176*t):(.129+r()*.114)*t-.075;
+    const point=(v,offset=0)=>[joint[0]+span*Math.cos(a+offset)*v,
+      joint[1]+(h*lift*v+span*(v**2-v)*.31),joint[2]+span*Math.sin(a+offset)*v];
+    const outer=point(1);
+    const radius=Math.max(.12,.59-.42*t)*w;
+    const rise=(broad?.297:.214)*h*(1-.2*t)*(.86+r()*.43);
+    const spread=h*(broad?.397:.342)*(1-.299*t);
+    const color=(.633+.54*t)*(.82+r()*.34);
+    const knot=point(.52,-.173);
+    bough(trunks,[joint,knot,outer],[radius,.54*radius,0],3,0x70513a);
+    brush(outer,a,spread,rise,color);
+    if(broad||close||i%2===0){
+      const turn=r()>.48?1:-1;
+      const bud=point(.819,turn*(.41+.482*r()));
+      bud[1]+=rise*(.13+.31*r());
+      bough(trunks,[knot,bud],[.386*radius,0],3,0x674a32);
+      brush(bud,a+turn,spread*.83,rise*.91,color*.936);
+    }
+    if(close||broad)brush(knot,a-.81,spread*.752,rise*.861,color*.673);
+  }
+  brush(path[n],phi,h*(broad?.385:.238),h*(broad?.261:.219),1.139);
+}
+
 class Grove {
-  constructor() {this.b=new Block();this.uv=[];}
-  card(x,y,z,w,h,a,index,col,tilt=0,sag=0) {
+  constructor(trunks) {this.trunks=trunks;this.b=new Block();this.uv=[];}
+  card(x,y,z,w,h,a,index,col,tilt=0,sag=0,pitch=0) {
     const s=Math.sin(a)*w*.5,c=Math.cos(a)*w*.5;
     const b=this.b;
-    b.quad([x-c,y-sag,z+s],[x+c,y+sag,z-s],[x+c+tilt,y+h+sag,z-s],[x-c+tilt,y+h-sag,z+s],col);
-    const u=(index%4)*.25,v=1-Math.floor(index/4)/3;
-    this.uv.push(u,v-1/3,u+.25,v-1/3,u+.25,v,u,v);
+    const dh=h*Math.sin(pitch),ax=dh*Math.sin(a),az=dh*Math.cos(a);
+    x-=ax*.46;z-=az*.46;y+=h*.46*(1-Math.cos(pitch));
+    h*=Math.cos(pitch);
+    b.mode=index<8?0:Math.min(.061,h*.013);
+    b.quad([x-c,y-sag,z+s],[x+c,y+sag,z-s],
+      [x+c+tilt+ax,y+h+sag,z-s+az],[x-c+tilt+ax,y+h-sag,z+s+az],col);
+    const u=(index%4)*.25,v=1-Math.floor(index/4)/4;
+    this.uv.push(u,v-1/4,u+.25,v-1/4,u+.25,v,u,v);
   }
   plant(x,y,z,h,r,detail) {
     const species=r(),index=species<.65?Math.floor(r()*5):5+Math.floor(2*r());
@@ -200,6 +350,10 @@ class Grove {
     const col=(index<5?[.063,.155,.065]:[.161,.27,.074]).map((c,i)=>c*f*(i===0?.8+r()*.37:1));
     const w=h*(.903+.543*r()),yaw=(r()-.5)*2.91;
     if(species>.93) {col[0]*=1.73;col[1]*=.61;col[2]*=.55;}
+    if(this.trunks&&detail){
+      const px=crownPixels(x,y,z,h);
+      if(px>=83)return sapling(this.trunks,this,x,y,z,h,index,col,px);
+    }
     this.card(x,y-.082*h,z,w,h,yaw,index,col);
     if(detail!==0)this.card(x,y-.089*h,z,w*.87,h*.97,yaw+1.57,index,col);
   }
@@ -250,7 +404,7 @@ function pine(trunks,grove,x,y,z,h,r,close) {
     const sag=L*(r()-.61)*.339;
     for(let l=0;l<2;l++){
       const angle=a+l*1.47;
-      grove.card(q[0],q[1]-L*.449,q[2],L*ratio,L,angle,idx,col,.057*L,sag*(1-1.4*l));
+      grove.card(q[0],q[1]-L*.449,q[2],L*ratio,L,angle,idx,col,.057*L,sag*(1-1.4*l),l?-.37:.62);
     }
   };
   const side=r()>.47?-1:1,n=(close?15:10)+Math.floor(4*r());
@@ -334,7 +488,7 @@ function creepers(grove,branches,p,normal,r,wet,fine,close){
 }
 
 export function forest(parcels,world,light,fine,gardens=[],grid=0) {
-  const map=leafBook();
+  const map=leafBook(fine);
   const material=light.build(pineVertex,pineFragment,{uniforms:{...light.uniforms,canopy:{value:map}},vertexColors:true,
     defines:grid?{...light.defines,SUPERSAMPLE:1}:light.defines,
     alphaToCoverage:fine&&!grid,side:T.DoubleSide});
@@ -344,7 +498,7 @@ export function forest(parcels,world,light,fine,gardens=[],grid=0) {
     const [cx,yTop,cz,rx,rz]=anchor;
     const close=clearance(cx,yTop,cz);
     if(close>1950)continue;
-    const grove=new Grove(),trunks=new Block();
+    const trunks=new Block(),grove=new Grove(fine?trunks:null);
     const {attributes:{position:pos},index:{array:index}}=mesh.geometry;
     const r=createPRNG(1003+key),vine=createPRNG(95417+key*141);
     const terrain=key<300;

@@ -1,9 +1,9 @@
 // 航程和船艏方向共用 layout。每一葉槳從船身座標旋轉，懸吊的尾旗由風相位驅動。
 import { THREE as T } from '../../engine/three.js';
-import { fleet, voyage } from './layout.js?v=aa02f4a548d6';
-import { Shop, colors as C } from './architecture.js?v=aa02f4a548d6';
-import { worker, pennants, signalman } from './trade.js?v=aa02f4a548d6';
-import { foundry } from './model.js?v=aa02f4a548d6';
+import { fleet, voyage } from './layout.js?v=b26cc527a80b';
+import { Shop, colors as C } from './architecture.js?v=b26cc527a80b';
+import { worker, pennants, signalman } from './trade.js?v=b26cc527a80b';
+import { foundry } from './model.js?v=b26cc527a80b';
 
 export function shipPose(i,t){
   const [x,y,z,yaw]=voyage(i,t);

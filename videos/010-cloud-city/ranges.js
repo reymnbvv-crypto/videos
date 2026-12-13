@@ -1,7 +1,7 @@
 // 山體高低以公尺計。主峰、從主峰伸出的斜脊和谷底崩積坡共用同一組節理方向。
 import { createPRNG, smoothstep } from '../../engine/core.js';
-import { fbm, noise } from './erosion.js?v=aa02f4a548d6';
-import { Block, value } from './masonry.js?v=aa02f4a548d6';
+import { fbm, noise } from './erosion.js?v=b26cc527a80b';
+import { Block, value } from './masonry.js?v=b26cc527a80b';
 
 const tau=Math.PI*2;
 const sq=x=>x*x;
@@ -19,14 +19,20 @@ export function fold(b,anchor,key,fine,far){
   const step=far?1:.92+.28*rand();
   const mode=key%4;
   const k=fine?1:.733;
+  // 雲港以北的岩層在並飛和結尾都能看見。頂部有侵蝕溝，把同一列的採樣向上集中。
+  const highland=key>=62&&key<=68||key===33||key===35||key===100;
+  const crown=highland?1.71:far&&z<-1890?1.56:1;
+  const level=t=>crown>1?1-(1-t)**1.45:t;
   function summit(X,H,Z,w,d,yaw,style,order,seed){
     const trunk=order===0;
     const outer=far&&key>74;
-    const slices=Math.floor(k*(trunk?(outer?31:far?53:99):far?16:37));
-    const rows=Math.floor(k*(trunk?(outer?19:far?36:66):far?14:31));
+    const ring=outer&&crown>1;
+    const slices=Math.floor(k*(trunk?(ring?34:outer?31:far?53:99):far?16:37)*crown);
+    const rows=Math.floor(k*(trunk?(ring?23:outer?19:far?36:66):far?14:31)*crown);
     const breadth=(w+d)*.5,span=H-base;
     const lead=style===1?.273:style===2?.121:.173;
     const plateau=(trunk?Math.max(.2,cap):.42)*(.66+rand()*.42);
+    const taper=key===67?.553:crown>1&&trunk?.641+.053*style:.802;
     const edge=.63+.39*rand(),scale=.95+rand()*.24;
     const twist=rand()*.48-.17;
     const dx=(trunk?-.06+.12*rand():-.29*Math.sin(yaw))+.036*rand();
@@ -45,7 +51,8 @@ export function fold(b,anchor,key,fine,far){
       const capHeight=.27*panel+.14*noise(7.8*ca+grain,7.4*sa+seed);
       return [a,sa,ca,edge,bench,capHeight,spur];
     });
-    const geo=(u,t,i)=>{
+    const geo=(u,v,i)=>{
+      const t=level(v);
       const [a,sn,cs,g,bench,lift,spur]=slopes[i];
       const up=smoothstep(.17,.86,t),roof=smoothstep(.768,1.,t);
       const divergence=noise(sn*3.1+seed+t*2.1,cs*3.63+grain-t*1.2);
@@ -57,7 +64,7 @@ export function fold(b,anchor,key,fine,far){
       const kink=(.73+.39*spur)*(1.-smoothstep(.41,.87,t));
       const low=style===0?.85:style===2?.573:.71;
       const r=plateau+(1-plateau)*(low*(.48*Math.pow(1-t,.63)+.52*(1.-smoothstep(.08,.79,t)))+.148*kink+.224*(1-stair));
-      const shelf=Math.pow(1.-smoothstep(.802+.084*plateau,1.,t),.316);
+      const shelf=Math.pow(1.-smoothstep(taper+.084*plateau,1.,t),.316);
       const wall=(r+.361*talus)*shelf*(g+.071*divergence+.077*fracture+flake);
       const a2=a+twist*(t-.21)+.051*divergence;
       const u0=wall*Math.sin(a2),v0=wall*Math.cos(a2);
@@ -69,16 +76,23 @@ export function fold(b,anchor,key,fine,far){
       const weather=fbm(bx+grain,bz+seed*.079,4);
       const breakage=fbm(bx*2.3+seed,bz*3.71+t*6.58,3);
       const scrape=lead*smoothstep(.43,.95,t)*(1-roof)*lift;
-      const capNoise=(weather*.236+breakage*.061+ridge(weather)*.077);
+      let crest=weather*.236+breakage*.061+ridge(weather)*.077-.117;
       const fold=(.032+.073*up)*weather+.025*breakage;
       const height=t-.049*sq(smoothstep(.854,1.,t))+.03*smoothstep(.18,.81,t);
+      if(crown>1){
+        // 陽面一帶的風化槽跨過分水線。兩個高峰的層面向東下傾，中間留鞍部。
+        const outcrop=fbm(.0041*px+.00173*pz+seed,.00743*pz+grain,3);
+        const cleavage=noise(1.455*bx+seed,-1.13*bz+grain);
+        const shear=key===66?-.38*u0:key===64?-.344*u0:.106*(u0*c+v0*s);
+        crest=outcrop*.279+weather*.146+.05*breakage-.064*sat(1-5.64*Math.abs(cleavage))-.049+shear-.54*fold;
+      }
       const y=base+span*(height+scrape)+Math.min(breadth,span*.49)*
-        (fold+(capNoise-.117)*roof+(.071*(spur-.53)+.046*fracture)*up*(1-roof));
+        (fold+crest*roof+(.071*(spur-.53)+.046*fracture)*up*(1-roof));
       return [px,y,pz];
     };
     b.grid(slices,rows,geo,(u,v,p,i)=>{
       const [px,y,pz]=p;
-      const cuff=smoothstep(.68,.93,v);
+      const cuff=smoothstep(.68,.93,level(v));
       const seam=.72*noise(px*.024+pz*.013,y*.018)+.28*noise(px*.067,pz*.064+y*.02);
       const pore=slopes[i][6];
       const shade=(.81+.32*seam+.207*(pore-.46))*(.59+.446*smoothstep(0,264,y));

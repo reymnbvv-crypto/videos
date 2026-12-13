@@ -19,6 +19,29 @@ CROSSINGS = """async () => {
  if(!light.defines.SKY_FIELD||!light.defines.SKY_SIDES||!light.defines.CLOUD_SHADE||!sky.defines.CLOUD_DECK||!light.defines.POLISH) {
    throw Error('檢查 skylight、lateral、sunfall、cloudband、reflections 是否實際載入');
  }
+ // 近樹的枝梢有兩排局部樹葉。每張葉簇只能取圖譜中的一格，根部不參與風動。
+ const {trees,map}=window.valley.grove;
+ if(map.image.width!==map.image.height||map.image.width%4)throw Error('松林圖譜尺寸異常');
+ const foliage=new Uint32Array(16);
+ trees.traverse(m=>{
+   if(!m.isMesh)return;
+   const {position,uv,kind}=m.geometry.attributes;
+   if(position.count%4||position.count!==uv.count||uv.count!==kind.count)throw Error('樹冠的頂點與取樣位置不符');
+   for(let j=0;j<uv.count;j+=4){
+     const x=4*uv.getX(j),y=4*uv.getY(j);
+     const slot=(3-y)*4+x;
+     if(!Number.isInteger(slot)||x<0||x>3||y<0||y>3)throw Error('樹種超出圖譜範圍');
+     const scale=kind.getX(j);
+     if(!(slot<8?scale===0:scale>0&&scale<=.062))throw Error('樹梢的風動幅度異常');
+     for(let k=0;k<4;k++){
+       if(4*uv.getX(j+k)!==x+Number(k===1||k===2)||4*uv.getY(j+k)!==y+Number(k>=2))
+         throw Error('樹冠取樣跨過圖譜邊界');
+     }
+     foliage[slot]++;
+   }
+ });
+ if(foliage.includes(0))throw Error('松林缺少樹種或近景葉簇');
+ window.foliage=Array.from(foliage);
  // 逐格解碼燈籠索引。校對每個位址都指到實際的燈，並核查兩盞主拱吊燈。
  const {lamps,uniforms}=light;
  const table=uniforms.byCell.value.image.data,points=uniforms.byLamp.value.image.data;
@@ -143,6 +166,8 @@ async def inspect(args):
         setup = SETUP.replace('window.dispose=', 'window.valley=session.state;window.dispose=')
         await page.evaluate(setup, dict(meta=meta,width=args.width,board=False,mode='',sampleGrid=args.sample_grid))
         cuts=await page.evaluate(CROSSINGS)
+        leaves=await page.evaluate('() => window.foliage')
+        print(f'近樹使用 {sum(leaves[8:12]):,} 片松針簇、{sum(leaves[12:]):,} 片闊葉簇',flush=True)
         count,peak=await page.evaluate('() => [valley.light.lamps.count,valley.light.lamps.peak]')
         print(f'固定燈具 {count} 盞，每一格空間索引最多 {peak} 盞',flush=True)
         print(f'近景陰影共有 {len(cuts)} 次換區',flush=True)

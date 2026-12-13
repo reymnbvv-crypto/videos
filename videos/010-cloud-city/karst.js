@@ -1,9 +1,9 @@
 import { createPRNG, smoothstep } from '../../engine/core.js';
-import { clearMeridian } from './meridian.js?v=aa02f4a548d6';
-import { fold, watershed } from './ranges.js?v=aa02f4a548d6';
-import { Block, value } from './masonry.js?v=aa02f4a548d6';
-import { ridges, wards, mills, tide, cataracts, sluices, fleet, voyage } from './layout.js?v=aa02f4a548d6';
-import { fbm, noise } from './erosion.js?v=aa02f4a548d6';
+import { clearMeridian } from './meridian.js?v=b26cc527a80b';
+import { fold, watershed } from './ranges.js?v=b26cc527a80b';
+import { Block, value } from './masonry.js?v=b26cc527a80b';
+import { ridges, wards, mills, tide, cataracts, sluices, fleet, voyage } from './layout.js?v=b26cc527a80b';
+import { fbm, noise } from './erosion.js?v=b26cc527a80b';
 
 const tau=2*Math.PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -168,6 +168,28 @@ function erode(b,key){
   }
 }
 
+// 水門西側兩段外露的岩臺沿斜層剝落，坡頂和豎直節理共用走向。
+function ledges(b,key){
+  const first=key===13;
+  const x0=first?-96:-51,z0=first?-79:-885;
+  const radius=first?56:124,base=first?126:198,scale=first?1:2.34;
+  for(let i=0;i<b.xyz.length;i+=3){
+    const x=b.xyz[i],y=b.xyz[i+1],z=b.xyz[i+2];
+    const k=smoothstep(base,base+89*scale,y)*(1-smoothstep(.46,1,Math.hypot(x-x0,z-z0)/radius));
+    if(k<.0001)continue;
+    const u=(x-x0)/scale,v=(z-z0)/scale,h=(y-base)/scale;
+    const face=fbm(u*.123+v*.057+h*.003,v*.16-h*.0047,3);
+    const slit=1-Math.min(1,Math.abs(noise(.271*u-.071*v,-.157*v+.011*h))*6.5);
+    const tier=noise(.19*h+.021*u,(u+v)*.083);
+    const fault=fbm(.071*u,.072*v+key,4);
+    const lift=first?-.286*u:-.151*u-.22*v;
+    const depth=face*3.53+1.67*tier-1.79*slit;
+    b.xyz[i]+=scale*k*(depth+.031*h);
+    b.xyz[i+1]+=scale*k*(lift+5.31*face+8.44*fault-2.013*slit);
+    b.xyz[i+2]+=scale*k*(depth*.751+1.91*fault-.017*h);
+  }
+}
+
 // 霧滴在岩壁上形成深色水痕。沿著水幕拋物線算出接近濺水帶的程度，保存在岩石的頂點上。
 // 同一個欄位在建築用於材質編號，岩壁只使用 0–1 的濕度，不增加頂點大小。
 function sprayZone(b,[x,,z,rx,rz]){
@@ -226,18 +248,18 @@ function lip(q,id,fine){
 }
 
 // 從可見的陡壁取樣。稜角靠跨越數層岩理的石肋和短岩棚形成，抽樣面本身仍留在背後。
-function crags(b,key,anchor,far) {
-  const [cx,cy,cz,rx,rz]=anchor,rand=createPRNG(3907+key);
-  const faces=b.index.length;
+function crags(b,key,anchor,far,faces,shelf=false) {
+  const [cx,cy,cz,rx,rz]=anchor,rand=createPRNG(3907+key+(shelf?7877:0));
   const remote=far||Math.hypot(cx,cz-Math.max(-1490,Math.min(396,cz)))>987;
-  const size=far?3.26:remote?2.11:Math.min(1.68,.46+Math.max(rx,rz)*.0041);
-  const spacing=size*size*(far?318:627);
+  const size=shelf?(key===13?.625:1.073):far?3.26:remote?2.11:Math.min(1.68,.46+Math.max(rx,rz)*.0041);
+  const spacing=size*size*(shelf?159:far?318:627);
   const yLow=far?204:remote?99:34;
   const yHigh=key===20?130:1140;
   for(let i=0;i<faces;i+=3){
     const j=3*b.index[i],k=3*b.index[i+1],l=3*b.index[i+2],a=b.xyz;
     const x=a[j],y=a[j+1],z=a[j+2];
     if(y<yLow||y>yHigh)continue;
+    if(shelf&&(key===13?y<96||Math.hypot(x+96,z+79)>86:y<148||Math.hypot(x+51,z+885)>129))continue;
     const ax=a[k]-x,ay=a[k+1]-y,az=a[k+2]-z,bx=a[l]-x,by=a[l+1]-y,bz=a[l+2]-z;
     const dx=ay*bz-az*by,dy=az*bx-ax*bz,dz=ax*by-ay*bx;
     const length=Math.hypot(dx,dz);
@@ -309,8 +331,13 @@ export function stoneForest(root,lighting,fine) {
           rx*r,rz*r,.27+.48*rand()],Math.floor(q*seg),Math.floor(q*seg*.87),-102,.62);
       }
     }
+    if(key===13||key===21)ledges(b,key);
     erode(b,key);
-    if(fine&&!minor&&(key>=6&&!far||ranges))crags(b,key,anchor,far);
+    if(fine&&!minor&&(key>=6&&!far||ranges)){
+      const faces=b.index.length;
+      crags(b,key,anchor,far,faces);
+      if(key===13||key===21)crags(b,key,anchor,false,faces,true);
+    }
     if(!far)sprayZone(b,anchor);
     const mesh=b.mesh(lighting.rock);
     mesh.name='峰 '+key;

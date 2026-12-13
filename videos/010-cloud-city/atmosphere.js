@@ -1,9 +1,9 @@
 // 從相機出發到真實表面為止，積分谷霧與陽光。每次由絕對秒數求前後光軸，不讀前一幀。
 import { THREE as T } from '../../engine/three.js';
-import { lanternMist } from './lamplight.js?v=aa02f4a548d6';
+import { lanternMist } from './lamplight.js?v=b26cc527a80b';
 import { createPRNG } from '../../engine/core.js';
-import { shutter } from './shutter.js?v=aa02f4a548d6';
-import { pilot } from './flight.js?v=aa02f4a548d6';
+import { shutter } from './shutter.js?v=b26cc527a80b';
+import { pilot } from './flight.js?v=b26cc527a80b';
 
 function weather() {
   const n=96, data=new Uint8Array(n*n*n), r=createPRNG(15937);
@@ -86,6 +86,16 @@ float plume(vec3 p,float d) {
   float distant=smoothstep(580.,2000.,d);
   float density=bank*stratus*(.00286+.0082*valley+.0043*distant);
   density+=high*max(.0,.81*m+.47*f-.836)*.0051;
+  // 高處的雲縷另有風速和厚度，山肩會穿出雲帶。沿光線積到第一層實景為止。
+  if(p.y>284.&&p.y<1050.&&d>800.){
+    vec3 wind=p-vec3(clock*2.31,clock*.091,-clock*.73);
+    float low=texture(clouds,wind*vec3(.00064,.00118,.00071)+.34).x;
+    float lift=653.+103.*sin(q.x*.0028-q.z*.00132)+39.*sin(q.z*.00423-q.x*.00594);
+    float hold=1.-smoothstep(7.,123.,abs(p.y-lift+145.*(low-.5)+51.*(m-.5)));
+    float curl=texture(clouds,wind*vec3(.00123,.00571,.0013)-low*.112).x;
+    float eddy=max(0.,low*.77+.71*curl+.51*m+.09*f-1.119+.096*hold);
+    density+=smoothstep(800.,1630.,d)*hold*eddy*.0073;
+  }
   return density*smoothstep(15.,140.,d);
 }
 void main() {
