@@ -1,8 +1,8 @@
 // 河上是小型帆船和運礦駁船，船行方向正好交代水面到橋面的距離。
 import { THREE as T } from '../../engine/three.js';
-import { Shop, colors as C, roof, lantern } from './architecture.js?v=4dc8933137c6';
-import { tide } from './layout.js?v=4dc8933137c6';
-import { air } from './daylight.js?v=4dc8933137c6';
+import { Shop, colors as C, roof, lantern } from './architecture.js?v=b0162bb86135';
+import { tide, current } from './layout.js?v=b0162bb86135';
+import { air } from './daylight.js?v=b0162bb86135';
 
 const wakeVert=/* glsl */`
 varying vec2 coord;
@@ -15,18 +15,42 @@ void main(){
 `;
 const wakeFrag=air+/* glsl */`
 varying vec2 coord;
+uniform vec2 travel;
 void main(){
-  vec2 p=vec2(abs(coord.x*2.-1.),1.-coord.y);
-  vec2 q=vec2(coord.x*2.4,6.*p.y-clock*.46);
-  vec4 wind=texture(grain,q*.53);
-  vec4 streak=texture(grain,q*vec2(7.1,3.1)+.17*wind.ag);
-  float wave=p.x-(.65*p.y+.215*sin(min(1.57,7.*p.y)))+.076*(streak.r-.5);
-  float foam=1.-smoothstep(.018,.109,abs(wave));
-  foam+=.31*(1.-smoothstep(.0,.042,abs(wave-.123)));
-  foam+=.72*smoothstep(.24,.51,p.y)*(1.-smoothstep(.028,.47,p.x));
-  float a=sat(foam*(streak.g+.79*wind.a-.15))*(1.-smoothstep(.32,1.,p.y))*smoothstep(0.,.063,p.y);
-  a*=1.-smoothstep(.91,1.,p.x);
-  gl_FragColor=vec4(film(scatter(vec3(.56,.872,.86),land)),a*.861);
+  // 用船長當單位，s 從船頭起算。波峰向外傳播，白沫依船隻相對河水的速度後移。
+  float x=abs(coord.x-.5)*1.52;
+  float s=(1.-coord.y)*2.69;
+  float wash=travel.x*clock;
+  vec2 q=vec2(coord.x*3.9,(s-wash)*1.47);
+  vec4 gust=texture(grain,q*.427+travel.y);
+  vec4 drift=texture(grain,q*vec2(1.73,.86)+.138*gust.ar+vec2(.0,.045*clock));
+  vec4 spray=texture(grain,q*vec2(4.77,2.27)+drift.ar*.159);
+  float rough=.68*(drift.r-.5)+.39*(spray.a-.5);
+  float along=smoothstep(.018,.29,s);
+  float t=max(0.,s-.054);
+  float reach=.356*t+.063*(1.-exp(-9.84*t));
+  float delta=x-reach+(.011+.063*t)*(gust.a-.5)+(.014+.043*t)*rough;
+  float band=.015+.039*s;
+  float wave=1.-smoothstep(.004,band,abs(delta));
+  float ripples=.34*(1.-smoothstep(.0,band*.74,abs(delta+.061+.019*s)));
+  ripples+=.171*(1.-smoothstep(.0,band*.81,abs(delta+.106+.043*s)));
+  float foam=(wave+ripples)*(.51+.686*gust.r+1.46*rough)*(1.-smoothstep(.38,2.14,s));
+  // 舷側沿著浸在水裡的船板翻起，到了船尾再併成一條帶渦流的航跡。
+  float c=2.*s-1.;
+  float hull=.115*(1.-pow(min(1.,abs(c)),2.37))+.01;
+  float side=(1.-smoothstep(.002,.029,abs(x-hull+.034*rough)))*(1.-smoothstep(.43,1.01,s));
+  foam+=side*(.71+rough);
+  float trail=smoothstep(.746,1.08,s)*(1.-smoothstep(1.21,2.667,s));
+  float wake=x+.154*rough+.031*sin(s*21.-wash*17.);
+  float stream=1.-smoothstep(.007,.081+s*.048,abs(wake));
+  float stern=1.-smoothstep(.003,.064,abs(wake-.239*max(0.,s-.788)));
+  foam+=trail*(.77*stream+.46*stern)*(.061+.81*gust.a+.54*drift.a+rough);
+  float alpha=sat(foam)*smoothstep(.018,.086,s)*(.73+.27*along)*(1.-smoothstep(.636,.756,x));
+  if(alpha<.012)discard;
+  float sh=shadow(land,vec3(0.,1.,0.))*cloudShade(land);
+  vec3 c0=mix(vec3(.124,.313,.289),vec3(.62,.793,.768),sat(foam+rough));
+  c0*=.76+.36*drift.g+.82*sh;
+  gl_FragColor=vec4(film(scatter(c0,land)),.91*alpha);
 }
 `;
 
@@ -101,13 +125,15 @@ export function riverPosition([x,z,a,speed],t){
   return [x-d*Math.sin(a),z-d*Math.cos(a)];
 }
 export function shipping(water,light) {
-  const trail=light.build(wakeVert,wakeFrag,{transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true});
-  const g=new T.PlaneGeometry(1.14,2.69).rotateX(-Math.PI/2);
+  const g=new T.PlaneGeometry(1.52,2.69).rotateX(-Math.PI/2);
   const boats=traffic.map(([x,z,a,speed,l,sail],i)=>{
     const deck=barge(i,sail).mesh(light.solid);
     deck.name='河船 '+i;
     deck.scale.setScalar(l/30);
     light.moving.add(deck);
+    const relative=Math.hypot(speed*Math.sin(a)+current[0],speed*Math.cos(a)+current[1]);
+    const uniforms={...light.uniforms,travel:{value:new T.Vector2(relative/l,.1647*i)}};
+    const trail=light.build(wakeVert,wakeFrag,{uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true});
     const wake=new T.Mesh(g,trail);
     wake.rotation.y=a;
     wake.renderOrder=2;
@@ -119,6 +145,6 @@ export function shipping(water,light) {
     const [x,z]=riverPosition(traffic[i],t);
     deck.position.set(x,tide+.108*Math.sin(i+2.2*t),z);
     deck.rotation.set(.019*Math.cos(i+1.3*t),a,.031*Math.sin(i+t),'YXZ');
-    wake.position.set(x+l*.856*Math.sin(a),tide+.18,z+l*.856*Math.cos(a));
+    wake.position.set(x+l*.845*Math.sin(a),tide+.136,z+l*.845*Math.cos(a));
   });
 }

@@ -1,8 +1,8 @@
 // 從水源到浪花的同一拋物線。v 是水離開邊緣後經過的秒數比例，等時條紋會隨落差加速。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { air } from './daylight.js?v=4dc8933137c6';
-import { tide, mills, isles, spring, cataracts } from './layout.js?v=4dc8933137c6';
+import { air } from './daylight.js?v=b0162bb86135';
+import { tide, current, mills, isles, spring, cataracts } from './layout.js?v=b0162bb86135';
 
 // 不透明幾何先在主緩衝區寫入 1。透明層各自將剩餘能看見牆面的比例乘到 A。
 // 這樣最後的接觸陰影才不會隔著厚實的水簾勾出背後的窗戶和欄杆。
@@ -187,7 +187,7 @@ function atomize(parent,light,fine,jet,duration,id,gate) {
     Math.hypot(.7*w+65,(y-bottom)*.59+54,range*.88+29));
   const m=light.build(driftVert,driftFrag,{...waterBlend,side:T.DoubleSide,forceSinglePass:true,
     uniforms:{...light.uniforms,stream:{value:new T.Vector4(w,duration,speed,down)},
-      reach:{value:(gate?.097:.335)*(fine?1:1.55)}}});
+      reach:{value:(gate?.168:.335)*(fine?1:1.55)}}});
   const plume=new T.Mesh(g,m);
   plume.name='隨流飛沫 '+id;plume.renderOrder=7;
   plume.position.set(x,y,z);plume.rotation.y=a;
@@ -227,6 +227,8 @@ void main() {
   vec4 wind=texture(grain,.47*q+shift);
   vec4 detail=texture(grain,q*1.6+shift+wind.ra*.12);
   float a=opacity*max(.0,1.-d)*sat(.48-d+wind.a+detail.g*.66-.25)*(.54+.49*wind.r);
+  // 霧片掠過水面時先淡出，水線旁不留下水平的切口。
+  a*=smoothstep(.17,5.89,land.y-(${tide.toFixed(1)}));
   if(a<.004)discard;
   vec3 c=vec3(.73,.812,.836)+vec3(.23,.18,.083)*shadow(land,vec3(0.,1.,0.));
   gl_FragColor=vec4(mix(c,film(scatter(vec3(1.),land)),.45),a);
@@ -600,13 +602,13 @@ function wetWheel(parent,light,fine,data,i,rnd){
 
 // 河道的第二個鏡頭沿水平面翻轉。用斜近裁切面剔掉水下的墩柱，保留拱洞及穿行的船。
 function reflection(env,light,fine) {
-  const target=new T.WebGLRenderTarget(fine?704:2,fine?396:2,{depthBuffer:true});
+  const target=new T.WebGLRenderTarget(fine?960:2,fine?540:2,{depthBuffer:true});
   const mirror=new T.PerspectiveCamera();
   const focus=new T.Vector3(),worldPlane=new T.Plane(new T.Vector3(0,1,0),-tide-.12);
   const plane=new T.Plane(),clip=new T.Vector4(),q=new T.Vector4(),vp=new T.Matrix4();
   const factor={value:0};
-  const uniforms={...light.uniforms,waterVP:{value:vp},reflected:{value:target.texture},reflectOn:factor};
-  function update(t,renderer,scene,eye,water) {
+  const uniforms={...light.uniforms,waterVP:{value:vp},flowRate:{value:new T.Vector2(...current)},reflected:{value:target.texture},reflectOn:factor};
+  function update(t,renderer,scene,eye,water,lake) {
     const f=fine&&water.visible?Math.min(1,Math.max(0,(t-16.2)*.38),Math.max(0,(32.5-t)*.462)):0;
     factor.value=f*f*(3-2*f);
     if(factor.value<=0)return;
@@ -618,6 +620,8 @@ function reflection(env,light,fine) {
     mirror.up.y=-mirror.up.y;
     mirror.lookAt(focus);
     mirror.updateMatrixWorld();
+    // 河岸的倒影會隨波面偏移，先在相機四周多拍一點。
+    mirror.zoom*=.93;
     mirror.far=4400;
     mirror.updateProjectionMatrix();
     vp.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
@@ -629,10 +633,12 @@ function reflection(env,light,fine) {
     m[2]=clip.x;m[6]=clip.y;m[10]=clip.z+1;m[14]=clip.w;
     mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
     const old=renderer.getRenderTarget();
-    water.visible=false;
+    // 只移出承接反光的河面，讓水簾、蒸汽、浪花與船身一起映進水裡。
+    const visible=lake.visible;
+    lake.visible=false;
     renderer.setRenderTarget(target);
     try {renderer.render(scene,mirror);}
-    finally {renderer.setRenderTarget(old);water.visible=true;}
+    finally {renderer.setRenderTarget(old);lake.visible=visible;}
   }
   env.onDispose(()=>target.dispose());
   return {uniforms,update};
@@ -647,117 +653,171 @@ void main() {
 `;
 const lakeFrag=air+/* glsl */`
 uniform mat4 waterVP;
+uniform vec2 flowRate;
 uniform sampler2D reflected;
 uniform float reflectOn;
-void main() {
+// 幾列斜向長波在河谷裡交錯。短波受風，長波隨主流向南下行。
+vec2 wave(vec2 p,vec2 axis,float k,float slope){
+  float phase=dot(axis,p)*k-sqrt(9.81*k)*clock;
+  return slope*axis*cos(phase);
+}
+void main(){
   vec2 p=land.xz;
-  vec2 q=p*.047-vec2(clock*.013,clock*.099);
-  vec4 ripple=texture(grain,q*vec2(.48,1.91));
-  vec4 foam=texture(grain,p*.009+vec2(clock*.005,clock*.011));
-  vec4 small=texture(grain,q*vec2(2.4,6.6)+.23*foam.g);
-  vec2 perturb=ripple.ra*.12+small.rg*.076+foam.ra*.055-.115;
+  vec2 flow=p-flowRate*clock;
+  vec4 wind=texture(grain,flow*.0062+vec2(.17,.74));
+  vec4 fold=texture(grain,flow*vec2(.018,.061)+.093*wind.ra+vec2(.013,-.014)*clock);
+  vec4 fine=texture(grain,flow*vec2(.092,.266)+.114*fold.ar+vec2(-.037,.052)*clock);
+  vec2 q=flow+5.97*(wind.ar-.5);
+  vec2 perturb=wave(q,vec2(.287,.958),.678,.026)
+               +wave(q,vec2(-.561,.828),1.26,.018)
+               +wave(q,vec2(.734,.679),2.34,.014);
+  perturb=(perturb+.118*(fold.ra-.5)+.107*(fine.ra-.5))*(.673+.688*wind.r);
   vec3 n=normalize(vec3(perturb.x,1.,perturb.y));
   vec3 view=normalize(land-cameraPosition),rd=reflect(view,n);
   float sh=shadow(land,vec3(0,1,0))*cloudShade(land);
-  vec3 c=mix(vec3(.015,.059,.061),vec3(.045,.258,.205),sh);
-  vec3 glitter=horizon(rd)*(.36+.37*sh);
-  float fres=.054+.54*pow(1.-sat(-dot(n,view)),4.);
-  float glint=pow(sat(dot(rd,sun)),320.);
-  c=mix(c,glitter,fres)+vec3(8.,6.,3.)*glint*sh;
-  c+=vec3(.47,.62,.58)*smoothstep(.71,.93,foam.r*.55+ripple.a*.36+small.r*.18);
+  float fres=.026+.924*pow(1.-sat(-dot(n,view)),5.);
+  float glint=pow(sat(dot(rd,sun)),560.);
+  float hue=sat(.31+.55*wind.g+.39*(wind.a-.47));
+  vec3 deep=mix(vec3(.004,.027,.029),vec3(.009,.066,.056),hue);
+  vec3 c=deep+sh*vec3(.014,.158,.118)*(.396+.97*hue);
+  vec3 sky=horizon(rd)*(.34+.39*sh);
+  c=mix(c,sky,fres)+vec3(13.,10.,6.)*glint*sh;
+  float comb=smoothstep(.718,.946,.48*fold.r+.39*fine.a+.26*wind.g);
+  c+=vec3(.47,.62,.58)*comb;
   vec3 result=film(scatter(c,land));
   if(reflectOn>0.){
+    // 長波改變景物位置，短波將簷燈與天空的反光切成閃爍的碎片。
     vec4 clip=waterVP*vec4(land,1.);
     vec2 uv=clip.xy/clip.w*.5+.5;
-    vec2 offset=perturb*vec2(.085,.138);
-    vec2 q=clamp(uv+offset,vec2(.002),vec2(.998));
-    vec3 reflectedLight=texture(reflected,q).rgb;
-    reflectedLight+=texture(reflected,q+offset*.39).rgb;
-    reflectedLight+=texture(reflected,q-offset*.35).rgb;
-    reflectedLight*=vec3(.279,.326,.334);
-    float w=sat(.54+fres*1.13+.077*small.g);
+    vec2 offset=perturb*vec2(.079,.173);
+    vec2 uv0=clamp(uv+offset,vec2(.006),vec2(.994));
+    vec2 lobe=.27*offset+vec2(.00061,.00137);
+    vec3 mirror=texture(reflected,uv0).rgb;
+    vec3 a=texture(reflected,uv0+lobe).rgb;
+    vec3 b=texture(reflected,uv0-lobe).rgb;
+    vec3 reflectedLight=sqrt(.56*mirror*mirror+.22*(a*a+b*b))*vec3(.823,.947,.935);
+    float w=sat(.378+fres*1.39+.095*fold.a+.091*sat(-perturb.y*8.));
     result=mix(result,reflectedLight,reflectOn*w);
-    result+=vec3(.15,.16,.168)*smoothstep(.72,.99,small.g)*sh;
+    result+=vec3(.15,.16,.168)*smoothstep(.69,.96,fine.g)*sh;
   }
   gl_FragColor=vec4(result,1.);
 }
 `;
 
-// 水舌落點下方的湧浪。按出水寬度和落速定出長軸，橫截面向兩端收圓。
-// 兩圈不同波長的重力波離開落點後逐漸衰減，白沫順水流向外捲開。
+// 以落水速度估計反濺高度。兩股水在落點交會，浪峰從不規則的水舌邊緣向外走。
 const poolVert=/* glsl */`
 uniform float clock;
 uniform sampler2D grain;
 uniform vec3 impact;
+uniform vec2 runoff;
 varying vec3 land;
 varying vec2 span;
-varying float ripple;
-float distanceToJet(vec2 p){
-  return length(vec2(max(0.,abs(p.x)-.357*impact.x),p.y*.98));
-}
+varying float crest;
 void main(){
-  vec2 halfSize=vec2(impact.x*.52+impact.y,impact.y*1.09);
+  vec2 halfSize=vec2(impact.x*.63+impact.y,impact.y*1.16);
   vec2 p=(uv*2.-1.)*halfSize;
-  float r=distanceToJet(p);
+  vec4 cell=textureLod(grain,p*.0247+vec2(.179*impact.z,-.048*clock),1.);
+  vec4 fold=textureLod(grain,p*.067+vec2(.047*clock,.219*impact.x),1.);
+  vec2 q=p+vec2(cell.a-.5,cell.r-.5)*4.6;
+  float r=length(vec2(max(0.,abs(q.x)-.386*impact.x),q.y));
   float f=r/impact.y;
-  vec4 disturbance=textureLod(grain,.0371*p+vec2(.002*impact.z,clock*.071),1.);
-  float k=1.17;
-  float a=sin(k*r-sqrt(9.81*k)*clock+4.73*disturbance.r+1.78*disturbance.a);
-  float b=sin(.55*r-2.323*clock+2.72*disturbance.b);
-  ripple=.63*a+.37*b;
-  float edge=1.-smoothstep(.02,1.,f);
-  float swell=.27+.185*ripple+.24*disturbance.b;
-  float column=(1.-smoothstep(.0,.42,f))*(.31+.814*disturbance.a);
-  float height=.083+impact.z*edge*(swell+column);
+  float t=clock+impact.x*.073;
+  float a=sin(.843*r-2.876*t+4.28*cell.g+2.14*fold.a);
+  float b=sin(1.56*r-3.912*t+3.71*cell.a+2.17*fold.r);
+  float wave=.64*a+.36*b;
+  float edge=1.-smoothstep(.0,1.,f);
+  // 渦流的中央下陷，四周水舌向上翻。越遠的泡沫被支流與河水帶得越遠。
+  float rim=smoothstep(.031,.142,f)*(1.-smoothstep(.157,.492,f));
+  float roll=rim*(.13+.79*cell.a+.54*fold.r+.28*wave);
+  float height=.067+impact.z*edge*(.279+.191*wave+.233*fold.g+roll);
+  vec2 pos=p+runoff*(f+.73*f*f);
   span=p;
-  land=(modelMatrix*vec4(p.x,height,p.y,1.)).xyz;
+  crest=.51*wave+.22*fold.g+.298*roll;
+  land=(modelMatrix*vec4(pos.x,height,pos.y,1.)).xyz;
   gl_Position=projectionMatrix*viewMatrix*vec4(land,1.);
 }
 `;
 const poolFrag=air+/* glsl */`
 uniform vec3 impact;
 varying vec2 span;
-varying float ripple;
+varying float crest;
 void main(){
-  vec2 lateral=span-vec2(clamp(span.x,-.357*impact.x,.357*impact.x),0.);
-  float r=length(lateral);
+  vec2 offset=vec2(clamp(span.x,-.386*impact.x,.386*impact.x),0.);
+  vec2 delta=span-offset;
+  float r=length(delta);
   float f=r/impact.y;
-  if(f>1.)discard;
-  vec2 dir=normalize(lateral+.001);
-  vec2 p=span*.0367;
-  // 讓泡沫向外平流。交疊兩段相差半個週期的短路徑，以免長時間模擬把紋路扯細。
-  float u=fract(.443*clock),v=fract(u+.5);
-  vec2 sweep=(dir+vec2(.08,.21))*.582;
-  vec4 a=texture(grain,p-(u-.5)*sweep);
-  vec4 b=texture(grain,p-(v-.5)*sweep);
-  vec4 cell=mix(a,b,abs(u*2.-1.));
-  vec4 foam=texture(grain,p*4.31+cell.ag*.814+vec2(.0,clock*.105));
-  vec4 bits=texture(grain,p*11.07+vec2(clock*.236,.0)+foam.rg*.53);
-  float noise=.54*cell.a+.286*foam.g+.21*bits.r;
-  float distance=f+.74*(cell.g-.5)+.319*(foam.r-.5);
-  float lake=1.-smoothstep(.019,.863,distance);
-  float froth=smoothstep(.58,.99,noise+.39*lake+.214*ripple);
-  float opacity=(.153+.318*lake+.731*froth)*(1.-smoothstep(.50,1.,f));
-  if(opacity<.013)discard;
+  if(f>=1.)discard;
+  vec2 dir=delta/max(1.,r);
+  vec2 p=span*.0347+impact.x*.065;
+  vec4 stream=texture(grain,p*.44-.023*clock);
+  // 以兩個相位重疊對流。讓泡沫跟著水流拉出細帶，放開後不會在週期邊界跳動。
+  float u=fract(.364*clock+impact.z*.714),v=fract(u+.5);
+  vec2 drift=(dir+.61*(stream.ar-.5))*(.546-.227*f);
+  vec2 pa=p-(u-.5)*drift,pb=p-(v-.5)*drift;
+  float balance=smoothstep(0.,1.,abs(u*2.-1.));
+  vec4 a=texture(grain,pa),b=texture(grain,pb);
+  vec4 cell=mix(a,b,balance);
+  vec4 foam=mix(texture(grain,pa*3.76+a.ra*.291),texture(grain,pb*3.76+b.ra*.291),balance);
+  vec4 dust=texture(grain,p*13.17+foam.ag*.57+clock*.123);
+  float noise=.483*(cell.a-.5)+.244*(foam.r-.5)+.292*(dust.a-.5);
+  float spread=f+.69*(stream.g-.48)+.172*(cell.r-.5);
+  float head=1.-smoothstep(.0,.618,spread);
+  float lace=1.-smoothstep(.036,.187,abs(foam.a-.51+noise));
+  float swell=.177*(cell.g-.5)+.189*(stream.a-.5)+.19*(foam.g-.5);
+  float white=smoothstep(.491,.861,.323+noise+swell+.382*head+.216*crest+.117*lace);
+  float body=1.-smoothstep(.018,.961,spread);
+  float opacity=(.378*body+.834*white+.087*lace)*(1.-smoothstep(.53,1.,f));
+  if(opacity<.009)discard;
   vec3 n=normalize(cross(dFdx(land),dFdy(land)));
   float sh=shadow(land,vec3(0.,1.,0.))*cloudShade(land);
-  float slope=dot(n,sun);
-  vec3 white=vec3(.417,.617,.714)+sh*vec3(1.77,1.53,1.26)*(.19+.94*abs(slope));
-  vec3 c=mix(vec3(.046,.139,.142),white,sat(.81*froth+.36*lake));
-  c*=.472+1.061*bits.a;
-  gl_FragColor=vec4(film(scatter(c,land)),min(.954,opacity));
+  vec3 spray=vec3(.419,.557,.652)+sh*vec3(1.792,1.529,1.23)*(.17+.95*abs(dot(n,sun)));
+  vec3 water=mix(vec3(.016,.088,.081),vec3(.081,.247,.209),sat(body+.23*crest));
+  vec3 c=mix(water,spray,sat(.84*white+.136*body+.179*lace));
+  c*=(.51+.68*dust.a+.167*crest+.247*noise)*(.52+.49*abs(n.y));
+  gl_FragColor=vec4(film(scatter(c,land)),min(.97,opacity));
 }
 `;
-function pool(parent,light,x,z,width,angle,drop){
-  const spread=Math.min(39.,6.18+.49*width+.184*drop);
-  const height=Math.max(.295,Math.min(1.36,drop*.0173));
-  const g=new T.PlaneGeometry(1,1,54,42);
-  const uniforms={...light.uniforms,impact:{value:new T.Vector3(width,spread,height)}};
+
+// 落點周圍的水花由水舌下方射出，依垂直速度算到回落河面的時間。
+function rebound(parent,light,fine,x,z,width,angle,speed,id){
+  const n=Math.ceil(width*(fine?224:42)),rand=createPRNG(7829+id);
+  const g=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
+  const origins=new Float32Array(n*4),jets=new Float32Array(n*4);
+  for(let j=0;j<n;j++){
+    const u=rand()-.5,side=rand()<.42?-1:1;
+    const a=rand()*Math.PI,wind=side*Math.sin(a);
+    const sourceY=.77+rand()*.791;
+    const vy=speed*(.078+.166*rand()**1.76);
+    const power=speed*(.066+.133*rand());
+    const life=(vy+Math.sqrt(vy*vy+19.62*sourceY))/9.81;
+    origins.set([width*u+Math.cos(a)*3.07,sourceY,wind*(1.17+3.18*rand()),rand()],j*4);
+    jets.set([Math.cos(a)*power*.61+u*6.7,vy,wind*power+1.27,1/life],j*4);
+  }
+  g.setAttribute('source',new T.InstancedBufferAttribute(origins,4));
+  g.setAttribute('launch',new T.InstancedBufferAttribute(jets,4));
+  g.instanceCount=n;
+  g.boundingSphere=new T.Sphere(new T.Vector3(0,5,0),width*.54+66);
+  const mesh=new T.Mesh(g,light.build(mistVert,sprayFrag,{...waterBlend,side:T.DoubleSide,forceSinglePass:true}));
+  mesh.name='閘下反濺';mesh.renderOrder=10;
+  mesh.position.set(x,tide,z);mesh.rotation.y=angle;
+  parent.add(mesh);
+}
+
+function pool(parent,light,fine,x,z,width,angle,speed,id,gate){
+  const spread=Math.min(46.,7.12+.53*width+.227*speed);
+  const height=Math.max(.295,Math.min(1.65,speed*.0227));
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const [east,south]=current;
+  const runoff=new T.Vector2(east*c-south*s,east*s+south*c+(gate?1.81:.74));
+  const g=new T.PlaneGeometry(1,1,fine?86:38,fine?64:28);
+  const uniforms={...light.uniforms,runoff:{value:runoff},impact:{value:new T.Vector3(width,spread,height)}};
   const wave=new T.Mesh(g,light.build(poolVert,poolFrag,{...waterBlend,side:T.DoubleSide,forceSinglePass:true,uniforms}));
+  // 內外兩層主流著水位置有別，浪花從兩者之間往外流。
+  if(gate){x-=1.76*s;z-=1.76*c;rebound(parent,light,fine,x,z,width,angle,speed,id);}
   wave.name='落水湧浪';
   wave.position.set(x,tide,z);wave.rotation.y=angle;
   wave.renderOrder=1;
-  g.boundingSphere=new T.Sphere(new T.Vector3(),Math.hypot(width*.62+spread,spread*1.1,3.));
+  g.boundingSphere=new T.Sphere(new T.Vector3(),Math.hypot(width*.63+spread,spread*1.16,5.)+14);
   parent.add(wave);
 }
 
@@ -796,7 +856,7 @@ export function river(env,scene,light,fine) {
       all.add(m);
     }
     const px=x+Math.sin(a)*range,pz=z+Math.cos(a)*range;
-    if(fine&&bottom===tide)pool(all,light,px,pz,width,a,down+9.81*duration);
+    if((fine||gate)&&bottom===tide)pool(all,light,fine,px,pz,width,a,down+9.81*duration,pours.length,gate);
     vent(all,px,bottom+1,pz,width*1.73,9,width*.8,4,12,.27);
     if(bottom===tide)vent(all,px,bottom+2,pz,width*3.9,28,width*.8,4,9,.23);
   }
@@ -845,5 +905,5 @@ export function river(env,scene,light,fine) {
   shower(all,light,fine,[-519,280,164,22,1.3,9],93,true);
   sprayWest(all,-518,279,166,37,14,15,6,18,.32);
   sprayWest(all,-515,268,170,47,9,-43,5,15,.196);
-  return {all,vent,pour,pours,exhaust:parent=>steamJet(parent,light),reflect(t,layer){mirror.update(t,layer.renderer,scene,layer.camera,all);}};
+  return {all,vent,pour,pours,exhaust:parent=>steamJet(parent,light),reflect(t,layer){mirror.update(t,layer.renderer,scene,layer.camera,all,lake);}};
 }

@@ -2,6 +2,7 @@
 import { createPRNG } from '../../engine/core.js';
 
 export const tide = -48;
+export const current = [.24,1.77];  // 河道向東、向南的流速（公尺／秒）
 export const viaduct = {x:84,z:-611,span:114,cap:139,rise:44,base:70};
 export const mills = [
   // 輪心、半徑、軸的方位角、角速度

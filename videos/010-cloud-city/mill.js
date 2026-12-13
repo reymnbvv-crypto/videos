@@ -1,8 +1,8 @@
 import { THREE as T } from '../../engine/three.js';
-import { mills, tide } from './layout.js?v=4dc8933137c6';
-import { foundry } from './model.js?v=4dc8933137c6';
-import { Shop, colors as C, roof, lantern, pavilion, rail } from './architecture.js?v=4dc8933137c6';
-import { worker, crate } from './trade.js?v=4dc8933137c6';
+import { mills, tide } from './layout.js?v=b0162bb86135';
+import { foundry } from './model.js?v=b0162bb86135';
+import { Shop, colors as C, roof, lantern, pavilion, rail } from './architecture.js?v=b0162bb86135';
+import { worker, crate } from './trade.js?v=b0162bb86135';
 
 const tau=2*Math.PI;
 // 橫軸的車削件，剖面為半徑與軸向深度。壓圈、飛輪和連桿軸瓦用同一個輪廓規則。
