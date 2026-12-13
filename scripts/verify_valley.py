@@ -91,12 +91,31 @@ CHECK = """async ()=>{
  }
  const sphere=new T.Sphere(),solution=new T.Vector3();
  const flock=window.valley.birds.flock.children;
+ const hero=window.valley.ships.rigs[0];
+ const outline=[hero.deck,hero.root.getObjectByName('引風旗'),...hero.rotors];
+ const margin={min:1,at:null,frames:0};
+ const projection=new T.Matrix4();
+ function inspectHull(t){
+   if(t<40.75||t>42.75)return;
+   // 正式超越飛艇前，氣囊、硬帆、槳葉和尾旗全部保持在畫幅內。
+   for(const mesh of outline){
+     projection.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(mesh.matrixWorld);
+     const p=mesh.geometry.attributes.position;
+     for(let i=0;i<p.count;i++){
+       pt.fromBufferAttribute(p,i).applyMatrix4(projection);
+       const m=(1-Math.max(Math.abs(pt.x),Math.abs(pt.y)))*.5;
+       if(m<margin.min){margin.min=m;margin.at=t;}
+     }
+   }
+   margin.frames++;
+ }
  const habitat={near:12,far:12,spacing:Infinity,tests:0,hits:[]};
  let min=limit;
  for(let frame=0;frame<=54*fps;frame++){
    const t=frame/fps;
    advance(t);
    scene.updateMatrixWorld(true);
+   inspectHull(t);
    quay.sample(frame);
    for(const person of crew)person.sample(t);
    banner();
@@ -162,7 +181,7 @@ CHECK = """async ()=>{
      }
    }
  }
- return {table,checks,min,flags,habitat,quay:quay.result(),groups:groups.length,signals:crew.map(c=>c.record)}
+ return {table,checks,min,flags,habitat,margin,quay:quay.result(),groups:groups.length,signals:crew.map(c=>c.record)}
 }"""
 
 
@@ -210,6 +229,10 @@ async def verify(gl):
         raise ValueError(f"檢查索道 {trams}")
     print(f"雙線索道 {trams['sections']} 段掃掠盒無交集，交會吊點距離 {trams['gap']:.2f} m，"
           f"第 19 至 24 秒東西向車廂中心入鏡 {trams['visible'][1]} / {trams['visible'][0]} 格")
+    margin = report['margin']
+    if margin['min'] < .024 or margin['frames'] != 121:
+        raise ValueError(f"並飛時尾旗或船體過於靠邊 {margin}")
+    print(f"巡雲艇 40.75 至 42.75 秒全幅入鏡，邊緣最少留白 {margin['min']:.2%} 在 {margin['at']:.3f} s")
     quay = report['quay']
     print(f"港區交接時台車移動中貨盤至少淨空 {quay['clearance']:.2f} m，"
           f"行人 {quay['steps']} 次著地，踩實後每格位移至多 {quay['slip']*1000:.3f} mm")

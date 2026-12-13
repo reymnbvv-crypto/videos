@@ -1,17 +1,17 @@
 // 山城沿等高線生長。每個街坊保留下層的擋土牆、外廊、街屋與上層的殿堂，並讓出轉輪的機坑。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { flight } from './flight.js?v=a89ac6589bcc';
-import { fbm, noise } from './erosion.js?v=a89ac6589bcc';
-import { mills, tide, wards, viaduct, lift } from './layout.js?v=a89ac6589bcc';
-import { Shop, colors as C, roof, pavilion, dwellings, pagoda, pinnacle, rail, lantern } from './architecture.js?v=a89ac6589bcc';
-import { arcades, prospects, shopfronts } from './streets.js?v=a89ac6589bcc';
-import { highlands } from './highlands.js?v=a89ac6589bcc';
-import { value } from './masonry.js?v=a89ac6589bcc';
-import { dial } from './aqueduct.js?v=a89ac6589bcc';
+import { routePoint } from './flight.js?v=4dc8933137c6';
+import { fbm, noise } from './erosion.js?v=4dc8933137c6';
+import { mills, tide, wards, viaduct, lift } from './layout.js?v=4dc8933137c6';
+import { Shop, colors as C, roof, pavilion, dwellings, pagoda, pinnacle, rail, lantern } from './architecture.js?v=4dc8933137c6';
+import { arcades, prospects, shopfronts } from './streets.js?v=4dc8933137c6';
+import { highlands } from './highlands.js?v=4dc8933137c6';
+import { value } from './masonry.js?v=4dc8933137c6';
+import { dial } from './aqueduct.js?v=4dc8933137c6';
 
 const tau=Math.PI*2,pi=Math.PI;
-const path=Array.from({length:109},(_,i)=>flight(i*.5));
+const path=Array.from({length:109},(_,i)=>routePoint(i*.5));
 const exposure=prospects(path);
 function fromPath(x,y,z) {
   let best=Infinity;

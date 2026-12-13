@@ -1,7 +1,7 @@
 // 山體高低以公尺計。主峰、從主峰伸出的斜脊和谷底崩積坡共用同一組節理方向。
 import { createPRNG, smoothstep } from '../../engine/core.js';
-import { fbm, noise } from './erosion.js?v=a89ac6589bcc';
-import { Block, value } from './masonry.js?v=a89ac6589bcc';
+import { fbm, noise } from './erosion.js?v=4dc8933137c6';
+import { Block, value } from './masonry.js?v=4dc8933137c6';
 
 const tau=Math.PI*2;
 const sq=x=>x*x;

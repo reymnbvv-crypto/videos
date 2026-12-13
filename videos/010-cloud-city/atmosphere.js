@@ -1,8 +1,8 @@
 // 從相機出發到真實表面為止，積分谷霧與陽光。每次由絕對秒數求前後光軸，不讀前一幀。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { shutter } from './shutter.js?v=a89ac6589bcc';
-import { pilot } from './flight.js?v=a89ac6589bcc';
+import { shutter } from './shutter.js?v=4dc8933137c6';
+import { pilot } from './flight.js?v=4dc8933137c6';
 
 function weather() {
   const n=96, data=new Uint8Array(n*n*n), r=createPRNG(15937);
@@ -213,7 +213,7 @@ vec2 trajectory(vec2 p,float z){
     vec4 flow=texture(velocity,p);
     vec3 bytes=round(flow.rgb*255.);
     vec2 travel=(bytes.xy*16.+vec2(mod(bytes.z,16.),floor(bytes.z/16.))-2048.)/32.;
-    span=mix(span,travel*delta*blur,flow.a);
+    span=mix(span,travel*delta*(blur/(1080.*delta.y)),flow.a);
   #endif
   return span;
 }
@@ -223,7 +223,7 @@ vec2 trajectory(vec2 p,float z){
 vec3 crossing(vec3 base,float z){
   float closest=z;
   vec2 at=tc;
-  vec2 reach=delta*4.17;
+  vec2 reach=delta*(4.17/(1080.*delta.y));
   for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
     vec2 point=tc+vec2(float(i),float(j))*reach;
     float d=distanceZ(point);
@@ -232,19 +232,20 @@ vec3 crossing(vec3 base,float z){
   float amount=1.-smoothstep(.61,.94,closest/z);
   if(amount<=0.)return base;
   vec2 d=trajectory(at,closest);
-  float len=length(d/delta);
+  float len=length(d/delta)*(1080.*delta.y);
   amount*=smoothstep(1.67,5.,len);
   if(amount<=0.)return base;
   d*=min(1.,19./len);
   float weight=0.;
   vec3 sum=vec3(0.);
-  for(int i=0;i<12;i++){
-    vec2 sampleUV=tc+d*((float(i)+.5)/12.-.5);
+  int n=len>15.*(1080.*delta.y)?24:12;
+  for(int i=0;i<n;i++){
+    vec2 sampleUV=tc+d*((float(i)+.5)/float(n)-.5);
     float depth=distanceZ(sampleUV);
     float cover=(1.-smoothstep(.07,.39,abs(closest-depth)/closest))*(1.-smoothstep(.82,1.,depth/z));
     sum+=texture(frame,sampleUV).rgb*cover;weight+=cover;
   }
-  return mix(base,sum/max(.001,weight),amount*weight*(.876/12.));
+  return mix(base,sum/max(.001,weight),amount*weight*(.876/float(n)));
 }
 #endif
 void main() {
@@ -253,13 +254,15 @@ void main() {
   vec3 rgb=front.rgb;
   vec2 span=trajectory(tc,z);
   float pixels=length(span/delta);
-  span*=min(1.,19./max(pixels,.01));
+  float scale=1./(1080.*delta.y);
+  span*=min(1.,19.*scale/max(pixels,.01));
   // 只對瞬間近掠和散景邊緣取樣，在景深落差較大的位置拒絕背景漏色。
-  float defocus=(1.-smoothstep(3.,26.,z))*glass;
-  if (pixels+defocus>.48){
+  float defocus=(1.-smoothstep(3.,26.,z))*glass*scale;
+  float radius=pixels*.5+defocus*3.;
+  if (radius>.125){
     float ws=1.;
     #ifdef SHUTTER
-      int taps=pixels>7.5?16:8;
+      int taps=radius>9.?32:radius>3.75?16:8;
     #else
       int taps=8;
     #endif
@@ -269,11 +272,12 @@ void main() {
       float rel=(distanceZ(uv)-z)/z;
       float w=1.-.94*smoothstep(.1,.6,abs(rel));
       #ifdef SHUTTER
-        w+=.831*smoothstep(.11,.71,rel)*smoothstep(1.67,5.,pixels);
+        w+=.831*smoothstep(.11,.71,rel)*smoothstep(1.67,5.,pixels/scale);
       #endif
       rgb+=texture(frame,uv).rgb*w;ws+=w;
     }
-    rgb/=ws;
+    // 略過靜止的像素。以連續權重淡入短軌跡，避免剛開始轉動時輪廓跳變。
+    rgb=mix(front.rgb,rgb/ws,smoothstep(.125,.44,radius));
   }
   vec4 vap=cloud(tc,z);
   #ifdef SHUTTER
@@ -365,7 +369,8 @@ export function atmosphere(layer,light,env,fine){
     rotation.copy(old.matrixWorld).setPosition(0,0,0).invert();
     uniforms.motionVP.value.copy(old.projectionMatrix).multiply(rotation).multiply(new T.Matrix4().makeTranslation(diff));
     const glass=env.target.purpose==='preview'&&env.study?.hidden?.glass?0:1;
-    uniforms.blur.value=glass*(fine?.54:.3);
+    // 原生 60 fps 用 135 度快門。實際曝光長度 1/160 秒，與畫面解析度無關。
+    uniforms.blur.value=glass*(fine?.375:.3);
     uniforms.glass.value=glass;
     renderer.setRenderTarget(base);
     renderer.render(scene,eye);

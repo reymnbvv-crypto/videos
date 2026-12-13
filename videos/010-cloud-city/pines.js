@@ -1,14 +1,14 @@
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { fbm,noise } from './erosion.js?v=a89ac6589bcc';
-import { air } from './daylight.js?v=a89ac6589bcc';
-import { flight } from './flight.js?v=a89ac6589bcc';
-import { roomForTree } from './karst.js?v=a89ac6589bcc';
-import { tide } from './layout.js?v=a89ac6589bcc';
-import { Block } from './masonry.js?v=a89ac6589bcc';
+import { fbm,noise } from './erosion.js?v=4dc8933137c6';
+import { air } from './daylight.js?v=4dc8933137c6';
+import { routePoint } from './flight.js?v=4dc8933137c6';
+import { roomForTree } from './karst.js?v=4dc8933137c6';
+import { tide } from './layout.js?v=4dc8933137c6';
+import { Block } from './masonry.js?v=4dc8933137c6';
 
 const tau=2*Math.PI;
-const metreSamples=Array.from({length:217},(_,i)=>flight(i/4));
+const metreSamples=Array.from({length:217},(_,i)=>routePoint(i/4));
 function clearance(x,y,z) {
   let d=Infinity;
   for(const p of metreSamples) d=Math.min(d,(x-p.x)**2+(y-p.y)**2+(z-p.z)**2);

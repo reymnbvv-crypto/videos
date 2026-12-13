@@ -27,8 +27,9 @@ void main(){
   float depth=1./gl_FragCoord.w;
   float seen=clipZ.x/(1.-texture(zbuf,uv+.26/vec2(textureSize(zbuf,0))).r*clipZ.y);
   if(abs(seen-depth)>.023+.011*depth||before.w<=0.)discard;
-  vec2 motion=(before.xy/before.w*.5+.5-uv)/delta;
-  // 每軸十二位元。小於 1/32 像素的速度變化不再區分。A 保存遠處的過渡。
+  // 位移按 1080 行換算後以每軸十二位元編碼，4K 放映也保留同一段快門軌跡。
+  vec2 motion=(before.xy/before.w*.5+.5-uv)*(1080.*delta.y)/delta;
+  // 參照尺寸下能分辨 1/32 像素。A 保存遠處的過渡。
   vec2 code=round(2048.+motion*min(32.,2046./max(.001,length(motion))));
   vec2 low=mod(code,16.);
   gl_FragColor=vec4(floor(code/16.),low.x+low.y*16.,255.*(1.-smoothstep(271.,409.,depth)))/255.;
