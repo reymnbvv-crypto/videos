@@ -21,7 +21,20 @@ def validate():
     html = (GALLERY / "index.html").read_text(encoding="utf-8")
     script = (GALLERY / "stills.js").read_text(encoding="utf-8")
     meta = json.loads((ROOT / "meta.json").read_text(encoding="utf-8"))
+    manifest = json.loads((ROOT.parent / "manifest.json").read_text(encoding="utf-8"))
+    (listing,) = (v for v in manifest["videos"] if v["id"] == ROOT.name)
+    for name in ("posterTime", "posterSrc", "stills"):
+        assert listing[name] == meta[name], name
     assert meta["stills"]["version"] == version(html)
+    cover = round(meta["posterTime"] * meta["fps"])
+    assert cover in FRAMES
+    with Image.open(ROOT / meta["posterSrc"], formats=["WEBP"]) as image:
+        assert image.size == (1280, 720)
+        with Image.open(GALLERY / f"f{cover:04}.webp") as still:
+            difference = np.asarray(image.convert("RGB"), dtype=np.float32) - np.asarray(
+                still.convert("RGB").resize(image.size, Image.Resampling.LANCZOS)
+            )
+            assert np.abs(difference).mean() < 4, "封面和劇照不同"
     assert "stills.js?v=" + version(script) in html
     data = json.loads(script.removeprefix("const stills = ").strip().removesuffix(";"))
     assert data["format"] == "WebP"
@@ -31,13 +44,15 @@ def validate():
     digests = set()
     for p in data["photos"]:
         pose = poses["poses"][p["frame"]]
+        assert (p["title"], p["note"]) == FRAMES[p["frame"]]
         assert abs(p["speed"] - pose["speed"]) < 0.0001 and abs(p["distance"] - pose["distance"]) < 0.001
         assert abs(p["height"] - pose["y"] + poses["tide"]) < 0.001
         for key in ["src", "thumb", "cut"]:
             if key not in p:
                 continue
             filename, digest = p[key].split("?v=")
-            assert re.fullmatch(r"[tdf]\d{4}\.webp", filename)
+            prefix = {"thumb": "t", "src": "f", "cut": "d"}[key]
+            assert filename == f"{prefix}{p['frame']:04}.webp"
             path = GALLERY / filename
             assert media_version([path]) == digest and digest not in digests
             digests.add(digest)
@@ -64,7 +79,7 @@ def snap(page, name):
 def center(page, width, base):
     k = page.evaluate("photos[i].frame")
     # 實看 4K 畫面定位水斗銅邊與兩面信號旗。檢查螢幕中央，和原始畫格逐像素對照。
-    aim = {725: (2451, 743), 1985: (3086, 1334), 2538: (2249, 1770)}[k]
+    aim = {725: (2311, 798), 1985: (2838, 1300), 2538: (2218, 1777)}[k]
     x, y = page.evaluate("""() => {
       const a=box.getBoundingClientRect(),b=art.getBoundingClientRect();
       return [(a.left+a.width/2-b.left)*3840/b.width,(a.top+a.height/2-b.top)*2160/b.height];

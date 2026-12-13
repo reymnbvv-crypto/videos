@@ -219,10 +219,11 @@ python3 scripts/pack_cloud_stills.py --site --archive
 python3 scripts/verify_cloud_stills.py --archive
 ```
 
-- `--render` 用 Three.js 重算十八格與三張對照圖，輸出到 `renders/cloud-stills/`。更動模型、光影或機位後，請先重新繪製。只更改說明和圖錄版面時可沿用原有 PNG。
-- `--site` 以 FFmpeg 編碼 WebP，依相機程式生成圖錄資料，連同片庫索引更新。每個圖檔的網址附帶內容版號，入口也會隨換圖或修訂而更新。請一起提交 `stills/`、`meta.json` 和 `videos/manifest.json`。
+- `--render` 用 Three.js 重算十八格與三張對照圖，輸出到 `renders/cloud-stills/`。繪製完成後才替換原圖，並複核場景、模型、光影和圖片的 SHA-256，存為 `sources.json`。只更改說明和圖錄版面時可沿用原有 PNG。
+- `--render --reuse` 會核對來源與每張圖的紀錄，只補算換過格號、遺失或內容有變的圖片。更動場景或引擎時仍會重繪整組。已有紀錄而比對不符的快取無法打包。
+- `--site` 以 FFmpeg 編碼 WebP，依相機程式生成圖錄資料，連同片庫索引更新。依 `posterTime` 從同一格產生 1280 × 720 的 `media/poster.webp`。每個圖檔的網址附帶內容版號，入口也會隨換圖或修訂而更新。請一起提交 `stills/`、`media/poster.webp`、`meta.json` 和 `videos/manifest.json`。
 - `--archive` 在本機產生 `renders/010-cloud-city-4K.zip`。解壓縮後開啟 `index.html` 即可瀏覽原始 PNG。圖錄的文字與飛行曲線都在檔案內，前往影片或幕後時才需要網路。若瀏覽器限制開啟本機網頁，可直接看資料夾內的 PNG。
-- 檢查程式預設核對網站的 39 個圖檔、機位、放大位置和觸控操作。加上 `--archive` 會另在暫存目錄解壓縮，從獨立的本機 HTTP 站台重跑一次。測試使用 Python 的 Pillow、NumPy、Playwright，以及支援 ES 模組偵測的 Node.js，製作環境為 Node.js 24。
+- 檢查程式預設核對網站的封面、39 個圖檔、圖說、機位、放大位置和觸控操作。加上 `--archive` 會另在暫存目錄解壓縮，從獨立的本機 HTTP 站台重跑一次。測試使用 Python 的 Pillow、NumPy、Playwright，以及支援 ES 模組偵測的 Node.js，製作環境為 Node.js 24。
 
 ### 《雲山巨城》的混音與試片
 
