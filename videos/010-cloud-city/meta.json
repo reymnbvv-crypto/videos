@@ -21,7 +21,7 @@
   "renderer": "three",
   "fps": 60,
   "duration": 54,
-  "posterTime": 16.083,
+  "posterTime": 16.083333333333332,
   "posterSrc": "media/poster.webp",
   "theme": "cinema-dark",
   "hasVoiceover": false,
@@ -61,6 +61,6 @@
   "generation": {
     "model": "Codex",
     "prompt": "以《紙鯨》為製作基準，第一視角航拍穿行於山水仙境中隱藏的東方工業巨城。Three.js 渲染，電影寫實，注意速度過渡與成片的細節。",
-    "notes": "54 秒連續第一視角，航程約 2.26 公里。Blender 模型與 Three.js 城景共用晨光。配樂《引水入雲》採用 VSCO 2 CE 的 CC0 樂器取樣，另有原創的風、水、機械與飛行聲。按 C 可切換聲音字幕。"
+    "notes": "54 秒第一視角，沿水路連續飛行約 2.26 公里。水輪和飛艇以 Blender 建模，全片以 Three.js 渲染。原創配樂《引水入雲》採用 VSCO 2 CE 的 CC0 樂器取樣。按 C 可切換聲音字幕，在「幕後」可查看航速、機位及試聽分軌。"
   }
 }

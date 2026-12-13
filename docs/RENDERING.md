@@ -210,6 +210,19 @@ python3 scripts/verify_cloud_audio.py renders/010-cloud-city.mp4 --lossless rend
 
 每秒另核對左右兩條波形及左右差，避免只比對中央聲道時漏掉聲像錯置。以 `--lossless` 指定全長電影混音，可比較 AAC 編碼前後的全頻與高頻誤差。合併單聲道時採左右等量相加取半，在 0.4 秒的視窗內分別計算全頻、30–140 Hz 和 240–7000 Hz 的能量變化。這些是數位訊號量測，無法代表特定喇叭上的聽感。
 
+### 下載用的立體聲分軌
+
+想在剪輯軟體裡拆開樂曲、風瀑和飛行聲，可以從相同的樂譜與定位程式重製三軌。先依上節產生 `renders/010-soundtrack.wav`，再執行第一行。第二行須等全長無損混音、母帶 MP4 和[網站播放檔](#同時提供-720p-與-1080p)都完成。
+
+```bash
+python3 scripts/pack_cloud_sound.py --stems
+python3 scripts/pack_cloud_sound.py --archive
+```
+
+- `--stems` 產生 `renders/010-sound/` 下三條 24 位元 WAV 和一條合奏。重製過程不會寫入網站的 MP3。程式會把合奏逐樣本對照原始混音，再驗證三軌的和。
+- `--archive` 加入 `renders/010-cloud-city.mix.wav`，核對這條送入 AAC 前的 32 位元浮點混音與母帶的時間對齊，並查驗兩份 WebVTT 和航段。完成後在 `renders/010-cloud-city-sound.zip` 保留五份 WAV、[分軌說明](../videos/010-cloud-city/audio/分軌說明.txt)、章節、聲音字幕和逐段航拍時間表。兩個選項可以合用。
+- 所有聲音檔都和第 0 秒對齊。要重新調整平衡，請只開 01、02、03。要搭配成片畫面並保留放映引擎的 12 個聲音打點，只開 05。
+
 ### 逐格檢視編碼損失
 
 `scripts/inspect_quality.py` 讀取固定幀率、BT.709 有限範圍的 YUV 4:2:0 MP4，核對每格的呈現時間。參照可以是 MP4，或 `--frame-cache` 下直接存放 `000000.png` 的那一層資料夾。以 `--first` 指定母帶或快取的起始格，預設從零開始。以下範例的萬用字元適用於資料夾裡只有一種快取的情況。

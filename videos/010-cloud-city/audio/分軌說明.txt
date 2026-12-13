@@ -1,0 +1,35 @@
+《雲山巨城》｜立體聲分軌
+CodeReel Studio   /   010   /   54 秒
+
+整片對齊第 0 秒，48 kHz，每聲道 2,592,000 個樣本。
+01 至 04 是 24 位元 PCM。05 是送進 AAC 編碼器前的 32 位元浮點 WAV。
+
+01  引水入雲
+    24 小節，4/4 拍，每小節 2.25 秒。箏與笛從谷口出發，弦樂、圓號和鼓在城內接過旋律。
+
+02  山谷與工坊
+    風、山林、瀑布、機房與雲港的環境聲。戴上耳機，聽第 29 至 31 秒，水聲從左側移到右側。
+
+03  飛行與機械
+    拍翅、水斗、傳動、列車汽笛、提升機和艇槳。第 7 秒可聽兩隻鶴的翅膀，第 37 秒有港鐘。
+
+04  三軌合奏
+    這是送入 CodeReel Studio 的原始混音。想自行調整平衡，請把 01、02、03 在同一時間起播，從原音量開始。試聽合奏時只開 04。三軌各自量化後再相加，與合奏檔的差異不超過 24 位元的兩個最小單位。
+
+05  放映混音
+    這條音軌含另外 12 個由放映引擎合成的短音，也保留播放音量和動態保護。與 MP4 的播放時鐘對齊，可單獨配合畫面使用。
+
+附檔
+    章節.vtt 可讀十個航段，聲音字幕.vtt 有二十一句繁體中文聲音提示。
+    航拍時間表.csv 記錄起訖時間和逐格位置。格號從 0 起算，結束格為下一段的第一格。
+
+來源
+    配樂《引水入雲》、箏、笛、鑼鼓、環境和動作聲為本片製作。
+    部分管弦樂器採用 VSCO 2 Community Edition 的 CC0 1.0 取樣。
+    錄音　Sam Gossner、Simon Dalzell
+    取樣剪輯　Elan Hickler / Soundemote
+    https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
+
+樂譜、空間定位與重製方式
+    https://github.com/reymnbvv-crypto/videos/tree/main/videos/010-cloud-city/audio
+    https://github.com/reymnbvv-crypto/videos/blob/main/docs/RENDERING.md
