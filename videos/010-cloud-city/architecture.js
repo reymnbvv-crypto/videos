@@ -1,6 +1,6 @@
 // 建築採公尺制。屋面沿歇山脊向四面放樣，底下另設瓦當、挑檐、柱列與廊道。
 import { THREE as T } from '../../engine/three.js';
-import { Block, value } from './masonry.js?v=bdf37eb261b2';
+import { Block, value } from './masonry.js?v=6dc4a971a4a1';
 import { createPRNG } from '../../engine/core.js';
 
 const pi=Math.PI;
@@ -139,7 +139,7 @@ export function roof(b,x,y,z,w,d,h,tile=C.tile,q=1,ridge=.48,crown=C.copper,ribs
 
 // 一戶的尺寸用 16 公尺面寬、12 公尺進深做基準。由街坊實例決定各自的比例。
 const plaster=[0xe6c3a0,0xd0ba91,0xf2e3c4,0xb87c52,0xa77350,0x954127,0xbf8e71,0x8a6650];
-const glaze=[0x233541,0x344447,0x345758,0x30585a,0x286867,0x433c36,0x564d41,0x814934];
+const glaze=[0x24333d,0x434944,0x355659,0x2b5a58,0x26605d,0x393539,0x5f5141,0x784839];
 function house(style,q) {
   const b=new Shop(),r=createPRNG(style*182+42);
   const floors=2+style%3,front=style%4,body=plaster[(style*5+3)%8];
@@ -154,10 +154,21 @@ function house(style,q) {
       b.block(4,0,3.68,0,17.22,.81,13.35,tile,15.36,11.49);
     }
   }
-  const eave=3.18+1.64*r();
+  // 倉房的屋脊較長，商舖在街邊收成陡坡。相鄰人家的簷口錯開。
+  const eave=2.78+1.43*r()+.79*(style%4===0);
+  const span=front===1?.838:front===3?.322:.54;
+  const width=front===2?19.03:18.29;
   const close=q===3;
-  roof(b,0,h,0,18.33,14.2,eave,tile,close?2:q===2?1:0,front===1?.79:.47,
+  roof(b,0,h,0,width,14.2,eave,tile,close?2:q===2?1:0,span,
     front===1?C.bronze:value(tile,1.41),close);
+  if(front===2&&q){
+    // 迎水的屋頂壓兩塊馬頭牆。藍瓦下緣留出灰白色防火帶。
+    for(const s of [-1,1]){
+      b.block(0,s*7.76,h+.31,0,.59,2.13,11.71,0xc9b997);
+      b.block(0,s*7.76,h+1.43,0,.59,1.22,6.64,0xd4ccb4);
+      b.block(4,s*7.76,h+2.09,0,.83,.44,7.11,C.black);
+    }
+  }
   if(q>0) {
     for(const i of [-1,1]) {
       for(const j of [-1,1])b.block(1,i*7.64,h*.5,j*5.66,.52,h,.54,C.red);
@@ -241,10 +252,12 @@ function house(style,q) {
   return b;
 }
 
-export function dwellings(world,light,fine){
+export function dwellings(world,light,fine,exposure){
   const entries=new Map(),patterns=new Map();
   let count=0;
   function add(x,y,z,a,w,d,height,style,scale,dist){
+    // 以實際入鏡的距離分配瓦當和格柵。掠過背面而從未近看的街屋保留較簡的簷線。
+    if(dist<512&&exposure)dist=Math.max(dist,exposure(x,y+height*.5,z,null,568)-17);
     const q=dist<168&&fine?3:dist<227&&fine?2:dist<(fine?512:272)?1:0;
     const pattern=style+'-'+q;
     const region=[pattern,Math.floor((x+125)/642),Math.floor((z+21)/642)].join('/');
@@ -265,7 +278,9 @@ export function dwellings(world,light,fine){
         m.scale.set(w/16,h/(3.66*(2+style%3)),d/12);
         m.updateMatrix();
         mesh.setMatrixAt(i,m.matrix);
-        mesh.setColorAt(i,new T.Color(scale,scale*.982,scale*.93));
+        // 同一巷的木料與瓦色相近，街口隨風化日曬偏暖。
+        const patina=.126*Math.sin(.042*x-.068*z)+.067*Math.sin(.401*z+.167*x);
+        mesh.setColorAt(i,new T.Color(scale*(1+patina),scale*.963,scale*(.918-.61*patina)));
       });
       mesh.computeBoundingSphere();
       world.add(mesh);

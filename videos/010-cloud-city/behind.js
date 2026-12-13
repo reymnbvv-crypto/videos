@@ -1,9 +1,10 @@
 // 預覽沿用同一個 WebGL context。航跡、取景框和速度圖都讀取正片的絕對時間。
 import { THREE as T, disposeObject3D } from '../../engine/three.js';
-import { flight, length, pilot } from './flight.js?v=bdf37eb261b2';
-import { tide, ridges, mills, viaduct, wards, voyage, isles } from './layout.js?v=bdf37eb261b2';
-import { chapters } from './shots.js?v=bdf37eb261b2';
-import { makeBoard } from './storyboard.js?v=bdf37eb261b2';
+import { flight, length, pilot } from './flight.js?v=6dc4a971a4a1';
+import { tide, ridges, mills, viaduct, wards, voyage, isles } from './layout.js?v=6dc4a971a4a1';
+import { capitals } from './highlands.js?v=6dc4a971a4a1';
+import { chapters } from './shots.js?v=6dc4a971a4a1';
+import { makeBoard } from './storyboard.js?v=6dc4a971a4a1';
 
 export const study={
   modes:{film:'成片',board:'分鏡',split:'左右比對',wire:'線框',clay:'素模',camera:'航線與速度'},
@@ -120,6 +121,17 @@ function survey(c,t,eye,orbit){
       line(c,ringAt(x,y*u,z,rx*r,rz*r),'#eebd763e',1.6);
     }
     line(c,[xy(x,y,z),xy(x,y+49,z)],'#eebd767a',3.4);
+  }
+  for(const [x,y,z,a,w,d,,drop,,tower] of capitals){
+    const s=Math.sin(a),k=Math.cos(a);
+    for(const t of [0,.47,1]){
+      const wall=ring(24,u=>{
+        const v=d*(t+.129*Math.sin(u)),p=w*.47*Math.cos(u);
+        return xy(x+k*p+s*v,y-drop*t-.29*Math.abs(p),z-s*p+k*v);
+      });
+      line(c,wall,'#eebd7645',1.6);
+    }
+    line(c,[xy(x,y,z),xy(x,y+tower,z)],'#eebd7688',3.4);
   }
   for(const [x,y,z,r,d] of isles){
     line(c,ringAt(x,y,z,r,r),'#b3b0a577');

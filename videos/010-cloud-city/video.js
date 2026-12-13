@@ -1,22 +1,22 @@
 import { THREE as T, createThreeLayer } from '../../engine/three.js?v=20261213-2';
-import { showStudy } from './behind.js?v=bdf37eb261b2';
-export { study } from './behind.js?v=bdf37eb261b2';
-import { atmosphere } from './atmosphere.js?v=bdf37eb261b2';
-import { forest } from './pines.js?v=bdf37eb261b2';
-import { sanctuaries } from './islands.js?v=bdf37eb261b2';
-import { skeins } from './cranes.js?v=bdf37eb261b2';
-import { pilot } from './flight.js?v=bdf37eb261b2';
-import { sunlight } from './daylight.js?v=bdf37eb261b2';
-import { stoneForest } from './karst.js?v=bdf37eb261b2';
-import { harbour } from './harbour.js?v=bdf37eb261b2';
-import { airships } from './fleet.js?v=bdf37eb261b2';
-import { shipping } from './shipping.js?v=bdf37eb261b2';
-import { aqueduct, freight, standards } from './aqueduct.js?v=bdf37eb261b2';
-import { workshops, skyroads } from './workshops.js?v=bdf37eb261b2';
-import { metropolis } from './city.js?v=bdf37eb261b2';
-import { waterworks } from './mill.js?v=bdf37eb261b2';
-import { river } from './cascade.js?v=bdf37eb261b2';
-export { chapters } from './shots.js?v=bdf37eb261b2';
+import { showStudy } from './behind.js?v=6dc4a971a4a1';
+export { study } from './behind.js?v=6dc4a971a4a1';
+import { atmosphere } from './atmosphere.js?v=6dc4a971a4a1';
+import { forest } from './pines.js?v=6dc4a971a4a1';
+import { sanctuaries } from './islands.js?v=6dc4a971a4a1';
+import { skeins } from './cranes.js?v=6dc4a971a4a1';
+import { pilot } from './flight.js?v=6dc4a971a4a1';
+import { sunlight } from './daylight.js?v=6dc4a971a4a1';
+import { stoneForest } from './karst.js?v=6dc4a971a4a1';
+import { harbour } from './harbour.js?v=6dc4a971a4a1';
+import { airships } from './fleet.js?v=6dc4a971a4a1';
+import { shipping } from './shipping.js?v=6dc4a971a4a1';
+import { aqueduct, freight, standards } from './aqueduct.js?v=6dc4a971a4a1';
+import { workshops, skyroads } from './workshops.js?v=6dc4a971a4a1';
+import { metropolis } from './city.js?v=6dc4a971a4a1';
+import { waterworks } from './mill.js?v=6dc4a971a4a1';
+import { river } from './cascade.js?v=6dc4a971a4a1';
+export { chapters } from './shots.js?v=6dc4a971a4a1';
 // 極近的棘爪、窗鈴和水珠另留給播放器。距離、長尾與都卜勒聲已隨三條分軌輸出。
 export const audioCues=[
   {at:9.968,sfx:'pop',gain:.024,pitch:1.41},
@@ -33,7 +33,7 @@ export const audioCues=[
   {at:51.899,sfx:'chime',gain:.024,pitch:1.12246},
 ];
 
-// 僅離線命令可選用規則取樣格。一般劇院和瀏覽器匯出保留較低的顯示記憶體需求。
+// 劇院與離線匯出共用同一組主場景超採樣。播放時沿用較輕量的取樣。
 export const sampleGrids=[2,3,4];
 
 export async function setup(env){

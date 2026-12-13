@@ -1,15 +1,18 @@
 // 山城沿等高線生長。每個街坊保留下層的擋土牆、外廊、街屋與上層的殿堂，並讓出轉輪的機坑。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { flight } from './flight.js?v=bdf37eb261b2';
-import { fbm, noise } from './erosion.js?v=bdf37eb261b2';
-import { mills, tide, wards, viaduct, lift } from './layout.js?v=bdf37eb261b2';
-import { Shop, colors as C, roof, pavilion, dwellings, pagoda, pinnacle, rail, lantern } from './architecture.js?v=bdf37eb261b2';
-import { value } from './masonry.js?v=bdf37eb261b2';
-import { dial } from './aqueduct.js?v=bdf37eb261b2';
+import { flight } from './flight.js?v=6dc4a971a4a1';
+import { fbm, noise } from './erosion.js?v=6dc4a971a4a1';
+import { mills, tide, wards, viaduct, lift } from './layout.js?v=6dc4a971a4a1';
+import { Shop, colors as C, roof, pavilion, dwellings, pagoda, pinnacle, rail, lantern } from './architecture.js?v=6dc4a971a4a1';
+import { arcades, prospects, shopfronts } from './streets.js?v=6dc4a971a4a1';
+import { highlands } from './highlands.js?v=6dc4a971a4a1';
+import { value } from './masonry.js?v=6dc4a971a4a1';
+import { dial } from './aqueduct.js?v=6dc4a971a4a1';
 
 const tau=Math.PI*2,pi=Math.PI;
 const path=Array.from({length:109},(_,i)=>flight(i*.5));
+const exposure=prospects(path);
 function fromPath(x,y,z) {
   let best=Infinity;
   for(const p of path)best=Math.min(best,(p.x-x)**2+(p.y-y)**2+(p.z-z)**2);
@@ -519,9 +522,38 @@ function armillary(city,light,fine) {
   return {moving,update};
 }
 
+// 把通風的兩層店屋掛在較高的裸牆上，為維修通道、落水、輪緣和吊籠留出空間。
+function hang(arc,x,y,z,a,w,d,h,id,j,seed){
+  if(id===12||j===0||h<32)return;
+  const r=createPRNG(seed+13);
+  for(const side of [0,-1,1]){
+    const az=a+side*pi*.5,sn=Math.sin(az),cs=Math.cos(az);
+    const width=side?d:w,depth=(side?w:d)*.49;
+    const X=x+sn*depth,Z=z+cs*depth;
+    const near=exposure(X,y-12,Z,az,side?569:908);
+    if(!Number.isFinite(near)||r()<(side?.493:.188))continue;
+    const bays=width>29?2:1,pitch=width/bays;
+    const num=Math.min(3,Math.floor(h*.563/11.84));
+    for(let k=0;k<bays;k++){
+      const dx=(k-.5*(bays-1))*pitch+(.5-r())*1.57;
+      const px=X+cs*dx,pz=Z-sn*dx;
+      let level=y-1.73-3.92*r();
+      for(let m=0;m<num;m++){
+        const height=9.94+r()*3.14;
+        const width=pitch*(.727+.217*r());
+        if(!conflict(px+sn*3,pz+cs*3,level-height-5,level+1,width*.54)){
+          if(m===0||r()>.37)arc.add(px,level,pz,az,width,height,Math.floor(6*r()),near,.69+.439*r());
+        }
+        level-=height+1.22;
+      }
+    }
+  }
+}
+
 export function metropolis(world,light,fine) {
   const city=new T.Group();city.name='山城';
-  const houses=dwellings(city,light,fine);
+  const houses=dwellings(city,light,fine,exposure);
+  const arc=arcades(city,light,fine,path);
   const places=[],trees=[],chimneys=[];
   world.add(city);
   for(const [id,[cx,cz,h,rx,rz,n,ht,palette]] of wards.entries()) {
@@ -569,6 +601,9 @@ export function metropolis(world,light,fine) {
           footing(b,w*1.18,wall,front,q,j===0,r);
           reservoir(b,x,y,z,toRiver,w*1.18,wall,front,id,j,k,q);
         });
+        const seed=107801+id*38603+j*731+k;
+        arc.footing(x,y,z,toRiver,w*1.18,front,wall);
+        hang(arc,x,y,z,toRiver,w*1.18,front,wall,id,j,seed);
         const op=r();
         if(op<.096||second>y-8) {
           trees.push([x,y,z,Math.min(w,dz)*.39]);
@@ -586,12 +621,8 @@ export function metropolis(world,light,fine) {
             b.place(x,y,z,az,()=>pagoda(b,0,0,0,hh+14,3,q?1:0,style%4));
           }
         }else {
-          houses.add(x,y+.73,z,az,ww,depth,hh,style,.79+.46*r(),near);
-          if(dz-depth>11.86&&w>16&&r()<.65){
-            const back=-(dz*.373);
-            houses.add(x+Math.sin(az)*back,y+.73,z+Math.cos(az)*back,az,ww*.77,
-              7,hh*1.43,(style+2)%12,.78+.37*r(),near);
-          }
+          const hue=.79+.46*r(),back=dz-depth>11.86&&w>16&&r()<.65?.78+.37*r():0;
+          shopfronts(houses,{x,y,z,a:az,w,d:dz,ww,depth,hh,style,hue,near,seed,back});
         }
         if(r()>.78&&q)places.push({x,y,z,az,extent:w});
       }
@@ -603,5 +634,6 @@ export function metropolis(world,light,fine) {
     mesh.name='街坊 '+id;
     city.add(mesh);
   }
-  return {city,count:houses.finish(),places,trees,chimneys,clock:armillary(city,light,fine)};
+  highlands(city,houses,light,fine,arc);
+  return {city,count:houses.finish(),galleries:arc.finish(),places,trees,chimneys,clock:armillary(city,light,fine)};
 }

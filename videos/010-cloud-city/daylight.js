@@ -1,6 +1,6 @@
 // 以公尺為單位的清晨日照。所有不透明表面先留在線性空間計算，再加山谷散射與高光肩部。
 import { THREE as T } from '../../engine/three.js';
-import { patina, bedrock } from './erosion.js?v=bdf37eb261b2';
+import { patina, bedrock } from './erosion.js?v=6dc4a971a4a1';
 
 export const air = /* glsl */`
 uniform sampler2D grain;
@@ -218,10 +218,9 @@ varying vec3 N;
 varying vec3 land;
 varying vec3 objP;
 varying vec3 objN;
-#ifdef TENEMENT
-  flat varying vec2 lot;
-#endif
+flat varying vec2 lot;
 void main(){
+  lot=vec2(0.);
   tint=color;
   id=kind;
   objP=position;objN=normal;
@@ -229,9 +228,7 @@ void main(){
   vec3 n=normal;
   #ifdef USE_INSTANCING
     point=instanceMatrix*point;
-    #ifdef TENEMENT
-      lot=floor(instanceMatrix[3].xz);
-    #endif
+    lot=floor(instanceMatrix[3].xz);
     mat3 m=mat3(instanceMatrix);
     n=m*(n/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2])));
     #ifdef USE_INSTANCING_COLOR
@@ -250,8 +247,8 @@ varying vec3 N;
 varying float id;
 varying vec3 objP;
 varying vec3 objN;
+flat varying vec2 lot;
 #ifdef TENEMENT
-  flat varying vec2 lot;
   uniform vec3 home;
   // 每一面窗依街址、樓高和開間決定明暗。同一盞燈也照到欄杆、窗桁與簷下。
   float occupied(vec2 flatID,float side){
@@ -261,7 +258,7 @@ varying vec3 objN;
   }
   float gleam(vec2 k,float side) {
     if(k.y<0.||k.y>=home.x)return 0.;
-    return smoothstep(.761,.852,occupied(k,side)+.044*(home.y-1.));
+    return smoothstep(.796,.912,occupied(k,side)+.044*(home.y-1.));
   }
   vec2 address(vec3 p,bool lateral){
     return vec2(lateral?p.z/2.8675:p.x/3.09+.5,p.y/3.66);
@@ -479,7 +476,10 @@ void main(){
       #ifdef TENEMENT
         float lantern=occupied(floor(room),frontage(objP,a.x>.68));
       #else
-        float lantern=fract(sin(dot(floor(room)+floor(id+.3)*5.22,vec2(79.731,47.33)))*1818.538);
+        vec2 key=floor(room)+floor(id+.3)*5.22+lot;
+        vec3 code=fract(key.xyx*vec3(.1031,.103,.0973));
+        code+=dot(code,code.yzx+33.33);
+        float lantern=fract((code.x+code.y)*code.z);
       #endif
       float post=smoothstep(.446-edge,.446+edge,dist.x);
       float rim=smoothstep(.386-edge,.386+edge,dist.y);
@@ -490,15 +490,20 @@ void main(){
       float span=.327-.121*step(id,10.5);
       float inside=(1.-smoothstep(span-edge,span+edge,dist.x))*(1.-smoothstep(.267-edge,.267+edge,dist.y));
       float shutter=step(.14,lantern);
-      float lit=smoothstep(.761,.852,lantern+.044*(id-11.))*shutter;
+      float lit=smoothstep(.796,.912,lantern+.044*(id-11.))*shutter;
       vec3 pane=vec3(.022,.032,.033)+vec3(.058,.047,.029)*dirt.g;
       col=mix(col,stud,max(rim,post));
       col=mix(col,mix(pane,stud,bars),inside*shutter);
       col=mix(tint*.61,col,fade);
       weather*=.72+.25*shutter;
-      vec3 paper=mix(vec3(1.29,.416,.086),vec3(1.39,.779,.321),sat(3.7*(lantern-.79)));
-      float curtain=.597+.411*dirt.g+.16*window.y;
-      lamps=paper*lit*inside*max(.0,1.-bars)*curtain*fade;
+      // 窗紙的不規則透光和天光的側斜反射。遠窗按整個開間混合，避免壓成一排跳動的亮點。
+      vec3 paper=mix(vec3(1.14,.395,.092),vec3(1.32,.781,.389),sat(4.2*(lantern-.81)));
+      float wick=.58+.69/(1.+18.*dot(window-vec2(.47,.58),window-vec2(.47,.58)));
+      float curtain=(.47+.436*dirt.g+.13*window.y)*mix(.895,wick,fade);
+      float size=mix(inside*(1.-bars),span*.819,smoothstep(.16,.57,footprint));
+      lamps=paper*lit*max(.0,size)*curtain*fade;
+      float facing=1.-abs(dot(n,normalize(cameraPosition-p)));
+      lamps+=vec3(.017,.034,.043)*shutter*inside*fade*sq(facing)*(1.-lit);
       o*=mix(.89,.33,inside*shutter*.96);
     }
     #ifdef TENEMENT

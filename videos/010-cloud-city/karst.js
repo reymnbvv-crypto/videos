@@ -1,7 +1,7 @@
 import { createPRNG, smoothstep } from '../../engine/core.js';
-import { Block, value } from './masonry.js?v=bdf37eb261b2';
-import { ridges, wards, mills, tide, cataracts, sluices, fleet, voyage } from './layout.js?v=bdf37eb261b2';
-import { fbm, noise } from './erosion.js?v=bdf37eb261b2';
+import { Block, value } from './masonry.js?v=6dc4a971a4a1';
+import { ridges, wards, mills, tide, cataracts, sluices, fleet, voyage } from './layout.js?v=6dc4a971a4a1';
+import { fbm, noise } from './erosion.js?v=6dc4a971a4a1';
 
 const tau=2*Math.PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -278,6 +278,15 @@ export function stoneForest(root,lighting,fine) {
     if(!far||ranges) parcels.push({mesh,key,anchor});
   }
   ridges.forEach((p,index)=>add(p,index));
+  // 峽口兩岸露出的石骨，接續主峰與階梯城。給每座岩丘獨立的地貌與植群種子。
+  const outcrops=[
+    [781,354,-969,87,76,.48],[1026,501,-972,99,136,.27],
+    [487,393,-1635,109,94,.36],[384,331,-1703,85,68,.33],[531,447,-1593,78,89,.54],
+    [-611,481,-2849,146,144,.38],[-530,368,-2677,68,135,.35],[-407,426,-2821,95,130,.37],
+    [-164,511,-2811,119,163,.54],[-31,377,-2609,89,147,.55],
+    [203,316,-2563,113,87,.34],[311,416,-2627,117,134,.37],
+  ];
+  outcrops.forEach((p,i)=>add(p,209+i,true));
   for (let i=0;i<wards.length;i++){
     const [x,z,h,rx,rz]=wards[i];
     add([x,h-8,z,rx*1.04,rz*1.04,.22],300+i,true);
