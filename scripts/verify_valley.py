@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 import json
+from statistics import median
 from cloud_frames import REPO_ROOT, SETUP, render_page
 
 # 先以物件包圍球排除大部分地形。剩下的按連續 96 面分盒檢查。
@@ -38,14 +39,25 @@ CHECK = """async ()=>{
  const fps=60,limit=32,checks=[];
  const {chapters}=await import('./videos/010-cloud-city/shots.js');
  const table=chapters.map(c=>({shot:c.title,metres:limit,when:null,part:null}));
- // 旗面的日輪在布格 (9,8)。量測相機至其中心的視線是否被同一艘船或貨廂擋住。
+ // 日輪與四個靠近旗角的布點均須避開船身或貨廂。另以 1920 × 1080 換算投影外框。
+ const {signalCut}=await import('./videos/010-cloud-city/trade.js');
  const ray=new T.Raycaster(),p0=new T.Vector3(),p1=new T.Vector3();
  const crew=[['貨廂報信',32.25,33.25],['船艉接旗',41.25,43.5]].map(([name,lo,hi])=>{
    const actor=scene.getObjectByName(name);
    const position=actor.geometry.attributes.position,occluders=[];
    actor.parent.traverseVisible(q=>{if(q.isMesh&&q!==actor&&!q.material.transparent)occluders.push(q)});
    const last=new Float32Array(position.array.length);
-   const record={name,visible:0,frames:0,continuous:0,speed:0};
+   const record={name,visible:0,clear:0,width:[],height:[],frames:0,continuous:0,speed:0,min:1,max:1};
+   const row=position.count-25*17,edges=[];
+   const flat=i=>new T.Vector3().fromArray(signalCut(i%25/24,Math.floor(i/25)/16));
+   for(let i=0;i<25*17;i++){
+     const edge=d=>edges.push([row+i,row+i+d,flat(i).distanceTo(flat(i+d))]);
+     if(i%25<24)edge(1);
+     if(i<25*16){
+       edge(25);
+       if(i%25<24)edge(26);
+     }
+   }
    let sequence=0;
    function sample(t){
      for(let i=0;i<position.count;i++){
@@ -54,15 +66,39 @@ CHECK = """async ()=>{
        if(t>0)record.speed=Math.max(record.speed,fps*p0.distanceTo(p1.fromArray(last,i*3)));
      }
      last.set(position.array);
+     for(const [i,j,span] of edges){
+       const ratio=p0.fromBufferAttribute(position,i).distanceTo(p1.fromBufferAttribute(position,j))/span;
+       record.min=Math.min(record.min,ratio);
+       record.max=Math.max(record.max,ratio);
+     }
      if(t<lo||t>hi)return;
      record.frames++;
-     p0.fromBufferAttribute(position,position.count-25*17+8*25+9).applyMatrix4(actor.matrixWorld);
-     ray.far=p0.distanceTo(camera.position)-.005;
-     p0.project(camera);
-     ray.setFromCamera(p0,camera);
-     if(Math.max(Math.abs(p0.x),Math.abs(p0.y),Math.abs(p0.z))<1&&ray.intersectObjects(occluders,false).length===0){
-       record.visible++;record.continuous=Math.max(record.continuous,++sequence);
-     }else sequence=0;
+     let minU=Infinity,minV=Infinity,maxU=-Infinity,maxV=-Infinity,seen=0;
+     for(const [i,j] of [[9,8],[4,3],[19,3],[19,13],[4,13]]){
+       p0.fromBufferAttribute(position,row+25*j+i).applyMatrix4(actor.matrixWorld);
+       ray.far=p0.distanceTo(camera.position)-.005;
+       p0.project(camera);
+       ray.setFromCamera(p0,camera);
+       if(Math.max(Math.abs(p0.x),Math.abs(p0.y),Math.abs(p0.z))<1&&ray.intersectObjects(occluders,false).length===0){
+         seen++;
+         if(i===9)record.visible++;
+       }
+     }
+     for(let i=row;i<position.count;i++){
+       p0.fromBufferAttribute(position,i).applyMatrix4(actor.matrixWorld).project(camera);
+       minU=Math.min(minU,p0.x);maxU=Math.max(maxU,p0.x);
+       minV=Math.min(minV,p0.y);maxV=Math.max(maxV,p0.y);
+     }
+     const w=960*(maxU-minU),h=540*(maxV-minV);
+     record.width.push(w);record.height.push(h);
+     if(seen===5){
+       record.clear++;
+       if(w>10&&h>7){
+         record.continuous=Math.max(record.continuous,++sequence);
+         return;
+       }
+     }
+     sequence=0;
    }
    return {sample,record};
  });
@@ -243,10 +279,13 @@ async def verify(gl):
         raise ValueError(f"檢查垂幡的布面伸縮 {flags}")
     print(f"兩面垂幡的三角形邊長介於平面裁片的 {flags['min']:.3%} 和 {flags['max']:.3%}")
     for m in report['signals']:
-        if m['continuous'] < 24 or not 0 < m['speed'] < 6:
+        if (m['continuous'] < (100 if m['name'] == '船艉接旗' else 48)
+                or not 0 < m['speed'] < 6 or not .96 < m['min'] <= m['max'] < 1.04):
             raise ValueError(f"檢查信號工 {m}")
-        print(f"{m['name']} 旗心在 {m['visible']} / {m['frames']} 格未受本體遮擋，"
-              f"最長連續 {m['continuous']} 格，局部頂點最高速度 {m['speed']:.2f} m/s")
+        print(f"{m['name']} 旗心可見 {m['visible']} / {m['frames']} 格，五個取樣均可見 {m['clear']} 格，"
+              f"旗面中位寬高 {median(m['width']):.2f} × {median(m['height']):.2f} px，"
+              f"五點可見且超過 10 × 7 px 最長連續 {m['continuous']} 格。"
+              f"局部頂點最高速度 {m['speed']:.2f} m/s，布邊長介於 {m['min']:.2%} 和 {m['max']:.2%}")
     print(f"子午儀柱礎與角樓的 72 個落腳點均有岩面，柱底至少低於石面 {wheels['footing']:.2f} 公尺")
     for d in wheels['dials']:
         if d['hits']:

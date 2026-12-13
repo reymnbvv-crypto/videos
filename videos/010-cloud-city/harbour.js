@@ -1,9 +1,9 @@
 // 向上運貨，向下配重。上游輪機沿山壁帶動兩部絞索，底層面向渡槽，頂層通往艇庫。
 import { THREE as T } from '../../engine/three.js';
-import { crate, worker, pennants, signalman, porters } from './trade.js?v=b26cc527a80b';
-import { Shop, colors as C, lantern, rail, pavilion, roof, pinnacle } from './architecture.js?v=b26cc527a80b';
-import { dial } from './aqueduct.js?v=b26cc527a80b';
-import { lift, cageHeight, tide } from './layout.js?v=b26cc527a80b';
+import { crate, worker, pennants, signalman, porters } from './trade.js?v=56b5e6153531';
+import { Shop, colors as C, lantern, rail, pavilion, roof, pinnacle } from './architecture.js?v=56b5e6153531';
+import { dial } from './aqueduct.js?v=56b5e6153531';
+import { lift, cageHeight, tide } from './layout.js?v=56b5e6153531';
 import { createPRNG } from '../../engine/core.js';
 
 const sides=[-1,1], pi=Math.PI;
@@ -138,7 +138,64 @@ function liftFrame(b,fine) {
   });
 }
 
+// 前框架以榫座承托上樑，下面的兩道腹桁將載重傳到左右兩個導輪座。
+function carriageTrim(b){
+  const brass=(x,y,z,r)=>b.beamOf(2,[x,y,z],[x,y,z+.068],r,C.brass);
+  for(const s of sides){
+    const x=s*6.42;
+    b.block(3,x,6.34,3.81,.897,.396,.673,C.iron);
+    b.block(2,x,5.91,3.741,.806,.125,.851,C.bronze);
+    b.block(2,x,3.618,4.101,.089,4.85,.044,C.copper);
+    b.block(2,x,1.621,3.723,.807,.168,.817,C.brass);
+    b.block(1,x,6.449,4.043,1.182,.313,.467,C.cypress,1.621,.719);
+    b.block(2,x,6.329,4.069,1.253,.095,.449,C.copper);
+    b.block(3,x,7.393,4.011,.869,.775,.163,C.iron);
+    for(const side of sides)for(const h of [-.21,.21])brass(x+.261*side,7.393+h,4.082,.117);
+    for(const z of [3.986,-3.988]){
+      b.beamOf(3,[.25*s,-1.17,z],[5.486*s,-2.061,z],.152,C.iron,.221);
+      b.beamOf(2,[5.66*s,-2.207,z],[4.27*s,-1.151,z],.12,C.copper);
+      for(let j=1;j<=3;j++){
+        b.beamOf(2,[1.24*j*s,-1.147,z],[1.24*j*s,-1.171-.227*j,z],.106,C.bronze);
+      }
+    }
+    b.block(3,6.081*s,-1.741,4.714,1.376,1.317,.148,C.iron);
+    b.block(2,6.071*s,-1.793,4.795,1.203,1.127,.055,C.bronze);
+    b.block(3,6.07*s,-1.792,4.852,.866,.807,.134,C.iron);
+    for(const d of sides)for(const u of sides)brass(6.072*s+d*.456,-1.798+.416*u,4.81,.16);
+    for(const d of sides)b.block(1,5.769*s,5.848,d*4.159,.249,1.687,.29,C.cypress);
+  }
+  for(let j=-1;j<=1;j++){
+    const x=4.09*j;
+    b.block(2,x,1.623,3.738,.514,.158,.516,C.bronze);
+    b.block(3,x,5.258,3.777,.543,.35,.504,C.iron);
+    b.block(2,x,5.497,3.751,.852,.179,.673,C.copper);
+    for(const s of sides){
+      b.beamOf(1,[x,4.733,3.89],[x+s*.659,5.613,3.89],.164,C.cypress);
+      b.beamOf(2,[x,4.733,3.969],[x+s*.659,5.613,3.969],.054,C.brass);
+    }
+  }
+  b.block(1,0,7.694,4.072,12.784,.187,.206,C.cypress);
+  b.block(2,0,7.611,4.117,12.754,.045,.212,C.copper);
+  b.block(2,0,-.812,4.559,14.434,.134,.131,C.bronze);
+  b.block(1,0,-.438,4.54,14.348,.343,.112,0x23373a);
+  for(let k=-6;k<=6;k++){
+    b.block(3,k*1.063,-.45,4.596,.264,.846,.095,C.iron);
+    for(const y of [-.177,-.689])brass(k*1.063,y,4.611,.099);
+  }
+  // 橫梁上的回紋嵌條按兩邊的榫座分段，中央保留日輪的位置。
+  for(const s of sides)for(let j=0;j<6;j++){
+    const x=s*(1.672+.742*j);
+    b.block(1,x,7.187,4.043,.713,.542,.091,C.red);
+    b.block(2,x,7.023,4.097,.564,.071,.036,C.copper);
+    b.block(2,x,7.361,4.097,.564,.071,.036,C.brass);
+    b.block(2,x+s*.252,7.191,4.097,.071,.354,.036,C.copper);
+    b.block(2,x-s*.251,7.241,4.097,.071,.244,.036,C.brass);
+    b.block(2,x-s*.131,7.148,4.097,.297,.071,.036,C.copper);
+  }
+}
+
 function freightCar(b,fine){
+  if(fine)carriageTrim(b);
   const n=fine?32:8;
   b.block(3,0,-.526,0,14.46,1.18,9.064,C.iron);
   b.block(2,0,-1.112,0,14.78,.25,9.36,C.copper);
@@ -186,17 +243,17 @@ function freightCar(b,fine){
   let r=createPRNG(4437);
   for(let k=0;k<4;k++){
     const x=2.65*(k-1.5);
-    crate(b,x,.18,-1.16,2.53,3.04,3.31,true,k%2?C.oiled:C.red);
-    if(k!==1)crate(b,x,3.328,-1.12,2.34,1.65*r()+.73,2.83,true,k%2?C.cedar:C.oiled);
+    crate(b,x,.18,-1.16,2.53,3.04,3.31,true,k===2?0x284345:k%2?C.oiled:C.red);
+    if(k!==1)crate(b,x,3.328,-1.12,2.34,1.65*r()+.73,2.83,true,k===2?0x25423d:k%2?C.cedar:C.oiled);
   }
   crate(b,-1.38,.195,1.81,2.77,2.184,2.318);
   crate(b,-4.32,.195,1.834,2.78,3.281,2.334,true,0x3a655e);
   worker(b,4.918,.19,2.663,-.62,C.chalk,1);
   // 前廂報信台。腳凳讓舉高的旗面能越過扶手，正面仍保留腰高的欄杆。
-  b.block(1,2.18,.352,3.21,1.87,.336,1.387,C.cedar);
-  b.block(1,2.18,.554,3.21,1.965,.068,1.401,C.oiled);
-  for(const s of sides)b.block(2,2.18+s*.753,.388,3.21,.102,.399,1.42,C.bronze);
-  if(!fine)worker(b,1.92,.59,3.48,.154,C.chalk);
+  b.block(1,1.88,.352,3.21,1.87,.336,1.387,C.cedar);
+  b.block(1,1.88,.554,3.21,1.965,.068,1.401,C.oiled);
+  for(const s of sides)b.block(2,1.88+s*.753,.388,3.21,.102,.399,1.42,C.bronze);
+  if(!fine)worker(b,1.576,.59,3.48,.178,C.chalk);
   worker(b,.566,.19,2.203,.712,C.turquoise,2);
 }
 
@@ -237,7 +294,7 @@ function updraft(world,light,fine){
   const carrier=car.mesh(interior);
   carrier.name='上行貨廂';
   carrier.position.z=13.68;
-  const signal=fine?signalman(carrier,interior,1.92,.59,3.48,.154):null;
+  const signal=fine?signalman(carrier,interior,1.576,.59,3.48,.178):null;
   const rope=new Shop(),weight=new Shop();
   for(const s of sides){
     const x=s*4.77;

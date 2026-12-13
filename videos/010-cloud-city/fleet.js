@@ -1,9 +1,9 @@
 // 航程和船艏方向共用 layout。每一葉槳從船身座標旋轉，懸吊的尾旗由風相位驅動。
 import { THREE as T } from '../../engine/three.js';
-import { fleet, voyage } from './layout.js?v=b26cc527a80b';
-import { Shop, colors as C } from './architecture.js?v=b26cc527a80b';
-import { worker, pennants, signalman } from './trade.js?v=b26cc527a80b';
-import { foundry } from './model.js?v=b26cc527a80b';
+import { fleet, voyage } from './layout.js?v=56b5e6153531';
+import { Shop, colors as C } from './architecture.js?v=56b5e6153531';
+import { worker, pennants, signalman } from './trade.js?v=56b5e6153531';
+import { foundry } from './model.js?v=56b5e6153531';
 
 export function shipPose(i,t){
   const [x,y,z,yaw]=voyage(i,t);
@@ -39,10 +39,14 @@ export async function airships(env,water,light,fine) {
         const f=z/49;
         worker(watch,x,-31.61+3.21*f*f+.86*f**4,z,a,c,task);
       }
-      const station=41.21/49;
-      const deckY=-31.61+3.21*station*station+.86*station**4;
-      if(fine)answer=signalman(root,light.solid,-2.35,deckY,41.21,-.714,true);
-      else worker(watch,-2.35,deckY,41.21,-.714,C.turquoise,1);
+      // 艉甲板向上收窄，報信台墊成水平，避開橫過旗面的尾索。
+      const x=-4.12,z=43.34,a=-.68,u=z/49;
+      const y=-31.63+3.21*u*u+.86*u**4+.14;
+      watch.block(1,x,y-.177,z,1.09,.35,1.11,C.cypress);
+      watch.block(1,x,y-.046,z,1.14,.092,1.17,C.cedar);
+      for(const s of [-1,1])watch.block(2,x+s*.469,y-.053,z,.083,.108,1.176,C.brass);
+      if(fine)answer=signalman(root,light.solid,x,y,z,a,true);
+      else worker(watch,x,y,z,a,C.turquoise,1);
       const crew=watch.mesh(light.solid);
       crew.name='值班船員';root.add(crew);
       flags=pennants(root,light,tailFlags);

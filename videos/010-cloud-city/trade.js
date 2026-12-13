@@ -1,8 +1,8 @@
 // 隨船、貨架與港台移動的工人，足底為各自的局部原點。身高約 1.7 公尺。
 import { smoothstep } from '../../engine/core.js';
 import { THREE as T } from '../../engine/three.js';
-import { value } from './masonry.js?v=b26cc527a80b';
-import { Shop, colors as C } from './architecture.js?v=b26cc527a80b';
+import { value } from './masonry.js?v=56b5e6153531';
+import { Shop, colors as C } from './architecture.js?v=56b5e6153531';
 
 export function worker(b,x,y,z,yaw,coat=C.scarlet,job=0) {
   const skin=0xb16c42,cloth=0x32333b;
@@ -31,6 +31,11 @@ export function worker(b,x,y,z,yaw,coat=C.scarlet,job=0) {
     }
     if(job===2)b.block(1,0,1.043,.394,.422,.46,.353,C.oiled);
   });
+}
+
+// 與逐格的布面檢查共用同一張裁片。
+export function signalCut(u,v){
+  return [1.167*u-.243*(1.-Math.abs(v*2-1))*smoothstep(.61,1,u),.41+.793*v,0];
 }
 
 // 貨廂與船艉各有一名信號工。骨架在本地座標求值，衣袖與前臂共用肘點。
@@ -96,14 +101,16 @@ export function signalman(parent,material,x,y,z,yaw,deck=false){
   });
   let cloth;
   const pole=part(()=>{
-    b.column(1,0,0,0,[[.021,-.175],[.019,.847]],8,C.cedar);
-    b.column(2,0,.835,0,[[.027,-.024],[.037,.011],[.0,.091]],8,C.brass);
+    b.column(1,0,0,0,[[.028,-.21],[.024,1.264]],8,C.cedar);
+    b.column(2,0,1.251,0,[[.036,-.042],[.053,.012],[.0,.117]],8,C.brass);
     cloth=b.mat.length;
     b.mode=6;
-    b.grid(24,16,(u,v)=>[.66*u-.164*(1.-Math.abs(v*2-1))*smoothstep(.67,1,u),.387+.411*v,0],
+    b.grid(24,16,signalCut,
       (u,v,p,i,j)=>{
         const d=Math.hypot(i-9,j-8);
-        return j<2||j>14||i<2||d<2.5||Math.abs(d-5)<.8?0xffc44e:0xc72b17;
+        const seam=j<2||j>14||i<2;
+        if(deck)return d<3.76||seam?0xffefaa:0xe9190a;
+        return d<2.88||Math.abs(d-5.43)<.87||seam?0xffdf88:0xe82d0e;
       });
   });
   const mesh=b.mesh(material);
@@ -130,13 +137,22 @@ export function signalman(parent,material,x,y,z,yaw,deck=false){
     pose(upper,chest,.176,.398,.032,-.315,.0,.372+1.655*active+.221*wave);
     pose(arm,upper,0,-.312,0,.054,.0,.736+.31*active+.093*wave);
     pose(pole,arm,0,-.315,0,-.115,.0,-1.67-1.636*active-.039*wave);
+    // 從旗桿逐列沿經線積分。燕尾兩端按各自的裁片長度延伸，末端的反摺不會拉長布料。
+    const breeze=.167*Math.sin(2.37*t+.9);
+    let last=0,px=0,py=0,pz=0;
     for(const {pose:m,start,end} of bones)for(let i=start;i<end;i++){
       point.fromArray(b.xyz,i*3);
       if(i>=cloth){
-        const d=point.x/.653;
-        point.z=.172*d*Math.sin(7.31*t-4.2*d+2.74*point.y);
-        point.x*=.972+.019*Math.cos(6.71*t+7.42*d);
-        point.y+=d*(.043*Math.sin(6.24*t-5.16*d)-.121);
+        if((i-cloth)%25===0)last=px=py=pz=0;
+        const dx=point.x-last,u=(point.x+last)/2.334;
+        last=point.x;
+        const angle=breeze+(.276+.422*u)*Math.sin(7.31*t-5.39*u+.11*point.y)
+          +.143*u*Math.cos(10.17*t-8.86*u);
+        const drop=.017+.012*Math.cos(7.31*t-4.63*u);
+        px+=dx*Math.cos(angle)*Math.cos(drop);
+        py-=dx*Math.sin(drop);
+        pz+=dx*Math.sin(angle)*Math.cos(drop);
+        point.set(px,point.y+py,pz);
       }
       point.applyMatrix4(m);
       position.setXYZ(i,point.x,point.y,point.z);

@@ -1,7 +1,7 @@
 // 以公尺為單位的清晨日照。所有不透明表面先留在線性空間計算，再加山谷散射與高光肩部。
 import { THREE as T } from '../../engine/three.js';
-import { collectLights,lamplight } from './lamplight.js?v=b26cc527a80b';
-import { patina, bedrock } from './erosion.js?v=b26cc527a80b';
+import { collectLights,lamplight } from './lamplight.js?v=56b5e6153531';
+import { patina, bedrock } from './erosion.js?v=56b5e6153531';
 
 export const air = /* glsl */`
 uniform sampler2D grain;
@@ -606,13 +606,28 @@ void main(){
       o*=.81+.292*dirt.r;
     #endif
     #ifdef HATCH
-      // 貨廂內兩列暖色檢修燈。投在木箱和衣料上，也要保留朱漆下面的反光。
-      vec3 v=vec3(abs(objP.x),objP.y,objP.z);
-      vec3 L=vec3(4.34,5.84,4.47)-v;
-      float f=1./(1.+dot(L,L)*.206);
-      float inside=smoothstep(-1.9,1.,v.y)*(1.-smoothstep(6.61,8.3,v.y));
-      lamps+=vec3(1.42,.81,.39)*col*(.22+f*1.617)*(.21+.79*inside);
-      lamps+=vec3(.048,.021,.009)*inside*f;
+      // 同一側的簷燈、底燈分別照到榫座和承重桁。越靠近貨廂深處，天光越少。
+      vec3 v=vec3(abs(objP.x),objP.y,abs(objP.z));
+      vec3 high=vec3(5.194,5.81,4.17)-v;
+      vec3 low=vec3(5.521,-1.91,4.36)-v;
+      float inside=smoothstep(-.57,.18,v.y)*(1.-smoothstep(6.61,8.3,v.y));
+      float front=smoothstep(1.61,4.03,v.z);
+      vec3 axis=vec3(sign(objP.x),1.,sign(objP.z))*(gl_FrontFacing?objN:-objN);
+      float top=(.45+.55*sat(dot(axis,normalize(high))))/(1.+dot(high,high)*.213);
+      float floorLight=(.35+.65*sat(dot(axis,normalize(low))))/(1.+dot(low,low)*.452);
+      float lamp=top*(.36+.64*inside)+floorLight*(1.-smoothstep(.21,1.71,v.y))*.834;
+      o*=1.-.41*inside*(1.-front);
+      if(id>1.5&&id<3.5) {
+        vec4 run=texture(grain,uv*vec2(1.012,.13)+.021*dirt.ar);
+        float edge=smoothstep(.57,.956,.768*run.a+.41*fine.b+.169*dirt.b);
+        col*=.819+.242*run.r;
+        col=mix(col,id<2.5?vec3(.053,.11,.097):vec3(.206,.076,.037),.691*edge);
+        rough+=.113*edge;
+        metal*=1.-.441*edge;
+      }
+      float silk=id>5.5&&id<6.5?1.:0.;
+      lamps+=vec3(1.42,.75,.336)*(col+.014)*lamp*(2.33+1.04*silk);
+      lamps+=vec3(.486,.243,.137)*col*inside*(.41+.59*front)*(.623+.804*silk);
     #endif
     #ifdef RIGGING
       if((id>5.5&&id<6.5)||id>14.5) {
