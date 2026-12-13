@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<!-- 單檔版，從 GitHub Pages 另存 HTML 也可使用。所有處理都留在本機。 -->
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,"><title>雲山巨城 · MP4 黑閃檢查</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;background:#0d171a;color:#edf2ee;font:15px/1.65 system-ui,"Microsoft JhengHei",sans-serif}
+main{width:min(1160px,93%);margin:auto;padding:28px 0}header,.line,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #304246;padding-bottom:18px;color:#9fbab7;font-size:13px}header b{color:#f1c17d;letter-spacing:.12em;font:600 14px system-ui}
+header span:before{display:inline-block;content:"";height:7px;width:7px;border-radius:50%;background:#8edeb9;margin-right:8px}
+small,p{color:#b1c3c2}p{margin:4px 0}h1{font-size:clamp(26px,3.3vw,40px);letter-spacing:.03em;margin:0;font-weight:650}h2{font-size:19px;margin:0 0 8px}
+.top{margin:22px 0 19px}.frame{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,29%);gap:18px}
+.stage,aside,.empty{border:1px solid #33494c;border-radius:12px;background:#142326;overflow:hidden}
+aside{padding:18px 16px;display:flex;flex-direction:column;max-height:660px}button,label{font:inherit;cursor:pointer}button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 14px;border-radius:7px;border:1px solid #3a5055;background:#213538;color:#e3edeb;font-weight:550;min-height:41px}
+button:hover{background:#2a4549}button:disabled{opacity:.55;cursor:wait}.primary{background:#ffd08d;color:#122123;border-color:#ffd08d;font-weight:680;padding:10px 20px}.primary:hover{background:#ffe4bd}
+button:focus-visible,input:focus-visible{outline:3px solid #afdfcd;outline-offset:2px}
+.empty{min-height:306px;display:grid;align-content:center;justify-items:center;text-align:center;background:linear-gradient(125deg,#152a2d,#142326);border:1px dashed #50716f;padding:35px 14px}
+.empty strong{font-size:21px;margin-bottom:18px}.empty svg{margin-bottom:14px;color:#f1c17d}body.drag .empty,body.drag .stage{border-color:#f1c17d;background:#203d3f}
+.tools,.message{padding:12px 16px}.message{padding:12px 0;line-height:1.45;overflow-wrap:anywhere}
+#picture{background:#04090b;position:relative;aspect-ratio:16/9}canvas{width:100%;display:block}#picture canvas{position:absolute;inset:0;height:100%;object-fit:contain}
+input{accent-color:#ffd08d}.timeline{position:relative}#graph{height:32px;margin-top:12px}#seek{display:block;width:100%;margin:0 0 10px;cursor:pointer}
+output,#time,#meta,.hit strong{font:500 14px/1.6 ui-monospace,monospace;font-variant-numeric:tabular-nums}#time{font-size:17px;color:#ffcf93}
+#name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;font-weight:600}#meta{color:#b5c9c6;font-size:13px}
+nav{justify-content:start;gap:7px}nav button{font-size:14px}nav label{margin-left:auto;color:#b1c3c2;font-size:14px}
+#hits{display:grid;gap:5px;overflow:auto;margin:12px -3px 8px;padding:3px;max-height:380px}
+.hit{justify-content:space-between;font-size:13px;text-align:start;min-height:42px;padding-inline:10px}button[aria-current=true]{border-color:#f4bc71;color:#ffd291;background:#41392c}
+#status{color:#9de4c7;flex-grow:1}.flag,#status.flag{color:#ffbc7d}#actions{display:flex;gap:8px;flex-wrap:wrap}
+#progress{accent-color:#90d9bb;width:100%;height:12px}
+footer{padding:14px 0;color:#91a7a8;font-size:13px}footer span{max-width:850px}#size{font-size:13px;background:#203538;padding:4px 8px;border-radius:5px}
+#inspect{margin-top:10px}#choose{flex-shrink:0}#save{align-self:start;margin-top:auto;font-size:13px}
+[hidden]{display:none!important}@media(max-width:850px){.frame{grid-template-columns:1fr}aside{max-height:410px}#hits{max-height:190px}main{padding-top:15px}.empty{min-height:240px}header{padding-bottom:10px}.top{margin:12px 0}}
+@media(max-width:500px){nav label{width:100%;margin:0}.tools{padding:10px}nav button{padding:6px 10px}.empty strong{font-size:18px}header b,header,footer{font-size:12px}}
+
+#tabs{margin-top:16px;gap:2px;border-bottom:1px solid #33494c}
+#tabs button{border-radius:0;background:none;color:#a2b7b8;padding:6px 12px 10px;border:0;border-bottom:2px solid transparent}
+#tabs button[aria-pressed=true]{border-color:#f2c184;color:#ffd99f}
+.split{display:grid;gap:17px;grid-template-columns:minmax(0,1fr) minmax(248px,31%)}
+.resultBox,.runBox,#testResult{border-radius:12px;padding:24px 26px;border:1px solid #33494c;background:#142326}
+.result{display:grid;grid-template-columns:.58fr 1.7fr 1.2fr 1fr;gap:10px;align-items:center;border-top:1px solid #2b3e40;min-height:48px}
+.result.norm{border:0;color:#b2c6c4;font-size:13px;min-height:38px}
+.result b{font-family:monospace;color:#ffd090;font-size:17px}
+.result span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.runBox{display:flex;flex-direction:column}.runBox label{font-size:14px;color:#bed0ce;margin:19px 0 5px}
+.runBox select,textarea{background:#0e1b1d;border:1px solid #466366;border-radius:7px;padding:10px;color:#dde7e7;font:inherit;min-width:0}
+.runBox button{margin-top:14px}#bar{accent-color:#99dcc4;width:100%}.ok{color:#99e1c7}
+#testResult{margin:16px 0}#testResult .line{justify-content:start;margin-bottom:8px}
+#finding{color:#9ee8d0;font-size:16px}textarea{margin:10px 0;width:100%;resize:vertical;font:14px/1.65 monospace}
+@media(max-width:820px){.split{grid-template-columns:1fr}.resultBox,.runBox,#testResult{padding:15px}.runBox{grid-row:1}}
+@media(max-width:510px){#tabs button{font-size:14px;padding-inline:6px}.result,.result.norm{font-size:13px;gap:5px;grid-template-columns:29px 1.25fr .95fr 1fr}.resultBox{padding:13px}.resultBox .line{gap:3px}.resultBox .line small{font-size:11px}.resultBox h2{margin-bottom:2px}.result span:last-child{overflow-wrap:anywhere}}
+</style></head>
+<body><main>
+<header><b>CodeReel Studio　/　雲山巨城</b><span>本機離線檢查</span></header><nav id="tabs" aria-label="檢查方式"><button id="bench" aria-pressed="true">本機匯出自測</button><button id="files" aria-pressed="false">檢查已有的 MP4</button></nav>
+<div id="diagnosticTab">
+<div class="top"><h1>匯出路徑自測</h1><p>用不含黑色的動態測試圖，分別檢查畫布傳送與 H.264 編碼。無需載入山城或上傳影片。</p></div>
+<div class="split">
+ <div class="resultBox">
+   <div class="line"><h2 id="groupName">五組對照</h2><small>1080p60　2 × 2　20 Mbps</small></div>
+   <div class="result norm"><span>組別</span><span id="firstColumn">影格來源</span><span id="secondColumn">編碼偏好</span><span>黑塊影格</span></div>
+   <div id="rows"></div>
+   <div id="testStatus" hidden><progress id="bar" max="100" value="0"></progress><p role="status" id="testMsg"></p></div>
+ </div>
+ <div class="runBox">
+  <h2>在匯出的電腦上執行</h2>
+  <p>開啟圖形加速，測試時請留在此頁。瀏覽器版本與繪圖裝置名稱只會列在本機報告。</p>
+  <label for="suite">對照項目</label><select id="suite"><option value="path">畫布與編碼器</option><option value="hardware">硬體編碼與解碼</option><option value="timing">等候時機</option></select>
+  <label for="limit">每組測試長度</label><select id="limit"><option value="48">快速 · 48 格</option><option value="120">延長 · 120 格</option><option value="300">五秒 · 300 格</option></select>
+  <button class="primary" id="runTest">開始快速自測</button><button hidden id="cancelTest">停止測試</button>
+ </div>
+</div>
+<section id="testResult" hidden><h2>如何解讀</h2><p id="finding" aria-live="polite"></p><textarea id="record" readonly rows="9" aria-label="測試結果文字"></textarea><div class="line"><button id="copy">複製文字</button><button id="downloadReport">下載檢測紀錄 JSON</button></div><small>紀錄包含瀏覽器版本、繪圖裝置、編碼資訊和異常格號，未包含影片。你可以先閱讀再決定是否分享。</small></section>
+<footer><span id="legend">A 至 D 使用相同畫布設定，每八格等候編碼完成。E 採用劇院相容模式的讀回設定，每兩格等候一次。各組直接解碼 H.264，尋找 8 × 4 的近黑區塊。編碼偏好僅供瀏覽器選擇，測試無法證明實際用了哪一顆晶片。</span></footer>
+</div>
+<div id="fileTab" hidden>
+
+<div class="line top"><div><h1>MP4 黑閃檢查</h1><p>逐格找出左側突然出現的黑色方塊，對照前後畫面。</p></div><div id="actions"><button id="stop" hidden>停止</button><button id="choose" class="primary" hidden>換一份 MP4</button></div></div>
+<input id="input" type="file" accept="video/mp4,.mp4" hidden>
+<div id="empty" class="empty">
+<svg width="70" height="60" viewBox="0 0 70 60" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="7" y="7" width="56" height="44" rx="4"/><path d="M14 17h6m0 0v-5M14 42h6m0 0v5M56 17h-6m0 0v-5M56 42h-6m0 0v5M29 22v15l14-7.5z"/></svg>
+<strong>把劇院匯出的 MP4 拖到這裡</strong><button class="primary" id="pick">選擇影片</button>
+<p style="margin-top:14px">影片只在此頁讀取，不會上傳或改動原檔。</p>
+</div>
+<div class="message line" role="status"><div id="status">適用於桌機版 Chrome 或 Edge。支援 H.264 和 VP9 的 MP4。</div><span id="size" hidden></span></div>
+<progress id="progress" hidden max="100"></progress>
+<div class="frame" id="inspect" hidden>
+ <div class="stage">
+  <div id="picture"><canvas id="screen" width="1920" height="1080"></canvas><canvas id="overlay" width="1920" height="1080"></canvas></div>
+  <div class="tools"><div class="line"><output id="time"></output><small id="detail"></small></div>
+   <div class="timeline"><canvas id="graph" width="1200" height="60"></canvas><input aria-label="逐格瀏覽" id="seek" type="range" min="0" value="0" step="1"></div>
+   <nav><button id="back">上一格</button><button id="next">下一格</button><button id="png">存原圖 PNG</button><label><input type="checkbox" id="mark"> 標示位置</label></nav>
+  </div>
+ </div>
+ <aside><h2 id="name">本機影片</h2><div id="meta"></div>
+  <div class="line" style="margin-top:16px"><strong>優先複查</strong><small>依黑塊數量排序</small></div>
+  <div id="hits"></div><p id="good" hidden>未找到符合條件的畫格。你仍可拖動時間軸，或用方向鍵逐格檢查。</p>
+  <button id="save">下載檢查紀錄 CSV</button>
+ </aside>
+</div>
+<footer><span>檢查範圍為畫面左側 30%。尋找至少四個 8 × 4 近黑區塊，並檢查與周圍及上一格的反差。樹影、暗景或字幕可能誤判，請回看畫面確認。瀏覽器優先嘗試軟體解碼。</span></footer>
+</div></main>
+<script>
+'use strict';
+function requireBox(test,msg='請選擇未經轉檔的劇院 MP4。這份檔案的影格索引無法讀取。'){
+ if(!test)throw Error(msg)
+}
+const u=(b,k)=>b.getUint32(k),l=(b,k)=>Number(b.getBigUint64(k));
+const type=(b,k)=>String.fromCharCode(...new Uint8Array(b.buffer,b.byteOffset+k,4));
+function atom(b,i,end){
+ const n=u(b,i), header=n===1?16:8, len=n===1?l(b,i+8):n||end-i;
+ requireBox(len>=header && len<=end-i);
+ return {name:type(b,i+4),header,len}
+}
+function nested(b,skip=0){
+ const a=[];
+ for(let i=skip;i+8<=b.byteLength;){
+  const {name,header,len}=atom(b,i,b.byteLength);
+  a.push({name,data:new DataView(b.buffer,b.byteOffset+i+header,len-header)});
+  requireBox(a.length<4096);
+  i+=len;
+ }
+ return a
+}
+function pick(list,k){
+ const entry=list.find(e=>e.name===k);
+ requireBox(entry);
+ return entry.data
+}
+async function indexMovie(file){
+ requireBox(window.VideoDecoder,'請用近期的桌機版 Chrome 或 Edge 開啟檢查頁。');
+ const read=async(i,end)=>new DataView(await file.slice(i,end).arrayBuffer());
+ let moov,media;
+ for(let i=0,c=0;i+8<=file.size && ++c<4096;){
+  const {name,header,len}=atom(await read(i,i+16),0,file.size-i);
+  if(name==='moov'){
+   requireBox(len<32*1024*1024,'索引太大，請改選較短的選段。');
+   moov=await read(i+header,i+len);
+   break;
+  }
+  i+=len;
+ }
+ requireBox(moov);
+ for(const entry of nested(moov)){
+  if(entry.name!=='trak')continue;
+  const list=nested(pick(nested(entry.data),'mdia'));
+  if(type(pick(list,'hdlr'),8)==='vide'){media=list;break}
+ }
+ requireBox(media,'影片缺少視訊軌。');
+ const header=pick(media,'mdhd'),scale=u(header,header.getUint8(0)===1?20:12);
+ const boxes=nested(pick(nested(pick(media,'minf')),'stbl'));
+ const get=k=>pick(boxes,k),has=k=>boxes.some(b=>b.name===k);
+ const fmt=nested(get('stsd'),8)[0];
+ requireBox(fmt && ['avc1','avc3','vp09'].includes(fmt.name),'請選用 H.264 或 VP9 的 MP4。');
+ const w=fmt.data.getUint16(24),h=fmt.data.getUint16(26),opts=nested(fmt.data,78);
+ requireBox(w>=32 && h>=32 && w<=4096 && h<=4096 && w*h<=4096*2160 && scale>0);
+ const config={hardwareAcceleration:'prefer-software', codedWidth:w,codedHeight:h};
+ const colr=opts.find(box=>box.name==='colr')?.data;
+ if(colr && colr.byteLength>=11 && type(colr,0)==='nclx'){
+  const fullRange=!!(colr.getUint8(10)&128);
+  config.colorSpace={fullRange};
+  if(colr.getUint16(4)===1)config.colorSpace.primaries='bt709';
+  if(colr.getUint16(6)===13)config.colorSpace.transfer='iec61966-2-1';
+  if(colr.getUint16(8)===1)config.colorSpace.matrix='bt709';
+ }
+ if(fmt.name==='vp09'){
+  const v=pick(opts,'vpcC');
+  config.codec='vp09.'+[v.getUint8(4),v.getUint8(5),v.getUint8(6)>>4].map(n=>String(n).padStart(2,'0')).join('.');
+ }else{
+  const v=pick(opts,'avcC');
+  config.description=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);
+  config.codec='avc1.'+[1,2,3].map(j=>v.getUint8(j).toString(16).padStart(2,'0')).join('');
+ }
+ const sz=get('stsz'),fixed=u(sz,4),count=u(sz,8);
+ requireBox(count>0 && count<=120000,'請選用劇院直接匯出的普通 MP4，最多十二萬格。');
+ const packets=Array.from({length:count},(_,n)=>({n,len:fixed||u(sz,12+4*n),key:!has('stss')}));
+ if(has('stss')){
+  const keys=get('stss'),num=u(keys,4);
+  requireBox(num<=count);
+  for(let j=0;j<num;j++){
+   const k=u(keys,8+j*4)-1;
+   requireBox(k>=0 && k<count);packets[k].key=true;
+  }
+ }
+ requireBox(packets[0].key);
+ let duration=0;
+ for(const name of ['stts','ctts']){
+  if(!has(name))continue;
+  const t=get(name), signed=name==='ctts' && t.getUint8(0)===1, n=u(t,4);
+  requireBox(n<=count);
+  let k=0;
+  for(let i=0;i<n;i++){
+   const run=u(t,8+i*8),v=signed?t.getInt32(12+i*8):u(t,12+i*8);
+   requireBox(run && k+run<=count);
+   for(let stop=k+run;k<stop;k++){
+    if(name==='stts'){packets[k].pts=duration;duration+=v}
+    else packets[k].pts+=v;
+   }
+  }
+  requireBox(k===count);
+ }
+ const large=has('co64'), loc=get(large?'co64':'stco'), chunks=u(loc,4), sc=get('stsc'),many=u(sc,4);
+ requireBox(many && many<=count && chunks<=count && u(sc,8)===1 && duration>0);
+ let p=0,group=0;
+ for(let i=0;i<chunks;i++){
+  if(group+1<many && u(sc,8+(group+1)*12)===i+1)group++;
+  const per=u(sc,12+group*12);
+  let offset=large?l(loc,8+8*i):u(loc,8+4*i);
+  requireBox(per && p+per<=count && u(sc,16+group*12)===1);
+  for(let stop=p+per;p<stop;p++){
+   const packet=packets[p];
+   requireBox(packet.len>0 && packet.len<=64*1024*1024 && offset+packet.len<=file.size);
+   packet.offset=offset;offset+=packet.len;
+  }
+ }
+ requireBox(p===count);
+ const frames=[...packets].sort((a,b)=>a.pts-b.pts),timestamps=new Map(),zero=frames[0].pts;
+ for(let i=0;i<count;i++){
+  const f=frames[i];
+  f.i=i;f.t=Math.round((f.pts-zero)*1e6/scale);
+  requireBox(!timestamps.has(f.t));
+  timestamps.set(f.t,f);
+ }
+ requireBox((await VideoDecoder.isConfigSupported(config)).supported,'解碼器無法處理這個格式，請用近期桌機版 Chrome 或 Edge 再試。');
+ return {w,h,file,config,count,packets,frames,timestamps,duration:duration/scale}
+}
+
+
+const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+async function decodeFrames(movie,first,last,fn,signal) {
+  const {packets,frames,file,config,timestamps}=movie;
+  let start=packets.length, end=0;
+  for(let i=first;i<=last;i++){
+    start=Math.min(start,frames[i].n);
+    end=Math.max(end,frames[i].n);
+  }
+  while(start>0 && !packets[start].key)start--;
+  let error,chain=Promise.resolve(),busy=0,got=0;
+  const check=()=>{
+    signal.throwIfAborted();
+    if(error)throw error;
+  };
+  const decoder=new VideoDecoder({
+    error:e=>{error=e;},
+    output(frame){
+      const sample=timestamps.get(frame.timestamp);
+      if(!sample || sample.i<first || sample.i>last || signal.aborted){frame.close();return}
+      busy++;
+      chain=chain.then(async()=>{
+        try{check();await fn(frame,sample);got++;}
+        catch(e){error=e;}
+        finally{frame.close();busy--}
+      });
+    }
+  });
+  try{
+    decoder.configure(config);
+    let cache,base=0;
+    for(let i=start; i<=end; i++){
+      const {offset,len,t,key}=packets[i];
+      if(!cache || offset<base || offset+len>base+cache.byteLength){
+        base=offset;
+        cache=await file.slice(base,base+Math.max(1536*1024,len)).arrayBuffer();
+      }
+      check();
+      while(decoder.decodeQueueSize>14 || busy>5){
+        await tick();check();
+      }
+      decoder.decode(new EncodedVideoChunk({timestamp:t,type:key?'key':'delta',data:new Uint8Array(cache,offset-base,len)}));
+      if((i-start)%24===23)await tick();
+    }
+    await decoder.flush();await chain;check();
+    requireBox(got===last-first+1,'解出的畫格數與 MP4 索引不同。請用原檔重試。');
+  }finally{
+    if(decoder.state!=='closed')decoder.close();
+    await chain;
+  }
+}
+// 擷取畫面左側 30%。可讀原生亮度時直接讀 Y 平面，保留 TV / PC 的黑階。
+function meter(movie){
+  const w=Math.max(2,Math.round(movie.w*.15)*2),h=movie.h;
+  const sub=document.createElement('canvas');
+  sub.width=w;sub.height=h;
+  const context=sub.getContext('2d',{willReadFrequently:true});
+  const Y=new Uint8Array(w*h), old=new Uint8Array(w*h);
+  let previous=-2, buffer;
+  return async (frame,sample)=>{
+    const visible=frame.visibleRect;
+    let base=0;
+    if(['I420','I422','I444','NV12'].includes(frame.format) && visible.width===movie.w && visible.height===h &&
+       (visible.x|visible.y)%2===0) {
+      const opts={rect:{x:visible.x,y:visible.y,width:w,height:h}};
+      const n=frame.allocationSize(opts);
+      if(!buffer || buffer.length<n)buffer=new Uint8Array(n);
+      const [layout]=await frame.copyTo(buffer,opts);
+      if(layout.stride===w)Y.set(buffer.subarray(layout.offset,layout.offset+Y.length));
+      else for(let y=0;y<h;y++){
+        const k=layout.offset+y*layout.stride;
+        Y.set(buffer.subarray(k,k+w),y*w);
+      }
+      if(!(movie.config.colorSpace?.fullRange??frame.colorSpace.fullRange))base=16;
+    }else{
+      context.drawImage(frame,0,0,movie.w,h);
+      const rgba=context.getImageData(0,0,w,h).data;
+      for(let i=0,j=0;i<Y.length;i++,j+=4)
+        Y[i]=(rgba[j]*54+rgba[j+1]*183+rgba[j+2]*19)>>8;
+    }
+    const result=findBlocks(Y,previous===sample.i-1?old:null,w,h,base);
+    previous=sample.i;
+    old.set(Y);
+    return result;
+  };
+}
+// 搜尋連續 8 × 4 像素的近黑矩形。只有附近或上一格夠亮的候選才列入。
+function findBlocks(y,prev,w,h,base){
+  const dark=base+(base?7:8),light=base+(base?24:28);
+  let contrast=0,appeared=0,cells=0;
+  const marks=[];
+  // 對齊這次問題呈現的 8 × 4 網格。亮度閾值以像素亮度與相鄰區域交叉判斷。
+  for(let row=0;row<=h-4;row+=4){
+    tile: for(let x=0;x<=w-8;x+=8){
+      const a=row*w+x;
+      if(y[a]>dark || y[a+3*w+7]>dark)continue;
+      for(let j=0;j<4;j++){
+        for(let i=0;i<8;i++)if(y[a+j*w+i]>dark)continue tile;
+      }
+      cells++;
+      let edge=0,prior=0;
+      for(const dx of [1,4,6]){
+        if(row>=3 && y[a+dx-3*w]>light)edge++;
+        if(row+6<h && y[a+dx+6*w]>light)edge++;
+        if(prev && prev[a+dx+w]>light)prior++;
+      }
+      for(const dh of [0,2,3]){
+        if(x>=3 && y[a+dh*w-3]>light)edge++;
+        if(x+10<w && y[a+dh*w+10]>light)edge++;
+      }
+      if(edge>=5)contrast++;
+      if(prior>=2)appeared++;
+      if((edge>=5 || prior>=2) && marks.length<100)marks.push([x,row]);
+    }
+  }
+  return {contrast,appeared,cells,marks,score:contrast*2+appeared};
+}
+
+
+const $=id=>document.getElementById(id);
+const nodes=ids=>ids.split(' ').map($);
+let movie,results,rank,selected=0,run,view,epoch=0,loading=false;
+const fmt=t=>(t/1e6).toFixed(3)+' s';
+const confirmBlock=r=>r.cells>=4&&r.contrast>0&&r.appeared>0;
+const statusText=(text,flag=false)=>{$('status').textContent=text;$('status').classList.toggle('flag',flag)};
+function drawGraph(){
+  const cv=$('graph'),g=cv.getContext('2d'), w=cv.width,h=cv.height;
+  g.clearRect(0,0,w,h);
+  g.fillStyle='#3b565b';g.fillRect(0,h-2,w,2);
+  const dx=w/movie.count;
+  g.fillStyle='#fcb974';
+  for(const {i,cells} of rank){
+    const value=Math.min(h-3,5+Math.log2(1+cells)*3.65);
+    g.fillRect(Math.round(i*dx),h-value,Math.max(2,dx-1),value);
+  }
+  g.fillStyle='#c4f9eb';g.fillRect(Math.round(selected*(w-4)/Math.max(1,movie.count-1)),0,4,h);
+}
+function highlight(){
+  const c=$('overlay'),ctx=c.getContext('2d');
+  ctx.clearRect(0,0,c.width,c.height);
+  if(!$('mark').checked||!results?.[selected])return;
+  ctx.strokeStyle='#7dfadd';ctx.lineWidth=3;ctx.setLineDash([14,10]);ctx.beginPath();
+  ctx.moveTo(c.width*.3,0);ctx.lineTo(c.width*.3,c.height);ctx.stroke();ctx.setLineDash([]);
+  ctx.strokeStyle='#ff984f';ctx.lineWidth=2.5;
+  for(const [x,r] of results[selected].marks)ctx.strokeRect(x-2,r-2,12,8);
+}
+async function show(i){
+  if(!movie || !results || loading)return;
+  i=Math.min(movie.count-1,Math.max(0,+i));
+  view?.abort();
+  const ticket=view=new AbortController();
+  const next=movie.frames[i];
+  $('png').disabled=true;
+  $('seek').value=i;
+  try{
+    await decodeFrames(movie,i,i,frame=>{
+      if(ticket.signal.aborted)return;
+      $('screen').getContext('2d',{alpha:false}).drawImage(frame,0,0,movie.w,movie.h);
+      selected=i;
+      $('time').textContent=fmt(next.t)+'  ·  F'+String(i).padStart(4,'0');
+      $('detail').textContent='左側 '+results[i].cells.toLocaleString()+' 個近黑區塊';
+      $('hits').querySelectorAll('button').forEach(el=>el.setAttribute('aria-current',String(+el.dataset.index===i)));
+      drawGraph();highlight();
+      $('png').disabled=false;
+    },ticket.signal);
+  }catch(e){if(!ticket.signal.aborted)statusText('讀取這一格時發生錯誤。'+e.message,true)}
+}
+function listHits(){
+  $('hits').replaceChildren();
+  $('good').hidden=rank.length>0;
+  const frag=document.createDocumentFragment();
+  for(const row of rank.slice(0,100)){
+    const btn=document.createElement('button'), stamp=document.createElement('strong');
+    btn.type='button';btn.className='hit';btn.dataset.index=row.i;
+    stamp.textContent=fmt(movie.frames[row.i].t);
+    btn.append(stamp,row.cells.toLocaleString()+' 塊');
+    btn.onclick=()=>show(row.i);
+    frag.append(btn);
+  }
+  $('hits').append(frag);
+  if(rank.length>100)$('hits').append('列出最多的 100 格。完整數據見 CSV。');
+}
+async function openMovie(file){
+  if(!file)return;
+  epoch++;
+  const id=epoch;
+  run?.abort();view?.abort();$('bench').disabled=true;
+  const ctrl=run=new AbortController(),signal=ctrl.signal;
+  movie=null;results=null;rank=[];loading=true;
+  $('inspect').hidden=$('empty').hidden=$('size').hidden=true;
+  $('stop').hidden=$('progress').hidden=$('choose').hidden=false;
+  $('progress').value=0;
+  statusText('讀取 MP4 索引…');
+  try{
+    const source=await indexMovie(file);
+    signal.throwIfAborted();
+    const found=Array(source.count), measure=meter(source);
+    let seen=0;
+    await decodeFrames(source,0,source.count-1,async(frame,sample)=>{
+      const result=await measure(frame,sample);signal.throwIfAborted();
+      found[sample.i]={i:sample.i,...result};
+      if(++seen%10===0||seen===1){
+        $('progress').value=100*seen/source.count;
+        statusText('正在檢查 '+seen.toLocaleString()+' / '+source.count.toLocaleString()+' 格');
+      }
+    },signal);
+    signal.throwIfAborted();
+    requireBox(found.filter(Boolean).length===source.count,'影格沒有完全讀取，請重試。');
+    movie=source;results=found;
+    rank=found.filter(confirmBlock).sort((a,b)=>b.cells-a.cells||b.score-a.score);
+    $('seek').max=movie.count-1;
+    $('name').textContent=file.name;$('name').title=file.name;
+    $('meta').textContent=movie.w+' × '+movie.h+' · '+(movie.count/movie.duration).toFixed(2)+' fps · '+movie.duration.toFixed(2)+' s';
+    $('size').textContent=movie.config.codec.startsWith('avc')?'H.264':'VP9';$('size').hidden=false;
+    for(const canvas of nodes('screen overlay')){canvas.width=movie.w;canvas.height=movie.h}
+    $('picture').style.aspectRatio=movie.w+'/'+movie.h;
+    $('inspect').hidden=false;
+    $('mark').checked=false;
+    listHits();
+    statusText('已檢查 '+movie.count.toLocaleString()+' 格，'+(rank.length?rank.length+' 格建議複查。先顯示左側黑塊最多的一格。':'未找到本次類型的明顯黑閃。'),!!rank.length);
+    loading=false;
+    await show(rank[0]?.i??0);
+  }catch(e){
+    if(id!==epoch)return;
+    $('empty').hidden=false;$('choose').hidden=true;
+    statusText(signal.aborted?'已停止檢查。選擇影片即可重新開始。':(e instanceof RangeError?'無法讀取檔案。請選擇劇院直接匯出的 MP4。':e.message),!signal.aborted)
+  }finally{
+    if(id===epoch){$('bench').disabled=false;$('stop').hidden=$('progress').hidden=true;loading=false}
+  }
+}
+function download(blob,name){
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.download=name;a.href=url;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+$('save').onclick=()=>{
+  const csv=['格號（從 0 起算）,秒,左側近黑區塊,與周圍有反差,與前一格有反差,優先複查',
+    ...results.map(r=>[r.i,(movie.frames[r.i].t/1e6).toFixed(6),r.cells,r.contrast,r.appeared,+confirmBlock(r)].join(','))].join('\r\n');
+  download(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}),'cloud-city-frames.csv');
+};
+$('png').onclick=()=>{
+  const frame=selected;
+  $('screen').toBlob(b=>{if(b)download(b,'cloud-city-f'+String(frame).padStart(4,'0')+'.png')});
+};
+$('stop').onclick=()=>run?.abort();
+$('mark').onchange=highlight;
+$('input').onchange=()=>{const f=$('input').files[0];$('input').value='';openMovie(f)};
+$('choose').onclick=$('pick').onclick=()=>$('input').click();
+$('back').onclick=()=>show(selected-1);
+$('next').onclick=()=>show(selected+1);
+$('seek').oninput=()=>show(+$('seek').value);
+$('graph').onclick=e=>show(Math.round((movie.count-1)*e.offsetX/$('graph').clientWidth));
+$('graph').style.cursor='pointer';
+window.addEventListener('keydown',e=>{
+  if(!movie || loading || e.metaKey || e.ctrlKey || e.altKey || e.target===$('seek'))return;
+  if(['ArrowLeft','ArrowRight'].includes(e.key)){
+    e.preventDefault();show(selected+(e.key==='ArrowLeft'?-1:1));
+  }
+});
+window.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
+window.addEventListener('dragleave',()=>document.body.classList.remove('drag'));
+window.addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');if(!diagnostic){switchTab(true);openMovie(e.dataTransfer.files[0])}});
+
+
+// 受控短測試。各組用相同的取樣、時間、字幕與 H.264 規格，跳過 MP4 封裝。
+// 測試圖所有顏色通道皆大於 62。任何 8 × 4 整格近黑區域都不是預期的圖形。
+const W=1920,H=1080;
+const paths=[
+ ['A','畫布直送','自動',false,false],
+ ['B','獨立像素','自動',true,false],
+ ['C','畫布直送','偏好軟體',false,true],
+ ['D','獨立像素','偏好軟體',true,true],
+ ['E','劇院相容設定','偏好軟體',true,true,true],
+];
+let diagnostic,report;
+// 時序對照全部用畫布直送與自動編碼，等候編碼與額外讓出主執行緒分別控制。
+const timingPaths=[
+ ['A','每 8 格','每 8 格',false,false,false,8,8],
+ ['F','每 5 格','每 8 格',false,false,false,5,8],
+ ['G','每 11 格','每 8 格',false,false,false,11,8],
+ ['H','只等最後','每 8 格',false,false,false,0,8],
+ ['I','每 8 格','不另暫停',false,false,false,8,0],
+];
+const hardwarePaths=[
+  paths[1],
+  ['J','獨立像素','偏好硬體',true,false],
+  ['K','畫布直送','偏好硬體',false,false],
+  paths[4],
+];
+let tests=paths;
+function testScreen(){
+  const canvas=document.createElement('canvas');
+  canvas.width=W;canvas.height=H;
+  const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false});
+  requireBox(gl,'沒有 WebGL 2，請確認圖形加速已啟用，再重新開啟瀏覽器。');
+  const dispose=()=>{gl.getExtension('WEBGL_lose_context')?.loseContext();canvas.width=canvas.height=0};
+  try{
+    const ext=gl.getExtension('WEBGL_debug_renderer_info');
+    const device=gl.getParameter(ext?.UNMASKED_RENDERER_WEBGL??gl.RENDERER);
+    function program(text){
+      const prog=gl.createProgram();
+      function shader(k,source){
+        const s=gl.createShader(k);
+        gl.shaderSource(s,'#version 300 es\nprecision highp float;\n'+source);
+        gl.compileShader(s);requireBox(gl.getShaderParameter(s,gl.COMPILE_STATUS),'測試圖的著色器編譯失敗。');
+        gl.attachShader(prog,s);gl.deleteShader(s);
+      }
+      shader(gl.VERTEX_SHADER,`void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(2.*p-1.,0.,1.);}`);
+      shader(gl.FRAGMENT_SHADER,'out vec4 color;\n'+text);
+      gl.linkProgram(prog);requireBox(gl.getProgramParameter(prog,gl.LINK_STATUS),'測試圖初始化失敗。');
+      return prog;
+    }
+    const scene=program(`uniform float t;
+      void main(){
+        vec2 uv=gl_FragCoord.xy/vec2(3840.,2160.);
+        vec2 p=uv*vec2(1.77778,1.);
+        vec2 z=p-vec2(.68+.23*t,.49+.14*sin(t*3.));
+        float rings=.5+.5*cos(112.*length(z)-3.*t);
+        vec2 bar=fract((p+vec2(t*.32,0.))*vec2(12.,9.));
+        float grid=step(.055,bar.x)*step(.055,bar.y);
+        float wind=.5+.5*cos(28.*p.y+sin(p.x*11.+t*3.)*3.);
+        vec3 c=mix(vec3(.066,.47,.52),vec3(.98,.67,.19),smoothstep(.12,.88,rings*.35+.65*uv.x));
+        color=vec4(.28+.63*c*(.65+.35*grid)+.07*wind,1.);
+      }`);
+    const resolve=program(`uniform highp sampler2D source;
+      void main(){
+        ivec2 pos=ivec2(gl_FragCoord.xy)*2;
+        vec3 a=vec3(0.);
+        for(int i=0;i<2;i++)for(int j=0;j<2;j++){
+          vec3 v=texelFetch(source,pos+ivec2(i,j),0).rgb;
+          a+=v*v;
+        }
+        color=vec4(sqrt(.25*a),1.);
+      }`);
+    const clock=gl.getUniformLocation(scene,'t');
+    const fbo=gl.createFramebuffer(),tex=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,W*2,H*2);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+    requireBox(gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE,'無法建立 4K 測試畫布。');
+    function paint(ctx,i){
+      gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,W*2,H*2);
+      gl.useProgram(scene);gl.uniform1f(clock,i/60);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);
+      gl.useProgram(resolve);gl.drawArrays(gl.TRIANGLES,0,3);
+      ctx.clearRect(0,0,W,H);ctx.drawImage(canvas,0,0);
+      ctx.font='bold 44px sans-serif';ctx.fillStyle='white';
+      ctx.fillText('CODE REEL    /    1080p60     ·     '+String(i).padStart(3,'0'),80,H-86);
+      requireBox(!gl.isContextLost() && gl.getError()===gl.NO_ERROR && !ctx.isContextLost?.(),'繪製失敗，請關閉其他高負載分頁後重試。');
+    }
+    return {paint,device,dispose};
+  }catch(e){dispose();throw e}
+}
+// 統計左側及全畫面。高低亮度交替的真實畫面由另一套檢查器處理。
+function countTiles(bytes,stride,step,offset=0){
+  let left=0,total=0;
+  for(let y=0;y<H;y+=4){
+    tile: for(let x=0;x<W;x+=8){
+      const a=offset+y*stride+x*step;
+      if(bytes[a]>28)continue;
+      for(let j=0;j<4;j++)for(let i=0;i<8;i++)if(bytes[a+j*stride+i*step]>28)continue tile;
+      total++;
+      if(x<W*.3)left++;
+    }
+  }
+  return {left,total}
+}
+async function decodeCheck(config,packets,signal,hardwareAcceleration='prefer-software'){
+  const init={...config,hardwareAcceleration};
+  if(!((await VideoDecoder.isConfigSupported(init)).supported))throw Error('瀏覽器無法按偏好進行解碼檢查。');
+  let faults=[],seen=0,chain=Promise.resolve(),error,mem;
+  const read=document.createElement('canvas');
+  read.width=W;read.height=H;
+  const ctx=read.getContext('2d',{willReadFrequently:true});
+  const decoder=new VideoDecoder({
+    error:e=>{error=e},
+    output(frame){
+      chain=chain.then(async()=>{
+        try{
+          if(signal.aborted||error)return;
+          let tile;
+          if(['I420','I422','I444','NV12'].includes(frame.format) && frame.visibleRect.width===W && frame.visibleRect.height===H){
+            const bytes=frame.allocationSize();
+            if(!mem || mem.length<bytes)mem=new Uint8Array(bytes);
+            const [layout]=await frame.copyTo(mem);
+            tile=countTiles(mem,layout.stride,1,layout.offset);
+          }else{
+            ctx.drawImage(frame,0,0);
+            tile=countTiles(ctx.getImageData(0,0,W,H).data,W*4,4);
+          }
+          if(tile.total)faults.push({frame:Math.round(frame.timestamp*60/1e6),...tile});
+          seen++;
+        }catch(e){error=e}
+        finally{frame.close()}
+      });
+    }
+  });
+  try{
+    decoder.configure(init);
+    for(let i=0;i<packets.length;i++){
+      signal.throwIfAborted();if(error)throw error;
+      decoder.decode(packets[i]);
+      if((i+1)%8===0){await tick();await chain}
+    }
+    await decoder.flush();await chain;signal.throwIfAborted();
+    if(error)throw error;
+    requireBox(seen===packets.length,'實際解出的測試畫格數不符。');
+    return {decoded:seen,faults};
+  }finally{
+    if(decoder.state!=='closed')decoder.close();
+    await chain;
+    read.width=read.height=0;
+  }
+}
+async function routeTest(screen,route,n,signal,progress){
+  const [id,input,hint,raw,software,cpu=false,batch=cpu?2:8,pause=batch]=route;
+  const video={codec:'avc1.42002a',width:W,height:H,framerate:60,bitrate:20000000,latencyMode:'quality',avc:{format:'avc'}};
+  if(software)video.hardwareAcceleration='prefer-software';
+  if(id==='J'||id==='K')video.hardwareAcceleration='prefer-hardware';
+  const info={id,input,hint,readOften:cpu,batch,pause,backPressure:[]};
+  if(!(await VideoEncoder.isConfigSupported(video)).supported)return {...info,error:'未支援此 H.264 設定'};
+  const canvas=document.createElement('canvas');
+  canvas.width=W;canvas.height=H;
+  const ctx=canvas.getContext('2d',{willReadFrequently:cpu});
+  requireBox(ctx,'瀏覽器無法建立測試畫布。');
+  const packets=[],before=[];
+  let decodeConfig,error;
+  const encoder=new VideoEncoder({
+    error:e=>{error=e},
+    output(chunk,metadata){
+      if(metadata?.decoderConfig)decodeConfig??=metadata.decoderConfig;
+      packets.push(chunk);
+    }
+  });
+  try{
+    encoder.configure(video);
+    const started=performance.now();
+    for(let i=0;i<n;i++){
+      signal.throwIfAborted();
+      if(document.hidden)throw Error('切換了分頁，請保持此頁在前景再試。');
+      if(error)throw error;
+      screen.paint(ctx,i);
+      const timestamp=Math.round(i*1e6/60),duration=Math.round((i+1)*1e6/60)-timestamp;
+      let frame;
+      if(raw){
+        const {data}=ctx.getImageData(0,0,W,H);
+        const tile=countTiles(data,W*4,4);
+        if(tile.total)before.push({frame:i,...tile});
+        frame=new VideoFrame(data,{timestamp,duration,format:'RGBA',codedWidth:W,codedHeight:H,
+          colorSpace:{primaries:'bt709',transfer:'iec61966-2-1',matrix:'rgb',fullRange:true},transfer:[data.buffer]});
+      }else frame=new VideoFrame(canvas,{timestamp,duration});
+      try{encoder.encode(frame,{keyFrame:i%120===0})}finally{frame.close()}
+      const flush=(batch>0 && (i+1)%batch===0) || i===n-1;
+      const wait=pause>0 && (i+1)%pause===0;
+      if(flush)await encoder.flush();
+      if(flush||wait)progress(i+1);
+      if(wait)await tick();
+      if(encoder.encodeQueueSize>16){
+        // 避免無中途 flush 的對照組占用過多畫面緩衝。將額外停頓列入報告。
+        info.backPressure.push(i+1);
+        const limit=performance.now()+5000;
+        while(encoder.encodeQueueSize>10){
+          signal.throwIfAborted();
+          requireBox(performance.now()<limit,'編碼佇列沒有繼續前進。');
+          await tick();
+        }
+      }
+    }
+    if(error)throw error;
+    requireBox(packets.length===n && decodeConfig,'瀏覽器沒有送出足夠的 H.264 畫格。');
+    info.ms=Math.round(performance.now()-started);
+    info.encoderHeader=decodeConfig.codec;
+    if(decodeConfig.description){
+      const data=new Uint8Array(decodeConfig.description);
+      info.avc='avc1.'+[1,2,3].map(i=>data[i].toString(16).padStart(2,'0')).join('');
+    }
+    info.bytes=packets.reduce((n,p)=>n+p.byteLength,0);
+    info.before=raw?before:null;
+    encoder.close();
+    progress(n,true);
+    const result={...info,...await decodeCheck(decodeConfig,packets,signal)};
+    if(tests===hardwarePaths){
+      try{
+        result.hardwareDecode=await decodeCheck(decodeConfig,packets,signal,'prefer-hardware');
+      }catch(e){
+        signal.throwIfAborted();result.hardwareDecode={error:e.message};
+      }
+    }
+    return result;
+  }finally{
+    if(encoder.state!=='closed')encoder.close();
+    canvas.width=canvas.height=0;
+  }
+}
+
+
+const mainLegend=$('legend').textContent;
+function selectStudy(){
+  tests=$('suite').value==='timing'?timingPaths:$('suite').value==='hardware'?hardwarePaths:paths;
+  const timed=tests===timingPaths;
+  $('firstColumn').textContent=timed?'等編碼完成':'影格來源';
+  $('secondColumn').textContent=timed?'額外暫停':'編碼偏好';
+  $('groupName').textContent=timed?'等候時機對照':'五組對照';
+  $('legend').textContent=timed?'所有組別都用舊版畫布直送與自動編碼。F、G 改變每次等待編碼完成的格數。H 只在結尾等候編碼，I 取消額外的計時器暫停。這是故障排查，不會更改劇院設定。':mainLegend;
+  if(tests===hardwarePaths){
+    $('groupName').textContent='硬體偏好對照';
+    $('legend').textContent='B 是新版劇院預設，E 是相容模式。J、K 額外指定偏好硬體編碼。對每組產生的同一份 H.264，分別請瀏覽器優先軟體解碼與硬體解碼。表格以偏好軟解為準，兩種解碼的細節會列在報告。偏好設定不能證實實際使用的晶片。';
+  }
+  $('testResult').hidden=$('testStatus').hidden=true;
+  $('runTest').textContent=$('limit').value==='48'?'開始快速自測':'開始自測';
+  drawTests();
+}
+function interpretTiming(rows){
+  if(rows.length!==5 || rows.some(row=>row.error))return '有組別未完成，暫時無法區分等候時機。';
+  if(!rows.some(r=>r.faults.length))return '這次沒有重現，不足以確定是哪種等候時機。';
+  const [a,f,g,h,i]=rows;
+  const follows=(r,n)=>r.faults.length>=2 && r.faults.filter(e=>e.frame>0&&e.frame%n===0).length/r.faults.length>=.7;
+  if(follows(f,5) && follows(g,11) && !h.faults.length)
+    return 'F、G 的黑塊會跟著等候編碼的間距移動，H 正常。優先檢查編碼器完成一批後的畫布交接。';
+  if(follows(f,8) && follows(g,8) && follows(h,8) && !i.faults.length)
+    return 'F、G、H 的異常仍集中在八的倍數。移除計時器暫停後未重現，請優先檢查頁面恢復繪圖的時機。';
+  if(!a.faults.length)return '對照組 A 這一輪未重現。請保留格號，避免把偶發結果當成單一原因。';
+  return '可重現黑塊，但不同間距的分布尚不足以下定論。請保留完整格號，劇院繼續使用獨立像素。';
+}
+function interpretHardware(rows){
+  const [b,j,k,e]=rows;
+  if(rows.some(r=>r.before?.length))return '編碼前測試圖已經出現黑塊，請先檢查繪圖或合成。';
+  if(rows.some(r=>!r.error && !r.faults.length && r.hardwareDecode?.faults?.length))
+    return '同一份 H.264 只在偏好硬體解碼時出現黑塊，值得再檢查播放與解碼環節。';
+  if(j.error)return '這裡無法完成偏好硬體編碼的 J 組。仍可查看新版自動編碼 B 組，無法據此判斷硬體。';
+  if(j.faults.length||b.faults?.length)
+    return e.error||e.faults?.length?'獨立像素與相容模式仍需複查。':'獨立像素搭配部分編碼設定仍會出錯。請先沿用相容模式。';
+  if(k.faults?.length)return '偏好硬體編碼時，直送畫布的 K 組出錯，獨立像素的 J 組正常。結果支持新版的逐格讀回方法。';
+  if(b.error)return 'J 組未檢出黑塊，但新版預設 B 組沒有完成。';
+  return '新版預設 B 和偏好硬體編碼 J 均未檢出黑塊。這是短測試，仍需與實際影片比對。';
+}
+function interpretation(r){
+  if(r.some(row=>row.before?.length))return '在編碼之前，讀回的測試圖就已出現黑塊。請優先檢查 WebGL 繪圖與畫布合成。';
+  if(r.length!==5||r.some(row=>row.error))return '部分組別未完成，暫時無法排除任何路徑。';
+  const [a,b,c,d,e]=r.map(row=>row.faults.length>0);
+  if(!(a||b||c||d||e))return '這次輕量測試沒有重現。真實場景的負載、時序或驅動仍可能有影響。';
+  if(e)return '相容設定也曾出現黑塊，先保留結果，避免直接套用到長片。';
+  if(a&&c&&!b&&!d)return '只有畫布直送的兩組出錯。這次結果較支持畫布交給 VideoFrame 的環節，建議繼續勾選相容模式。';
+  if(a&&b&&!c&&!d)return '只有自動選擇編碼器的兩組出錯。結果較支持自動編碼或其格式轉換路徑，仍需確認實際選用的編碼器。';
+  if(a&&!b&&!c&&!d)return '只有 A 組出錯，兩種調整各自都能避開。請優先檢查直送畫布與預設編碼器之間的配合。';
+  if(d)return 'D 出錯、E 正常。兩者都偏好軟體編碼，差異還包含畫布讀回選項與批次大小。';
+  return '不同組別的結果無法指向單一環節。建議保留檢測結果，先沿用已驗證的匯出方式。';
+}
+function drawTests(report=null){
+  $('rows').replaceChildren();
+  for(const row of tests){
+    const line=document.createElement('div');
+    line.className='result';
+    const res=report?.results.find(r=>r.id===row[0]);
+    for(const [i,v] of row.slice(0,3).entries()){
+      const el=document.createElement(i?'span':'b');el.textContent=v;line.append(el)
+    }
+    const label=document.createElement('span');
+    label.id='status-'+row[0];label.className='amount';
+    label.textContent=!res?'等待':res.error?'未完成':res.faults.length+' / '+res.decoded+' 格';
+    if(res)label.classList.add(res.error||res.faults.length?'flag':'ok');
+    line.append(label);$('rows').append(line)
+  }
+}
+function switchTab(file){
+  $('fileTab').hidden=!file;$('diagnosticTab').hidden=file;
+  $('files').setAttribute('aria-pressed',String(file));
+  $('bench').setAttribute('aria-pressed',String(!file));
+}
+$('bench').onclick=()=>switchTab(false);$('files').onclick=()=>switchTab(true);
+$('runTest').onclick=async()=>{
+  if(diagnostic)return;
+  let screen;
+  diagnostic=new AbortController();
+  const signal=diagnostic.signal;
+  const frames=+$('limit').value;
+  const result={version:'1.2',study:$('suite').value,size:[W,H],grid:2,fps:60,mbps:20,frames,
+    requested:'avc1.42002a',decoderHint:'prefer-software',results:[]};
+  const status=(msg)=>{$('testMsg').textContent=msg};
+  drawTests();
+  report=null;
+  $('runTest').disabled=$('limit').disabled=$('suite').disabled=$('files').disabled=true;
+  $('testStatus').hidden=$('cancelTest').hidden=false;
+  $('testResult').hidden=true;
+  $('bar').value=0;
+  status('準備 WebGL 2 測試圖…');
+  try{
+    await tick();
+    requireBox(window.VideoFrame&&window.VideoDecoder&&window.VideoEncoder,'請以近期桌機版 Chrome 或 Edge 開啟頁面。');
+    screen=testScreen();
+    result.renderer=screen.device;
+    result.browser=navigator.userAgent.match(/(?:Edg|Chrome)\/\d+/g)??['未提供'];
+    for(const [index,route] of tests.entries()){
+      signal.throwIfAborted();
+      const onProgress=(n,check=false)=>{
+        $('bar').value=(index+n/frames)/tests.length*100;
+        $('status-'+route[0]).textContent=check?'檢查中':n+' / '+frames;
+        status(route[0]+' 組 · '+(check?'解碼並檢查黑塊…':'正在編碼，請保持這個分頁在前景。'));
+      };
+      onProgress(0);
+      await tick();
+      try{
+        const item=await routeTest(screen,route,frames,signal,onProgress);
+        result.results.push(item);
+      }catch(e){
+        signal.throwIfAborted();
+        if(document.hidden)throw e;
+        result.results.push({id:route[0],error:e.message});
+      }
+      drawTests(result);
+    }
+    signal.throwIfAborted();
+    result.finding=(tests===timingPaths?interpretTiming:tests===hardwarePaths?interpretHardware:interpretation)(result.results);
+    report=result;
+    $('testResult').hidden=false;
+    $('testStatus').hidden=true;
+    $('finding').textContent=result.finding;
+    $('record').value=reportText(result);
+    $('runTest').textContent='再測一次';
+  }catch(e){
+    status(signal.aborted?'已停止，沒有送出任何資料。':e.message);
+    $('bar').value=0;
+  }finally{
+    screen?.dispose();diagnostic=null;
+    $('runTest').disabled=$('limit').disabled=$('suite').disabled=$('files').disabled=false;
+    $('cancelTest').hidden=true;
+  }
+};
+function reportText(data){
+  const timed=data.study==='timing';
+  const lines=['雲山巨城 · MP4 '+(timed?'等候時機':data.study==='hardware'?'硬體偏好':'路徑')+'自測 1.2',data.browser.join(' / '),data.renderer,
+    '1920 × 1080　2 × 2　60 fps　20 Mbps　每組 '+data.frames+' 格'];
+  if(timed)lines.push('畫布直送 / 自動　等編碼完成 / 額外暫停');
+  for(const r of data.results){
+    if(r.error){lines.push(r.id+'　'+r.error);continue}
+    const entries=r.faults.map(f=>f.frame).join('、');
+    const before=r.before===null?'未取樣':r.before.length+' 格';
+    lines.push(r.id+'　'+r.input+' / '+r.hint+'　'+r.avc+(timed?'':'　編碼前 '+before)+'　解碼後 '+r.faults.length+' / '+r.decoded+(entries?'　格號 '+entries:''));
+    if(r.hardwareDecode){
+      const alt=r.hardwareDecode;
+      lines.push('同一影像偏好硬體解碼　'+(alt.error?'未完成或不支援':alt.faults.length+' / '+alt.decoded+(alt.faults.length?'　格號 '+alt.faults.map(f=>f.frame).join('、'):'')));
+    }
+    if(r.backPressure.length)lines.push('佇列額外等候　'+r.backPressure.join('、'));
+  }
+  lines.push(data.finding);
+  return lines.join('\n');
+}
+$('cancelTest').onclick=()=>diagnostic?.abort();
+$('downloadReport').onclick=()=>{if(report)download(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),'CodeReel-MP4-test.json')};
+$('copy').onclick=async()=>{
+  const el=$('record');
+  el.select();
+  try{
+    await navigator.clipboard.writeText(el.value);$('copy').textContent='已複製';
+  }catch{ $('copy').textContent='請按 Ctrl+C' }
+  setTimeout(()=>$('copy').textContent='複製文字',2200);
+};
+$('suite').onchange=selectStudy;
+if(location.hash==='#timing')$('suite').value='timing';
+if(location.hash==='#hardware')$('suite').value='hardware';
+selectStudy();
+switchTab(location.hash==='#file');
+
+$('limit').onchange=()=>{$('runTest').textContent=$('limit').value==='48'?'開始快速自測':'開始自測'};
+</script>
+</body></html>

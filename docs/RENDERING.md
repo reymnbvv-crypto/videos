@@ -48,6 +48,15 @@
 - **分段續算**需 HTTPS 或 localhost。勾選後每兩秒影片在瀏覽器的 IndexedDB 保存一段已編碼的畫格，尾段也會保存。中斷後以同一個瀏覽器設定檔、同一網址來源打開該片，選用相同版本和設定。面板會嘗試還原上次的欄位，並列出可沿用的格數。音訊每次依當下的配樂與音量重新混合。暫存只在本機，無法和命令列的 PNG 快取互換。
 - **重新下載與清理**可再次進入面板按「重新封裝並下載」。確認 MP4 成功存檔後，使用「清除本片暫存」釋放空間，會一併刪除這部影片其他設定的進度。儲存空間不足、無痕模式、清除網站資料或瀏覽器回收空間可能使續算無法使用。
 
+### 在本機檢查黑塊
+
+開啟[MP4 匯出自測](https://reymnbvv-crypto.github.io/videos/docs/examples/mp4-check.html)後，使用原本匯出影片的瀏覽器與繪圖設定。這張單檔網頁可另存到本機，運算時無需連線，不傳送影片或檢查結果。
+
+- **畫布與編碼器**採用 1080p60、2 × 2、20 Mbps 的明亮動態測試圖。A 為原本的畫布直送，B 為目前 3D 預設的獨立像素。C、D 各自保留 A、B 的送幀方式，改成偏好軟體編碼。E 使用相容模式的畫布設定及兩格批次。逐組檢查 H.264 解碼後是否多出 8 × 4 的黑塊。
+- [硬體編碼與解碼](https://reymnbvv-crypto.github.io/videos/docs/examples/mp4-check.html#hardware)多測 J、K，兩組都偏好硬體編碼，分別採用獨立像素和畫布直送。每組都用同一份 H.264 資料對照兩種解碼偏好。裝置若未提供某種規格，結果會列為未完成。WebCodecs 的偏好和標頭均無法證明實際使用的晶片。
+- [等候時機](https://reymnbvv-crypto.github.io/videos/docs/examples/mp4-check.html#timing)以 A 為對照，保留畫布直送和自動編碼。F、G 改為每五或十一格等待編碼器完成，H 只在結尾等候，I 維持八格一次但移除額外的計時器暫停。為避免佇列塞滿而多出來的等候會記在報告中。
+- [檢查已有的 MP4](https://reymnbvv-crypto.github.io/videos/docs/examples/mp4-check.html#file)支援劇院輸出的非分段 H.264 或 VP9 MP4。掃描左側 30% 的畫面，排出需要複查的時間點。格號從零起算，可用方向鍵比較前後格，下載原圖或 CSV。暗物經過亮背景時可能誤報，零候選也不代表整段影片處處正常。
+
 ## 離線輸出 MP4
 
 使用 Python 3.11 以上、Playwright、Pillow、Chrome 或 Chromium，以及含 libx264、AAC 和 ffprobe 的近期 FFmpeg。若已有系統 Chrome 或 Chromium，程式會優先使用。需要安裝 Python 套件和瀏覽器時可執行以下指令。
@@ -383,6 +392,7 @@ export function render(ctx, t, env, { layer, ring, track }) {
 python3 scripts/verify_sessions.py
 python3 scripts/verify_export.py
 python3 scripts/verify_export_advanced.py
+python3 scripts/verify_mp4_check.py --gl-egl
 python3 scripts/verify_export_dialog.py --gl-egl --full
 python3 scripts/verify_three.py
 python3 scripts/verify_glb.py
