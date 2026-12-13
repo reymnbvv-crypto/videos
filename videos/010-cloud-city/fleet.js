@@ -1,15 +1,15 @@
 // 航程和船艏方向共用 layout。每一葉槳從船身座標旋轉，懸吊的尾旗由風相位驅動。
 import { THREE as T } from '../../engine/three.js';
-import { fleet, voyage } from './layout.js?v=ea090eb9bfa3';
-import { Shop, colors as C } from './architecture.js?v=ea090eb9bfa3';
-import { worker, pennants, signalman } from './trade.js?v=ea090eb9bfa3';
-import { foundry } from './model.js?v=ea090eb9bfa3';
+import { fleet, voyage } from './layout.js?v=87780d20f821';
+import { Shop, colors as C } from './architecture.js?v=87780d20f821';
+import { worker, pennants, signalman } from './trade.js?v=87780d20f821';
+import { foundry } from './model.js?v=87780d20f821';
 
 export async function airships(env,water,light,fine) {
-  const hangar=await foundry(env,'airship.glb?v=2');
+  const hangar=await foundry(env,'airship.glb?v=3');
   const fleetRoot=new T.Group();fleetRoot.name='雲海船隊';
   const trails=new T.Group();trails.name='排氣';
-  const paint=[0x882c21,0xa53822,0x23736e,0x784332,0x29555e,0xc34b27,0x8c2121,0xc98c2c];
+  const paint=[0x79231b,0x944526,0x236158,0x6a3426,0x29555e,0x9c4227,0x6a2524,0x9b662e];
   const rigs=fleet.map((ship,i)=>{
     const root=new T.Group(),puff=new T.Group();
     const tint=light.fabric(paint[i]);

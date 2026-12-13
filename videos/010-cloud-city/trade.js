@@ -1,7 +1,8 @@
 // 隨船、貨架與港台移動的工人，足底為各自的局部原點。身高約 1.7 公尺。
 import { smoothstep } from '../../engine/core.js';
 import { THREE as T } from '../../engine/three.js';
-import { Shop, colors as C } from './architecture.js?v=ea090eb9bfa3';
+import { value } from './masonry.js?v=87780d20f821';
+import { Shop, colors as C } from './architecture.js?v=87780d20f821';
 
 export function worker(b,x,y,z,yaw,coat=C.scarlet,job=0) {
   const skin=0xb16c42,cloth=0x32333b;
@@ -165,10 +166,10 @@ export function pennants(parent,light,list) {
     const rows=8,n=30;
     b.mode=6;
     b.grid(n,rows,(u,v)=>[span*u,height*(v-.5),0],(u,v,p,i,j)=>{
-      if(i===3||i===5||j===1||j===rows-1)return 0xe0aa52;
+      if(i===3||i===5||j===1||j===rows-1)return 0xb48345;
       if(j===0||j===rows||i<2)return 0x562324;
-      if((Math.abs(i-12)+Math.abs(j-4)*1.6)<3)return C.chalk;
-      return hue;
+      if((Math.abs(i-12)+Math.abs(j-4)*1.6)<3)return 0xc29c68;
+      return value(hue,.684+.122*Math.sin(2.62*i+.82*j)+.116*Math.cos(1.612*j));
     });
     boards.push({x,y,z,span,height,wind,seed,first,rows,n});
   }

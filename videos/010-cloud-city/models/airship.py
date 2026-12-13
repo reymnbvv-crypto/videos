@@ -11,14 +11,18 @@ from foundry import Metal, begin, finish, group, palette, paint, tau, radial, V,
 def paints():
     palette()
     for args in [
-        ('honey', 6, 0xD4A269), ('flax', 6, 0xEDD5A7), ('silk', 6, 0xEAC389),
+        ('honey', 6, 0xB58356), ('flax', 6, 0xDBBC89), ('silk', 6, 0xC79561),
         ('ochre', 6, 0xD18B3F), ('claret', 6, 0xA73223), ('rubine', 6, 0x7B251F),
         ('blood', 6, 0xC94624), ('indigo', 6, 0x214143), ('badge', 6, 0xC14124),
-        ('fringe', 6, 0xF9CD75), ('rope', 1, 0x784925), ('abalone', 2, 0x36766B),
+        ('fringe', 6, 0xE1B87C), ('rope', 1, 0x784925), ('abalone', 2, 0x36766B),
         ('glaze', 4, 0x255050), ('enamel', 1, 0x493B2C), ('oldgold', 2, 0xCE9652),
-        ('hot', 5, 0xFF6F18), ('linen', 0, 0xD1BC9C), ('pine', 1, 0xAE7742)
+        ('rawhide', 1, 0x795135), ('cinder', 3, 0x2D3232), ('hot', 5, 0xFF6F18), ('linen', 0, 0xD1BC9C), ('pine', 1, 0xAE7742)
     ]:
         paint(*args)
+        name, kind, rgb = args
+        if kind == 6:
+            paint('panel_'+name, 15, rgb)
+            paint('sail_'+name, 16, rgb)
 
 
 def row(n):
@@ -31,12 +35,14 @@ def shape(a, z, extra=0):
     base = max(0, 1-u*u)**.553
     seam = (.5-.5*cos(a*24))**.61
     cell = (.5-.5*cos(z*pi/6))**.68
-    r = base*(22.32-3.26*u+.284*seam+.168*cell)+extra
+    # 囊布夾在縱索和腰箍間。各片有一點不均勻的氣壓，邊緣仍然回到縫線。
+    bulge = .071*sin(7*a+.19*z)*sin(24*a)*seam + .046*sin(49*a-.061*z)*cell
+    r = base*(22.32-3.26*u+.356*seam+.176*cell+bulge)+extra
     return V((r*cos(a), r*.96*sin(a)+.87*u-.56, z))
 
 
 def gasbag(b, fine):
-    n, length = (240, 116) if fine else (48, 42)
+    n, length = (240, 144) if fine else (48, 42)
     layers = [[shape(i*tau/n, -70.97*cos(j*pi/length)) for i in range(n)]
               for j in range(length+1)]
 
@@ -58,7 +64,7 @@ def gasbag(b, fine):
             return 'honey'
         return 'flax' if side % 3 or shade > .92 else 'silk'
 
-    b.loft(layers, livery, smooth=True)
+    b.loft(layers, lambda j,i: 'panel_'+livery(j,i), smooth=True)
 
 
 def gores(b, fine):
@@ -84,7 +90,12 @@ def gores(b, fine):
             for i in range(24):
                 a = i*tau/24
                 p = shape(a, z, .28)
-                b.rod(p, shape(a, z, .698), .354, 'gold', 6)
+                b.rod(p, shape(a, z, .698), .354, 'oldgold', 6)
+                if i%2 == 0:
+                    # 束帶皮墊的兩端順著壓力囊放樣。鎖片在承力箍上，露出下方的皮邊。
+                    b.loft([[shape(a+s, z+j, .326) for s in (-.024, 0, .024)]
+                            for j in (-1.24, -.56, .56, 1.24)], 'rawhide', loop=False)
+                    b.rod(shape(a, z, .675), shape(a, z, .754), .219, 'iron', 6)
     for z in (-36, 0, 34):
         belt(z, .332 if z else .69, 'honey', .217)
     for i in range(24):
@@ -158,10 +169,23 @@ def crest(b, sign, fine):
     disk([(11.32, .57), (11.76, .67), (12.28, .58)], 'fringe')
     disk([(12.39, .43), (12.75, .49)], 'oldgold')
     disk([(10.13, .58), (10.43, .7)], 'fringe')
-    disk([(.05, .76), (1.41, .79), (3.84, .84), (5.31, .76)], 'fringe')
+    # 每片金葉在中心折脊。雲尾與囊體之間的陰影由實際厚度投射。
     if fine:
-        disk([(2.08, .88), (2.54, .91)], 'claret')
-        disk([(5.89, .74), (6.37, .81)], 'gold')
+        disk([(.025, 1.244), (2.63, 1.212), (4.63, .977), (5.31, .76)], 'abalone')
+        disk([(4.69, 1.04), (4.78, 1.197), (5.09, 1.122), (5.25, .89)], 'gold')
+        disk([(5.89, .74), (6.24, .81)], 'oldgold')
+        disk([(3.24, 1.139), (3.43, 1.314), (3.58, 1.167)], 'copper')
+        disk([(.04, 1.63), (1.31, 1.57), (2.25, 1.416), (2.716, 1.179)], 'oldgold')
+        disk([(2.68, 1.247), (2.91, 1.388), (3.12, 1.195)], 'gold')
+        disk([(11.79, .51), (11.81, .71), (12.03, .74), (12.19, .54)], 'copper')
+        for i in range(36):
+            angle = tau*i/36
+            for r, h, width in [(11.47, .706, .136), (4.17, 1.154, .123)]:
+                p = on(r*cos(angle),r*sin(angle),h)
+                b.rod(p-X*sign*.167,p+X*sign*.144,width,'gold',6)
+    else:
+        disk([(0, .93), (2.48, .94), (4.91, .84)], 'oldgold')
+        disk([(2.584, .96), (3.37, .93)], 'jade')
     for j in range(12):
         a = j*tau/12
         points = []
@@ -169,9 +193,12 @@ def crest(b, sign, fine):
             r = 4.72+t*4.95
             def tip(k):
                 theta = a+t*.301+k*(.144*(1-t)**.55+.012)
-                return on(r*cos(theta), r*sin(theta), .92)
-            points.append([tip(-1), tip(1)])
-        b.loft(points, 'fringe', loop=False, smooth=True)
+                h = .83+.243*(1-abs(k))*(1-t*.86)
+                return on(r*cos(theta), r*sin(theta), h)
+            points.append([tip(-1), tip(-.17), tip(1)] if fine else [tip(-1),tip(1)])
+        b.loft(points, (lambda j, i: 'gold' if i else 'oldgold') if fine else 'fringe', loop=False)
+        if fine:
+            b.cable([p[0] for p in points], .084, 'bronze', 4)
     # 如意雲穿過腰側的兩條環箍，翼尖在前後收窄。
     for direction in (-1, 1):
         for j in range(3):
@@ -208,17 +235,33 @@ def fins(b, fine):
             layers = []
             for p, q in zip(ribs[j], ribs[j+1]):
                 bow = (Y if reverse else X)*min((p-q).length*.123, .72)
-                layers.append([p.lerp(q, s)+bow*sin(s*pi) for s in row(4 if fine else 1)])
-            b.loft(layers, colour if j % 2 else 'rubine', loop=False, smooth=True)
+                t = len(layers)/(len(ribs[j])-1)
+                layers.append([p.lerp(q, s)+bow*(sin(s*pi)+.088*sin(6*pi*s)*sin(pi*t))
+                               for s in row(9 if fine else 2)])
+            b.loft(layers, 'sail_'+(colour if j % 2 else 'rubine'), loop=False, smooth=True)
             if fine:
                 b.cable([n[-1] for n in layers], .149, 'gold', 6)
                 b.cable([n[0] for n in layers], .138, 'bronze', 6)
-            b.rod(tips[j], tips[j+1], .332, 'gold', 7)
+            # 舵邊有黑漆夾條與銅束環，接角的銅帽將帆肋釘在夾條上。
+            p, q = tips[j], tips[j+1]
+            b.rod(p, q, .306, 'blackwood', 7)
+            if fine:
+                u = (q-p).normalized()
+                ring = (Y if reverse else X)*.268
+                b.rod(p+ring, q+ring, .083, 'gold', 5)
+                b.rod(p-ring, q-ring, .083, 'oldgold', 5)
+                for k in (.096, .394, .904):
+                    c = p.lerp(q,k)
+                    b.rod(c-u*.124,c+u*.124,.372,'bronze',7)
+                b.rod(p-1.45*ring,p+1.45*ring,.423,'cinder',8)
+                b.rod(p-1.68*ring,p+1.68*ring,.286,'gold',6)
         for i in (0, -1):
             b.cable(ribs[i], .351, 'blackwood', 7)
         if fine:
             for i in (-2, -3):
-                b.cable([r[i] for r in ribs], .201, 'fringe', 5)
+                b.cable([r[i] for r in ribs], .117, 'oldgold', 5)
+            for i in (-4, -6):
+                b.cable([r[i] for r in ribs], .08, 'rope', 4)
     corners = [V((.2, y, z)) for y, z in [(18.13, 28), (24.78, 35.72), (30.56, 43), (32.31, 51),
                 (33.58, 60), (37.4, 68.1), (29.33, 65.97), (21.28, 64.87), (12.41, 66.62), (5.65, 71.4)]]
     sail(V((0, 11, 45)), corners, 'blood')
@@ -366,6 +409,25 @@ def engine(b, pos, fine):
             b.rod(pos+d*2.369-Z*1.87, pos+d*2.369+Z*1.55, .077, 'gold' if i % 2 else 'hot', 5)
             b.rod(pos+d*1.98-Z*5.4, pos+d*1.98-Z*4.45, .155, 'gold', 5)
             b.rod(pos+d*1.82+Z*4.22, pos+d*1.82+Z*4.78, .192, 'steel', 5)
+    # 造出散熱鰭、護環與排汽彎管。槳盤與內側斜撐之間保留軸向空間。
+    if fine:
+        for z in (-6.06,-5.732,-5.421,-5.13,-4.81):
+            r = 2.242+(z+4.81)*.34
+            b.rim(r-.18,r+.181,z,.118,'cinder',.034,n,pos)
+        for i in range(24):
+            d = radial((i+.5)*tau/24)
+            c = pos+d*5.83+Z*7.401
+            b.rod(c-Z*.196,c+Z*.117,.123,'steel',6)
+        for j in (-1,1):
+            a = .5*pi+j*.68
+            d = radial(a)
+            b.cable([pos+d*2.24-Z*3.46, pos+d*2.671-Z*3.147,
+                     pos+d*2.85-Z*2.266, pos+d*2.881+Z*2.257, pos+d*2.692+Z*3.773],
+                    .238,'iron',8)
+            b.rod(pos+d*2.724+Z*3.655,pos+d*2.703+Z*3.938,.308,'bronze',8)
+            for k in range(3):
+                c = pos+d*2.881+Z*(k*1.73-1.765)
+                b.rod(c-Z*.115,c+Z*.115,.29,'oldgold',7)
     b.rim(5.53, 5.92, 6.75, 1.09, 'bronze', .11, 48 if fine else 28, pos)
     b.rim(5.64, 6.04, 7.28, .264, 'gold', .02, 48 if fine else 28, pos)
     for i in range(6):
@@ -405,7 +467,25 @@ def rig(b, fine):
             if j % 2 == 0:
                 b.rod(p, hull_at(anchor+5.63, s, .974), .148, 'bronze', 5)
             if fine:
-                b.rod(p, shape(a, z, 1.32), .526, 'gold', 7)
+                # 大墊片分散每組吊索的拉力，長圓扣連接兩條拉杆。
+                normal = radial(a)
+                lug = shape(a,z,.804)
+                b.rod(shape(a,z,.096),lug,.714,'rawhide',10)
+                b.rod(lug-normal*.15,lug+normal*.181,.61,'cinder',9)
+                b.rod(lug,lug+normal*.279,.343,'oldgold',7)
+                axis = (q-p).normalized()
+                tangent = axis.cross(Z).normalized()
+                for k in (-1,1):
+                    b.rod(p+axis*.163+Z*k*.885,p+axis*1.37+Z*.117*k,.138,'bronze',6)
+                    b.rod(p+axis*1.91+Z*.24*k,p+axis*3.866+Z*.24*k,.073,'steel',5)
+                for h in (1.627,3.932):
+                    m = p+axis*h
+                    b.rod(m-axis*.184,m+axis*.184,.311,'oldgold',7)
+                if j%2:
+                    # 主索旁垂一條檢修繩，兩端張緊，中間略向船尾偏移。
+                    sling = p.lerp(q,.71)
+                    b.cable([p.lerp(sling,t)+Z*.92*sin(t*pi)-tangent*.43*sin(t*pi)
+                             for t in row(8)],.058,'rope',5)
                 b.rod(q, q.lerp(p, .12), .29, 'bronze', 7)
                 b.rod(q.lerp(p, .13), q.lerp(p, .18), .207, 'gold', 6)
                 b.rod(p, hull_at(anchor-3.43, s, .79), .067, 'rope', 4)

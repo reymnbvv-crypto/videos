@@ -5,6 +5,39 @@ async () => {
   const pt=new T.Vector3(),item=new T.Matrix4(),m=new T.Matrix4(),local=new T.Matrix4();
   const s=new T.Sphere(),tri=new T.Triangle();
   const records=fleet.map(()=>({}));
+  const bounds=[[25.5,-28,31,-76,76],[24,-38,-18,-32,37],[14,-47,-18,-64,69],
+                [41,-8,16,35,78],[3,-32,42,34,79]];
+  // 逐點核對兩種網格。將兩軸擺動上限及垂直漂移加到原點，槳葉取完整的旋轉直徑。
+  const sphereRadius=78.25;
+  const tested=new Set();
+  for(const ship of window.valley.ships.rigs){
+    const mesh=ship.deck.geometry;
+    if(tested.has(mesh))continue;
+    tested.add(mesh);
+    const check=(x,y,z)=>{
+      const dx=.0191*Math.abs(y)+.00019*Math.abs(x);
+      const side=.0191*Math.abs(x)+.00019*Math.abs(y);
+      const dy=side+.0131*Math.abs(z)+.000085*(Math.abs(y)+side)+2.4;
+      const dz=.0131*(Math.abs(y)+side)+.000085*Math.abs(z);
+      if(Math.hypot(x,y,z)>sphereRadius||!bounds.some(([w,low,high,north,south])=>
+         Math.abs(x)+dx<=w&&y-dy>=low&&y+dy<=high&&z-dz>=north&&z+dz<=south)){
+        throw Error(ship.deck.name+' 超出航道檢查範圍 '+[x,y,z]);
+      }
+    };
+    const points=mesh.attributes.position;
+    for(let j=0;j<points.count;j++)check(points.getX(j),points.getY(j),points.getZ(j));
+    for(const blade of ship.rotors){
+      const p=blade.geometry.attributes.position;
+      let radius=0,lo=Infinity,hi=-Infinity;
+      for(let j=0;j<p.count;j++){
+        radius=Math.max(radius,Math.hypot(p.getX(j),p.getY(j)));
+        lo=Math.min(lo,p.getZ(j));hi=Math.max(hi,p.getZ(j));
+      }
+      const {x,y,z}=blade.position;
+      for(const dx of [-radius,radius])for(const dy of [-radius,radius])
+        for(const dz of [lo,hi])check(x+dx,y+dy,z+dz);
+    }
+  }
   // 五個掃掠盒涵蓋氣囊、引擎、艙底、水平翼和尾舵，留出姿態變化餘量。
   // 這是美術構圖的保守檢查，不包含柔性絲帶、透明尾流和移動的機械。
   const lanes=fleet.map((ship,i)=>{
@@ -13,8 +46,8 @@ async () => {
     const k=len/150;
     const transform=new T.Matrix4().makeRotationY(a).multiply(new T.Matrix4().makeTranslation(-x0,-y,-z0));
     const box=(w,low,h,j,k0)=>new T.Box3(new T.Vector3(-w*k,low*k,j*k-54*speed),new T.Vector3(w*k,h*k,k0*k));
-    const hull=[box(24,-27,27,-72,72),box(24,-37,-19,-31,36),box(13,-46,-18,-55,53),box(41,-8,15,39,78),box(3,-32,41,34,79)];
-    const all=box(41,-46,41,-74,79);
+    const hull=bounds.map(b=>box(...b));
+    const all=box(41,-47,42,-76,79);
     return {i,transform,hull,all,speed,k}
   });
   function check(obj){
@@ -100,7 +133,7 @@ async () => {
   for(let n=0;n<=54*60;n++) {
     const pos=lanes.map(({i})=>new T.Vector3().fromArray(voyage(i,n/60)));
     for(const me of lanes)for(const other of lanes.slice(me.i+1)){
-      if(pos[me.i].distanceTo(pos[other.i])<78*(me.k+other.k)){
+      if(pos[me.i].distanceTo(pos[other.i])<sphereRadius*(me.k+other.k)){
         const id='接近第 '+(other.i+1)+' 艘';
         records[me.i][id]??=n/60;
       }

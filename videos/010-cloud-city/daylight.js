@@ -1,6 +1,6 @@
 // 以公尺為單位的清晨日照。所有不透明表面先留在線性空間計算，再加山谷散射與高光肩部。
 import { THREE as T } from '../../engine/three.js';
-import { patina, bedrock } from './erosion.js?v=ea090eb9bfa3';
+import { patina, bedrock } from './erosion.js?v=87780d20f821';
 
 export const air = /* glsl */`
 uniform sampler2D grain;
@@ -212,6 +212,10 @@ vec3 surface(vec3 col, vec3 p,vec3 n,float rough,float metal,float openness,floa
 
 export const solidVert=/* glsl */`
 attribute float kind;
+#if defined(HYDRAULIC) || defined(RIGGING)
+  attribute vec4 cavity;
+  varying vec4 openness;
+#endif
 varying float id;
 varying vec3 tint;
 varying vec3 N;
@@ -223,6 +227,9 @@ void main(){
   lot=vec2(0.);
   tint=color;
   id=kind;
+  #if defined(HYDRAULIC) || defined(RIGGING)
+    openness=cavity;
+  #endif
   objP=position;objN=normal;
   vec4 point=vec4(position,1.);
   vec3 n=normal;
@@ -286,6 +293,7 @@ flat varying vec2 lot;
   }
 #endif
 #if defined(HYDRAULIC) || defined(RIGGING)
+  varying vec4 openness;
   uniform vec3 paint;
 #endif
 #ifdef RIGGING
@@ -403,7 +411,7 @@ void main(){
     rough=clamp(.746-.43*wet+.283*moss-.22*damp,.216,.94);
   #else
     // 材質號 0 灰泥，1 木，2 黃銅，3 鐵，4 瓦，5 窗燈，6 布，7 石砌，8 樹皮。
-    // 9 明渠、14 燈紗。10 到 13 的街屋立面依各自的公尺座標分間。
+    // 9 明渠，14 燈紗，15 囊布，16 尾帆。10 到 13 的街屋立面依各自的公尺座標分間。
     vec3 a=abs(objN);
     vec2 uv=a.y>.62?objP.xz:vec2(a.x>.68?objP.z:objP.x,objP.y);
     vec4 dirt=texture(grain,uv*.135);
@@ -548,46 +556,95 @@ void main(){
       lamps+=vec3(.048,.021,.009)*inside*f;
     #endif
     #ifdef RIGGING
-      if(id>5.5&&id<6.5) {
-        if(col.r>col.g*4.3&&col.b<.096)col=paint*mix(.64,1.31,sat(col.r*1.36));
-        vec2 cloth=vec2(objP.z,objP.y+.42*objP.x);
-        vec4 nap=texture(grain,cloth*vec2(.31,.94));
-        vec4 stain=texture(grain,cloth*vec2(.083,.021)+.064*nap.ar);
-        vec2 turn=cloth*vec2(.165,.182);
+      if((id>5.5&&id<6.5)||id>14.5) {
         vec2 axis=vec2(objP.x,(objP.y+.56-.87*objP.z/71.)/.96);
-        float radius=length(axis);
-        float profile=pow(max(.0001,1.-sq(objP.z/71.)),.553)*(22.32-3.26*objP.z/71.);
-        bool body=abs(objP.z)<65.6&&abs(radius-profile)<.61;
-        // 船身由二十四瓣縫成。回到 Blender 壓力囊的角度及長度座標，讓褶線貼著繫索走。
-        if(body)turn=vec2(objP.z/12.,atan(axis.y,axis.x)*3.8197186);
-        vec2 dart=fract(turn+.5)-.5;
-        vec2 seam=abs(dart);
-        float resolve=1.-smoothstep(.021,.149,length(fwidth(turn)));
-        float hem=1.-smoothstep(.003,.019,min(seam.x,seam.y));
-        float band=.19*smoothstep(.44,.76,stain.a+nap.g*.16);
-        col=mix(col,vec3(.284,.155,.073),band);
-        weather=(.534+.226*nap.a+.147*fine.b+.191*(dirt.r-.5)+.31*(stain.r-.5));
-        weather*=(.66+.36*smoothstep(-18.,21.,objP.y))*(1.-resolve*hem*.29);
-        if(body){
-          vec3 around=normalize(mat3(modelMatrix)*vec3(-axis.y,axis.x*.96,0.));
-          vec3 along=normalize(mat3(modelMatrix)[2]);
-          // 接近束帶處的布褶較深。雙針腳的亮暗在遠處依像素範圍淡出。
-          vec2 tension=exp(-seam*vec2(18.,12.));
-          float crease=sin(94.*turn.x+1.36*nap.a+13.*dart.y)*tension.y;
-          float pleat=sin(62.83185*turn.y+1.78*nap.g+17.*dart.x)*tension.x;
-          vec2 stitch=1.-smoothstep(vec2(.0006),vec2(.004,.009),abs(seam-vec2(.011,.028)));
-          float grainEdge=(.6+.4*nap.r)*max(stitch.x,stitch.y);
-          n=normalize(n+resolve*(around*(.132*pleat+.076*crease)+along*(.095*crease-.06*pleat)));
-          weather*=1.+resolve*(.042*crease+.071*pleat-.12*max(tension.x,tension.y)+.228*grainEdge);
-          float head=clamp((objP.y+14.)/36.,.0,1.);
-          weather*=.943+.079*head+.028*sin(6.283185*turn.y+.89);
+        // 壓力囊和尾帆在 Blender 有各自的材質號。用面組識別，避免繡帶誤用底布的褶線。
+        bool body=id>14.5&&id<15.5;
+        bool tail=id>15.5;
+        bool red=col.r>col.g*4.3&&col.b<.096;
+        bool trim=!red&&!body&&!tail&&col.r>col.b*3.4;
+        vec2 turn=vec2(objP.z/12.,atan(-axis.x,axis.y)*3.8197186);
+        vec2 cloth=vec2(objP.z,turn.y*5.796);
+        vec3 around=normalize(mat3(modelMatrix)*vec3(-axis.y,axis.x*.96,0.));
+        vec3 along=normalize(mat3(modelMatrix)[2]);
+        if(tail){
+          // 展開的尾翼以舵根為放射中心。褶線順著受力的竹肋延伸。
+          vec2 q=abs(objP.x)>13.?vec2(objP.z-42.,abs(objP.x)-9.):
+            objP.y>0.?vec2(objP.z-45.,objP.y-11.):vec2(objP.z-48.,-objP.y-8.);
+          cloth=vec2(length(q),atan(q.y,q.x)*14.);
+          turn=cloth*vec2(.307,.218);
         }
-        leaf=.12;
-        rough=.89;
+        vec4 nap=texture(grain,cloth*vec2(.212,.529));
+        vec4 stain=texture(grain,cloth*vec2(.039,.019)+.025*nap.ar);
+        vec2 seam=abs(fract(turn+.5)-.5);
+        float resolve=1.-smoothstep(.031,.172,length(fwidth(turn)));
+        vec2 tension=exp(-seam*vec2(25.,17.));
+        float edge=max(tension.x,tension.y);
+        float rib=1.-smoothstep(.002,.019,min(seam.x,seam.y));
+        vec4 wick=texture(grain,cloth*vec2(.119,.0136)+.019*stain.ra);
+        float soil=smoothstep(.415,.915,stain.a*.71+nap.g*.16+wick.r*.397+.181*edge);
+        float broken=smoothstep(.622,.866,wick.a*.74+nap.r*.31+.058*fine.r);
+        float patina=1.-(gl_FrontFacing?openness.x:openness.z);
+        float bleach=broken*(.142+.488*edge);
+        if(red) {
+          vec3 dye=paint*mix(.301,.921,sat(col.r*1.351))*(tail?.94:.881);
+          col=mix(dye,vec3(.214,.142,.097),bleach*.744);
+          col=mix(col,vec3(.031,.026,.022),.277*soil+.089);
+        }else if(trim) {
+          // 日輪和風尾用舊金箔。磨損處露出偏紅的底漆，讓高光在逆光面中斷。
+          float leafLoss=smoothstep(.528,.884,.51*nap.a+.34*wick.r+.34*stain.a);
+          col=mix(vec3(.541,.263,.079),vec3(.132,.052,.023),leafLoss);
+          metal=.73*(1.-.719*leafLoss);
+        }else{
+          col*=vec3(.738,.773,.834);
+          col=mix(col,vec3(.111,.058,.034),.386*soil+.288*patina);
+          col=mix(col,vec3(.374,.269,.161),bleach);
+        }
+        weather=.828+.283*(nap.a-.5)+.313*(wick.r-.5)+.401*(stain.r-.5)+.119*(fine.b-.5);
+        weather*=mix(.59,1.,smoothstep(-21.,15.,objP.y));
+        weather*=1.-resolve*(.26*rib+.14*edge);
+        if(body){
+          // 箍帶兩側的束褶與雙道鎖線。使用囊體圓周座標，背面的接縫也維持週期連續。
+          vec2 dart=fract(turn+.5)-.5;
+          float crease=sin(109.*turn.x+3.26*nap.a+17.*dart.y)*tension.y;
+          float pleat=sin(62.83185*turn.y+2.78*nap.g+15.*dart.x)*tension.x;
+          vec2 stitch=1.-smoothstep(vec2(.0009),vec2(.006,.011),abs(seam-vec2(.013,.029)));
+          float grainEdge=(.37+.63*nap.r)*max(stitch.x,stitch.y);
+          float ripple=sin(3.6*cloth.x+1.37*cloth.y+stain.r*6.12+nap.g*1.21);
+          n=normalize(n+resolve*(around*(.196*pleat+.107*crease+.052*ripple)
+            +along*(.161*crease-.09*pleat+.031*ripple)));
+          float band=sin(21.964*floor(turn.y+.5)+40.113*floor(turn.x+.5));
+          weather*=1.+resolve*(.051*crease+.068*pleat+.328*grainEdge+.061*ripple)+.074*band;
+        }else if(tail) {
+          float wrinkle=sin(2.16*cloth.y+.16*cloth.x+.62*stain.a+.329*nap.g);
+          vec3 span=cross(n,along);
+          n=normalize(n+.119*wrinkle*span);
+          weather*=.94+.134*wrinkle+.09*nap.g;
+        }
+        weather=max(.16,weather);
+        rough=trim?.364+.21*wick.g:.766+.184*stain.a;
+        leaf=trim?.0:tail?.135:.043;
+        if(tail){
+          // 紗面的背光穿透僅用在單層尾帆。上方受光透出暖紅，陰面保留編織層次。
+          float above=smoothstep(-31.,32.,objP.y);
+          float transmit=.22+.572*sat(-dot(n,sun));
+          lamps+=col*vec3(1.51,.87,.52)*transmit*(.59+.41*above)*(.651+.493*nap.r);
+        }
       }
-      if(id>1.5&&id<2.5) {
-        col*=vec3(.76,.708,.61);
-        rough+=.131;
+      if(id>1.5&&id<3.5) {
+        // 海拔高的船腹沿著鉚縫滲水。銅面與氧化斑保有各自的反射率。
+        vec4 run=texture(grain,uv*vec2(.583,.061)+.025*dirt.gr);
+        float pore=1.-(gl_FrontFacing?openness.x:openness.z);
+        float worn=smoothstep(.551,.908,run.a*.74+dirt.g*.38+.162*fine.a+.253*pore);
+        col*=id<2.5?vec3(.631,.571,.512):vec3(.802,.863,.869);
+        col=mix(col,id<2.5?vec3(.032,.073,.063):vec3(.077,.041,.026),.699*worn);
+        rough=min(.757,rough+.083+.11*worn);
+        metal*=1.-.649*worn;
+      }
+      if(id>.5&&id<1.5) {
+        col*=vec3(.63,.66,.7);
+        float edge=smoothstep(.52,.83,.745*dirt.a+.23*fine.b);
+        col=mix(col,vec3(.094,.044,.017),.367*edge);
       }
       // 燈映在艙壁和窗框，甲板上的身影仍能擋住它。
       if(objP.y< -21.&&objP.y> -34.&&abs(objP.z)<37.){
@@ -600,12 +657,42 @@ void main(){
       }
     #endif
     #ifdef HYDRAULIC
-      float rim=smoothstep(54.,66.,length(objP.xy));
-      float damp=sat(.21+.55*rim+(.19-dirt.r*.48));
-      rough=mix(rough,.23,damp);
-      weather*=1.-.52*damp;
-      o*=.66+.21*abs(objN.z)+rim*.09;
-      if(id<1.5&&col.r>col.g*4.1)col=mix(col,paint,.79);
+      float radius=length(objP.xy);
+      float rim=smoothstep(51.,65.,radius);
+      float phase=atan(objP.y,objP.x)/6.2831853;
+      vec2 frame=gl_FrontFacing?openness.xy:openness.zw;
+      // 輻木木紋順著半徑，輪緣改用沿圓周延伸的板材。接近軸心和板端處有油汙、水蝕。
+      vec2 spoke=vec2(phase*64.,radius);
+      vec2 hoop=vec2(radius+objP.z*.73,phase*12.);
+      vec4 oil=texture(grain,hoop*vec2(.271,1.)+dirt.ar*.067);
+      vec4 streak=texture(grain,spoke*vec2(1.,.032)+fine.ar*.038);
+      float dirtLine=.471*oil.a+.366*dirt.r+.294*streak.a;
+      float sludge=smoothstep(.401,.917,dirtLine+.21*(1.-frame.y));
+      float wetness=sat(.067+.644*rim+.261*sludge+.147*oil.a-.093);
+      if(id<1.5){
+        if(tint.r>tint.g*4.1)col=mix(col,paint,.729);
+        vec4 heart=texture(grain,spoke*vec2(2.,.133)+.029*streak.gr);
+        vec4 end=texture(grain,hoop*vec2(2.87,1.)+.031*oil.ra);
+        float fibre=mix(heart.r,end.a,rim);
+        float bleach=smoothstep(.46,.77,.55*fine.a+.42*dirt.a+.17*fibre);
+        float old=sin(8.56*floor(phase*24.+.5)+.47*floor(radius));
+        col=mix(col,vec3(.123,.082,.059),.526*bleach);
+        col=mix(col,vec3(.031,.027,.021),.34*sludge);
+        weather*=.491+.348*fibre+.167*old;
+        rough=mix(.741,.316,wetness);
+      }else{
+        float scale=smoothstep(.412,.791,.712*dirt.a+.257*oil.r+.247*(1.-frame.x)+.101*fine.a);
+        vec3 oxide=id<2.5?vec3(.033,.099,.081):vec3(.149,.044,.017);
+        col=mix(col,oxide,.602*scale);
+        // 銅圈擦亮的平行細紋只在近處出現，以免高速移動時閃爍。
+        float rings=sin(radius*68.4+.4*fine.a)*(1.-smoothstep(.014,.081,fwidth(radius)));
+        col*=mix(.804,1.103,streak.a)+.084*rings;
+        metal*=1.-.616*scale;
+        rough=mix(rough+.118*scale,.197+.083*oil.g,wetness*.746)-.045*rings;
+        weather*=.794-.139*sludge;
+      }
+      weather*=1.-.328*wetness;
+      o*=.782+.166*abs(objN.z)+rim*.042;
     #endif
     vec3 n0=vec3(fine.r-.5,fine.g-.5,fine.r-.5);
     n=normalize(n+(n0-n*dot(n0,n))*(metal>.2?.085:.27));
@@ -615,6 +702,14 @@ void main(){
       col*=.22+.7*ripple.g;
       rough=.15;
     }
+    #if defined(HYDRAULIC) || defined(RIGGING)
+      // 正反面分開投射。近層對應箍件、索具下的小溝，遠層用來壓住梁架下的天光。
+      vec2 access=gl_FrontFacing?openness.xy:openness.zw;
+      float pinch=1.-access.x;
+      o*=mix(.286,1.,dot(access,vec2(.366,.634)));
+      weather*=1.-.316*pinch-.104*(1.-access.y);
+      rough=min(.99,rough+.094*pinch);
+    #endif
     col*=weather;
   #endif
   vec3 lit=surface(col,p,n,rough,metal,o,leaf)+lamps*(1.-clay);

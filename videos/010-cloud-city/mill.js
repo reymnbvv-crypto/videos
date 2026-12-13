@@ -1,8 +1,8 @@
 import { THREE as T } from '../../engine/three.js';
-import { mills, tide } from './layout.js?v=ea090eb9bfa3';
-import { foundry } from './model.js?v=ea090eb9bfa3';
-import { Shop, colors as C, roof, lantern, pavilion } from './architecture.js?v=ea090eb9bfa3';
-import { worker, crate } from './trade.js?v=ea090eb9bfa3';
+import { mills, tide } from './layout.js?v=87780d20f821';
+import { foundry } from './model.js?v=87780d20f821';
+import { Shop, colors as C, roof, lantern, pavilion } from './architecture.js?v=87780d20f821';
+import { worker, crate } from './trade.js?v=87780d20f821';
 
 // 主軸穿過兩道牌架。前架用較瘦的鐵肋，以免遮住正面的副齒輪。
 function buildFrame(world,root,light,i,omega,bottom,fine) {
@@ -211,7 +211,7 @@ function buildFrame(world,root,light,i,omega,bottom,fine) {
 
 
 export async function waterworks(env,world,scene,light,fine) {
-  const glb=await foundry(env,'watermill.glb?v=2'),wheels=new T.Group();
+  const glb=await foundry(env,'watermill.glb?v=3'),wheels=new T.Group();
   const rigs=mills.map(([x,y,z,r,yaw,omega],i)=>{
     const detailed=fine&&i!==2&&i!==7;
     const root=new T.Group();

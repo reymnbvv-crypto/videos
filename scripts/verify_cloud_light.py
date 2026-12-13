@@ -19,6 +19,24 @@ CROSSINGS = """async () => {
  if(!light.defines.SKY_FIELD||!light.defines.CLOUD_SHADE||!sky.defines.CLOUD_DECK||!light.defines.POLISH) {
    throw Error('檢查 skylight、sunfall、cloudband、reflections 是否實際載入');
  }
+ // 模型保有未烘焙時的退路。正式版本逐一核對正反面的短、長距離遮光。
+ const seen=new Set();
+ light.moving.traverse(m=>{
+   const defs=m.material?.defines;
+   if(!(defs?.HYDRAULIC||defs?.RIGGING)||seen.has(m.geometry))return;
+   const {position,cavity}=m.geometry.attributes;
+   if(!cavity?.normalized||cavity.itemSize!==4||cavity.count!==position.count)
+      throw Error('機件缺乏雙面遮光 '+m.name);
+   let sum=0;
+   for(let i=0;i<cavity.array.length;i+=2){
+     if(cavity.array[i]<cavity.array[i+1])throw Error('近場與遠場可見度顛倒 '+m.name);
+     sum+=cavity.array[i+1];
+   }
+   const mean=sum/(510*cavity.count);
+   if(!(mean>.012&&mean<.98))throw Error('機件可見度異常 '+m.name+' '+mean);
+   seen.add(m.geometry);
+ });
+ if(seen.size<7)throw Error('未能量測所有水輪和飛艇模型');
  const u=new T.Vector3(0,0,-1).cross(sun).normalize();
  const v=sun.clone().cross(u);
  const boundaries=[];

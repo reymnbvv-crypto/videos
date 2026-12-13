@@ -1,9 +1,9 @@
 // 兩線往復索道。取懸鏈線的弧長作車程，兩部車共用一根牽引索，第一輪出發後只跑一趟。
 // 座標以輪緣和承重索的接觸點為基準，支架跟著坡度走，客艙繞吊點擺動。
 import { THREE as T } from '../../engine/three.js';
-import { Shop, colors as C, roof, rail, lantern } from './architecture.js?v=ea090eb9bfa3';
-import { worker, crate } from './trade.js?v=ea090eb9bfa3';
-import { tide } from './layout.js?v=ea090eb9bfa3';
+import { Shop, colors as C, roof, rail, lantern } from './architecture.js?v=87780d20f821';
+import { worker, crate } from './trade.js?v=87780d20f821';
+import { tide } from './layout.js?v=87780d20f821';
 
 const pi=Math.PI, tau=2*pi;
 const west=-56, east=232, z0=-398, track=4.64;
