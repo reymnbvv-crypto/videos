@@ -1568,6 +1568,104 @@ code, pre {
   padding-top: 6px;
 }
 
+/* 匯出面板：設定區可獨立捲動，長時間匯出的進度與停止鍵仍留在視窗內。 */
+#export-modal .modal-card {
+  max-width: 896px;
+  max-height: min(94vh, calc(100dvh - 32px));
+  min-width: 0;
+}
+#export-modal .modal-header { padding: 17px 24px 15px; }
+#export-modal-body { padding: 0; gap: 0; overflow: hidden; min-height: 0; }
+.export-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.export-layout { display: grid; grid-template-columns: 40% minmax(0, 1fr); }
+.export-preview { background: var(--bg-subtle); padding: 22px 23px; border-right: 1px solid var(--border); min-width: 0; }
+.export-still { position: relative; margin: 0; border-radius: 10px; overflow: hidden; background: #0b0b0b; }
+.export-still canvas { width: 100%; height: auto; display: block; }
+.export-still figcaption {
+  position: absolute; inset: auto 0 0; padding: 32px 14px 12px;
+  font-weight: 700; font-size: 15px; color: white;
+  text-overflow: ellipsis; overflow: hidden; white-space: nowrap;
+  background: linear-gradient(transparent, rgba(0,0,0,.8));
+}
+.export-stats { display: grid; gap: 8px; margin: 16px 0; font-size: 13px; }
+.export-stats div, .export-heading, .export-result { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.export-stats dt, .export-probe p, #export-cache-note, .export-bgm-note small, #export-summary { color: var(--text-muted); }
+.export-stats dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.export-heading h3 { margin: 0 auto 0 0; font-size: 15px; font-weight: 700; }
+.export-heading .btn, #export-clear-cache { min-height: 32px; font-size: 13px; padding: 5px 10px; }
+.export-heading .btn-ghost { padding: 4px 6px; color: var(--text-muted); }
+.export-heading .btn-ghost:hover { color: var(--text); }
+.export-probe { padding-top: 14px; border-top: 1px solid var(--border-strong); }
+.export-probe p, #export-cache-note, .export-bgm-note small { margin: 8px 0 0; font-size: 12.5px; line-height: 1.55; overflow-wrap: anywhere; }
+#export-device { max-height: 3.1em; overflow: auto; }
+#export-results:not(:empty) { margin-top: 8px; }
+.export-result { gap: 6px; font-size: 12.5px; font-variant-numeric: tabular-nums; padding-block: 5px; border-top: 1px solid var(--border); }
+.export-result b { min-width: 58px; font-weight: 600; }
+.export-result span { width: 36%; text-align: end; }
+.export-result.export-warning { align-items: flex-start; overflow-wrap: anywhere; }
+.export-warning, #export-cache-note.export-warning, #export-device.export-warning { color: var(--status-draft); }
+#export-format-hint.export-invalid { color: var(--accent-hover); font-weight: 600; }
+.export-controls { padding: 16px 24px 20px; min-width: 0; }
+.export-pair { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 13px 16px; margin-top: 10px; }
+.export-field { font-size: 13px; font-weight: 550; display: grid; min-width: 0; gap: 6px; }
+#export-modal .export-field :is(select,input) {
+  width: 100%; min-width: 0; min-height: 40px; padding: 7px 10px; font-weight: 400;
+  font-size: 13.5px; border-radius: var(--radius-sm); color: var(--text); text-overflow: ellipsis;
+  border: 1px solid var(--border-strong); background: var(--bg-subtle); font-variant-numeric: tabular-nums;
+}
+#export-modal .export-field :is(select,input):focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.export-field select:disabled, .export-toggles .checkbox-row:has(:disabled) { opacity: .6; cursor: default; }
+.export-section { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--border); }
+.export-section + .export-pair { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.export-toggles { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 16px; }
+#export-modal .checkbox-row { gap: 7px; min-height: 28px; }
+#export-modal .checkbox-row input { margin: 0; }
+#export-custom, #export-modal .export-bgm-note { margin-top: 10px; }
+#export-clear-cache { margin-left: 8px; }
+.export-footer { flex: none; background: var(--surface); border-top: 1px solid var(--border-strong); padding: 14px 24px 16px; }
+#export-progress-area { font-size: 13px; font-variant-numeric: tabular-nums; margin-bottom: 12px; }
+#export-progress-area .progress-bar-outer { height: 5px; margin-top: 8px; }
+#export-status-text { max-height: 4.6em; overflow-y: auto; overflow-wrap: anywhere; }
+#export-modal .modal-actions { padding: 0; }
+#export-summary { margin-right: auto; font: 13px var(--font-mono); }
+#export-modal .modal-actions .btn { min-height: 40px; }
+
+@media (max-width: 800px) {
+  #export-modal { padding: 10px; }
+  #export-modal .modal-card { max-width: 560px; max-height: calc(100dvh - 20px); }
+  #export-modal .modal-header, .export-footer { padding: 12px 16px; }
+  .export-layout { display: flex; flex-direction: column-reverse; }
+  .export-controls { padding: 10px 16px 16px; }
+  .export-preview { padding: 14px 16px; border-top: 1px solid var(--border); border-right: none; }
+  .export-still { display: none; }
+  .export-stats { margin: 0 0 12px; }
+  .export-pair { gap: 10px; }
+  #export-modal :is(.btn, .checkbox-row), #export-modal .export-field :is(select,input), #export-modal .modal-actions .btn { min-height: 44px; }
+  .export-toggles { margin-top: 8px; gap: 0 13px; }
+  #export-summary { font: 12px var(--font-sans); }
+}
+@media (max-width: 560px) {
+  #export-summary { display: none; }
+  .export-heading { gap: 2px; }
+  #export-modal .export-field :is(select,input) { font-size: 13px; padding-inline: 6px; }
+  #export-modal .modal-actions { justify-content: space-between; }
+  #export-modal .modal-actions .btn-primary { flex: 1; }
+}
+@media (max-width: 420px) {
+  .export-pair { grid-template-columns: minmax(0,1fr); }
+  .export-section { flex-wrap: wrap; }
+  .export-section h3 { font-size: 14px; }
+  .export-section .btn { font-size: 12px; padding-inline: 4px; }
+}
+@media (max-height: 490px) {
+  #export-modal { padding-block: 4px; }
+  #export-modal .modal-card { max-height: calc(100dvh - 8px); }
+  #export-modal .modal-header, .export-footer { padding-block: 6px; }
+  #export-modal .modal-header h2 { font-size: 15px; }
+  #export-format-hint { margin: 0; }
+  #export-status-text { max-height: 2.8em; }
+}
+
 .toast-container {
   position: fixed;
   right: 20px;

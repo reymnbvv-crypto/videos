@@ -30,7 +30,7 @@ CodeReel Studio 以時間軸驅動 Canvas 2D、選用的 Three.js / WebGL 2 圖�
   - **三軌變速不變調混音引擎與 BGM 曲庫**：內建 16 種現代程式合成音效（SFX）、5 種氛圍背景音預設，並支援**離線多聲部原創固定旋律 BGM 共用曲庫（`library/bgm/`）**（1x 無縫循環＋倍速保調、中頻避讓人聲母帶）、`edge-tts` 人聲旁白與動態降音（Dynamic Ducking），以及**純淨曲庫試聽分頁（`#/bgm`）**與**播放器即時試配 BGM＋一鍵還原原片設定**。
   - **圖片、數據表格與 6 套預製版型**：原生支援照片、AI 生成圖與外部 CSV/JSON 數據表同源預載解碼（零漏圖、無 CORS 匯出問題），內建 `drawImageFrame`、`drawCalloutPin`（照片標註引線）、`drawDataTable` 與 6 套響應式預製圖文版型。
   - **3D 預覽**可自動調整解析度，或手動切換「輕量預覽」和「原生檢視」。支援攝影機軌跡、三點燈光、物理材質與 GLB 動畫。一般 2D 影片無須載入 Three.js。
-  - **互動字幕與匯出**支援電影底條與短影音字卡、點擊字幕跳轉及下載 `.srt`。瀏覽器可逐格編碼 MP4，混合旁白、配樂和音效。切換分頁會暫停，回來後自動繼續。一般模式提供即時錄製備援，高畫質模式只接受逐格輸出。
+  - **互動字幕與匯出**支援電影底條與短影音字卡、點擊字幕跳轉及下載 `.srt`。瀏覽器可逐格編碼 MP4，選段、調整解析度、影格率與影音位元率，試算本機速度並分段續算。切換分頁暫停，回來後自動繼續。一般全片模式提供即時錄製備援。支援的場景可獨立指定超採樣倍率，詳見[在劇院匯出《雲山巨城》](docs/RENDERING.md#在劇院匯出雲山巨城)。
 - **片庫與曲庫管理體驗**：頂部 `片庫 / BGM 曲庫 / 製作指南` 獨立分頁切換、搜尋、分類、標籤、畫面比例、狀態標記（已完成／草稿／封存）、精選（✦）、旁白標記（🎙 旁白）與本機收藏（★）、亮／暗雙主題切換、真實 Canvas 縮圖與懸停微預覽，以及每支影片的原始碼、配音聲線與生成 Prompt 紀錄檢視。
 - **短提示詞也能高質感**：內建 6 套美學主題、圖文數據視覺元件庫、一級外部素材收件匣 `upload/`、[`docs/DIRECTOR.md`](docs/DIRECTOR.md) AI 導演製作規範、[`docs/VOICEOVER.md`](docs/VOICEOVER.md) 配音規範、[`docs/BGM.md`](docs/BGM.md) 作曲入庫規範，以及 `scripts/verify.py` 自動化驗證腳本。
 
@@ -139,6 +139,7 @@ videos/
 │   ├── bgm-library.js          # #/bgm 純淨 BGM 曲庫試聽頁面與引用代碼複製
 │   ├── guide.js / guide.css    # 十章圖解、雙版本試聽、互動摺紙及短片企劃表
 │   ├── study.js                # 劇院同步幕後、分軌試聽與鏡次程式定位
+│   ├── export-dialog.js        # 劇院匯出設定、試算與續算進度
 │   └── player.js               # 劇院播放器、即時試配／還原原片 BGM、全螢幕 HUD 與檢視側欄
 ├── engine/
 │   ├── core.js                 # 分鏡時間軸、緩動/彈簧曲線、PRNG、虛擬攝影機與比例表
@@ -150,6 +151,9 @@ videos/
 │   ├── render-session.js       # 劇院、縮圖與匯出的獨立狀態和資源管理
 │   ├── three.js / glb.js       # 選用 3D 圖層、攝影機、燈光、材質與模型動畫
 │   ├── exporter.js             # 混音、即時錄製備援與下載
+│   ├── export-settings.js      # 檢查解析度、影格、位元率與續算識別
+│   ├── export-probe.js         # WebGL 尺寸上限與實景試算
+│   ├── export-cache.js         # 本機分段暫存、還原與清理
 │   └── export-mp4.js           # WebCodecs 逐格編碼與 MP4 封裝
 ├── library/bgm/                # 共用固定旋律 BGM 曲庫（manifest.json / scores / tracks）
 ├── upload/                     # 一級外部素材統一投遞區（僅保留 README.md，取用後清空）
@@ -170,6 +174,8 @@ videos/
 │   ├── prepare_assets.py       # upload/ 圖片自動縮放轉 WebP 與數據歸檔（自動清空原檔）
 │   ├── verify.py               # Playwright 無錯誤驗證、BGM/素材檢查與關鍵影格視覺自檢
 │   ├── verify_export.py        # 解碼匯出成品，核對影格、音效時間與分頁暫停續錄
+│   ├── verify_export_advanced.py # 4K、選段、超採樣、試算與跨分頁重載續算
+│   ├── verify_export_dialog.py # 劇院面板操作及實景 MP4 測試
 │   ├── guide_stills.py         # 重繪製作指南的示例圖與封面
 │   ├── version_video.py        # 同步影片內的靜態相依模組版本
 │   ├── fixtures/orbit/         # 3D 校準室的場景和規格
@@ -209,6 +215,8 @@ python3 scripts/verify.py --all --screenshot-dir /tmp/codereel-qa
 
 # 以 Chromium 和 FFmpeg 驗證逐格與即時匯出，含取消重試及無音軌輸出
 python3 scripts/verify_export.py
+python3 scripts/verify_export_advanced.py
+python3 scripts/verify_export_dialog.py --gl-egl  # 加上 --full 會在《雲山巨城》實算三種倍率並解碼
 
 # 渲染狀態釋放、3D 合成與模型、劇院校準室、離線選段和取消
 python3 scripts/verify_sessions.py

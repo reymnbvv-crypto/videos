@@ -5,6 +5,7 @@
 
 import { preloadVideoAssets } from './assets.js';
 import { AudioEngine } from './audio.js?v=20261212-7';
+import { checkpointKey, planExport } from './export-settings.js?v=20261213-3';
 import { createRenderSession } from './render-session.js';
 
 /** 偵測瀏覽器最佳支援的錄製封裝格式（優先 MP4，備援 WebM） */
@@ -70,115 +71,132 @@ async function verifyRecording(blob, duration, fps, signal) {
   }
 }
 
+function mixSettings({ includeAudio = true, bgmOverrideConfig, volumes }) {
+  return includeAudio ? JSON.stringify([bgmOverrideConfig, volumes]) : null;
+}
+
+/** 先詢問同一套編碼器，讓劇院可在正式建立場景之前顯示續算進度。 */
+export async function exportCheckpoint(options) {
+  const plan = planExport(options);
+  const { selectMp4Config } = await import('./export-mp4.js?v=20261213-3');
+  const config = await selectMp4Config(plan);
+  if (!config) throw new Error('此裝置無法逐格編碼所選規格。請調低解析度、影格率或位元率。');
+  const key = await checkpointKey(options, plan, config);
+  const { getExportCheckpoint } = await import('./export-cache.js?v=20261213-3');
+  const saved = await getExportCheckpoint(key);
+  return { key, saved, mixChanged: !!saved && saved.mix !== mixSettings(options) };
+}
+
 /**
- * 執行影片錄製並下載檔案
+ * 依照原片絕對秒數繪製 [start, end)，容器與音訊另從零開始。
+ * scale 僅決定輸出尺寸，sampleGrid 交給支援的場景在後製前合成。
+ * fps、bitrate、audioBitrate 單位分別為格／秒、位元／秒、位元／秒。
+ * 預設仍提供即時錄製備援。高畫質、超採樣或續算限定逐格編碼。
  * @param {object} options
- * @param {object} options.meta - 影片中繼資料
- * @param {object} options.videoModule - 已匯入的 video.js 模組
- * @param {Array}  options.subtitles - 字幕陣列
- * @param {string} options.videoBaseUrl - 影片資料夾基底路徑
- * @param {object} options.preloadedAssets - 選配：播放器已預載完成之資產物件
- * @param {number} options.scale - 解析度倍率（1 = 原生，0.667 = 快速 720p）
- * @param {'standard'|'high'} options.quality - high 使用較高位元率，且必須逐格完成
- * @param {boolean} options.burnSubtitles - 是否燒錄字幕進畫面
- * @param {string} options.subtitleStyle - 字幕樣式
- * @param {boolean} options.includeAudio - 是否包含三軌混音
- * @param {object} options.volumes - 各軌音量設定
- * @param {function} options.onProgress - (progress 0..1, currentTime, duration) 回呼
- * @param {AbortSignal} options.signal - 取消訊號
+ * @param {object} options.meta 影片中繼資料
+ * @param {object} options.videoModule 已匯入的 video.js
+ * @param {object[]} [options.subtitles] 原片字幕
+ * @param {string} [options.videoBaseUrl] 影片目錄
+ * @param {object} [options.preloadedAssets] 可沿用劇院預載的素材
+ * @param {number} [options.scale=1] 成片長寬倍率
+ * @param {1|2|3|4} [options.sampleGrid=1] 主場景每軸的取樣數，1 表示沿用原片
+ * @param {'standard'|'high'} [options.quality='standard'] 編碼模式
+ * @param {number} [options.fps] 預設原片影格率
+ * @param {number} [options.start=0] 起點秒數
+ * @param {number} [options.end] 終點秒數，預設為原片長度
+ * @param {number} [options.bitrate] 影片目標位元率
+ * @param {number} [options.audioBitrate=128000] 音訊目標位元率
+ * @param {boolean} [options.burnSubtitles=true] 燒錄字幕
+ * @param {string} [options.subtitleStyle] 字幕樣式
+ * @param {boolean} [options.includeAudio=true] 包含混音
+ * @param {object} [options.volumes] 各軌音量
+ * @param {object} [options.bgmOverrideConfig] 試配的 BGM
+ * @param {boolean} [options.resume=false] 啟用本機影像分段快取
+ * @param {*} [options.sourceVersion] 識別相依素材和程式版本的可序列化資料
+ * @param {function} [options.onProgress] 接收進度比例、已完成秒數、選段秒數和階段名稱
+ * @param {function} [options.onStatus] 接收狀態說明
+ * @param {AbortSignal} [options.signal] 取消訊號
  */
-export async function exportVideoToFile({
-  meta,
-  videoModule,
-  subtitles = [],
-  videoBaseUrl = '',
-  preloadedAssets = null,
-  bgmOverrideConfig = null,
-  scale = 1,
-  quality = 'standard',
-  burnSubtitles = true,
-  subtitleStyle = 'auto',
-  includeAudio = true,
-  volumes = { master: 0.9, sfx: 0.85, bgm: 0.35, voice: 1.0 },
-  onProgress = () => {},
-  onStatus = () => {},
-  signal = null,
-}) {
-  const strict = quality === 'high';
+export async function exportVideoToFile(options) {
+  const {
+    meta, videoModule, subtitles = [], videoBaseUrl = '', preloadedAssets, bgmOverrideConfig,
+    burnSubtitles = true, subtitleStyle = 'auto', resume = false, signal,
+    volumes = { master: 0.9, sfx: 0.85, bgm: 0.35, voice: 1.0 },
+    onProgress = () => {}, onStatus = () => {},
+  } = options;
+  const plan = planExport(options);
+  const { width, height, fps, start, end, duration, frameCount, bitrate, sampleGrid, strict, includeAudio } = plan;
   let format = getSupportedExportFormat();
-  if (!format) {
-    throw new Error('此瀏覽器無法匯出影片。');
-  }
-
-  const fps = Number(meta.fps) || 60;
-  const duration = Number(meta.duration) || 10;
-  const logicalW = meta.width || 1920;
-  const logicalH = meta.height || 1080;
-  const outW = Math.round((logicalW * scale) / 2) * 2;
-  const outH = Math.round((logicalH * scale) / 2) * 2;
-  if (![outW, outH, fps, duration].every((v) => Number.isFinite(v) && v > 0)) {
-    throw new Error('影片的尺寸、影格率或片長無效。');
-  }
-
-  const canvas = document.createElement('canvas');
-  canvas.width = outW;
-  canvas.height = outH;
-  const ctx = canvas.getContext('2d');
-
+  if (!format) throw new Error('此瀏覽器無法匯出影片。');
   checkCancellation(signal);
-  onStatus('正在準備影片素材…');
-  const bitrate = strict ? (scale >= 1 ? 20_000_000 : 10_000_000) : (scale >= 1 ? 8_000_000 : 4_500_000);
-  let config, encodeMp4;
+  onStatus('正在確認編碼規格…');
+  let config, encodeMp4, key;
   if (format.frameBased) {
-    const encoder = await import('./export-mp4.js');
-    config = await encoder.selectMp4Config({ width: outW, height: outH, fps, bitrate, includeAudio });
+    const encoder = await import('./export-mp4.js?v=20261213-3');
+    config = await encoder.selectMp4Config(plan);
     encodeMp4 = encoder.encodeMp4;
     if (!config) format = getRecordingFormat();
   }
-  if (strict && !config) {
-    throw new Error('此裝置無法逐格編碼所選規格。請使用離線算圖工具，或改選一般模式。');
-  }
+  if (strict && !config)
+    throw new Error('此裝置無法逐格編碼所選規格。請調低解析度、影格率或位元率，或改用離線算圖。');
   if (!format) throw new Error('此瀏覽器無法編碼所選的影片與音軌。');
+  if (resume) key = await checkpointKey(options, plan, config);
+  checkCancellation(signal);
+  onStatus('正在準備影片素材…');
   const assets = preloadedAssets || await preloadVideoAssets(meta, videoModule, videoBaseUrl);
+  checkCancellation(signal);
+  if (assets.errors?.length) throw new Error(assets.errors.join('\n'));
   const env = {
-    width: logicalW,
-    height: logicalH,
-    fps,
-    duration,
-    meta,
-    baseUrl: videoBaseUrl,
-    assets,
-    subtitles,
+    width: meta.width ?? 1920, height: meta.height ?? 1080,
+    fps, duration: meta.duration, meta, baseUrl: videoBaseUrl, assets, subtitles,
+    sampleGrid: sampleGrid > 1 ? sampleGrid : undefined,
   };
-  const session = await createRenderSession(videoModule, env, {
-    purpose: 'export', quality: 'high', width: outW, height: outH, signal,
-  });
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('無法建立匯出畫布，請降低解析度。');
+  let session;
   try {
-    const renderAt = t => session.paint(ctx, t, burnSubtitles ? subtitleStyle : 'off');
-    const cues = videoModule.audioCues || [];
+    session = await createRenderSession(videoModule, env, {
+      purpose: 'export', quality: 'high', width, height, signal,
+    });
+    const gl = session.state?.layer?.renderer?.getContext?.();
+    const renderAt = t => {
+      session.paint(ctx, start + t, burnSubtitles ? subtitleStyle : 'off');
+      // 離屏緩衝分配失敗不一定會遺失 context。錯誤畫格不得送往編碼器或暫存。
+      if (gl && (gl.isContextLost() || gl.getError() !== gl.NO_ERROR))
+        throw new Error('繪圖資源不足或 WebGL 繪圖失敗，請降低解析度或超採樣倍率。');
+      if (ctx.isContextLost?.()) throw new Error('匯出畫布已中斷，請降低解析度或超採樣倍率。');
+    };
     checkCancellation(signal);
+    const audioStartSample = Math.round(start * 48000);
     let audioBuffer = null;
     if (includeAudio) {
-      onStatus('正在混合旁白、配樂與音效…');
+      onStatus('正在混合音軌…');
       const audioConfig = { ...meta.audio };
       if (bgmOverrideConfig) audioConfig.bgm = bgmOverrideConfig;
+      // 先從片頭混到選段結束，保留剪輯點之前已經響起的配樂、殘響與旁白降音。
+      const samples = audioStartSample + Math.round(duration * 48000);
       audioBuffer = await AudioEngine.renderExportMix({
-        duration, audioConfig, baseUrl: videoBaseUrl, subtitles, cues, volumes, signal,
+        duration: samples / 48000, audioConfig, baseUrl: videoBaseUrl, subtitles,
+        cues: videoModule.audioCues || [], volumes, signal,
       });
+      if (audioBuffer.length < samples) throw new Error('混音長度不足以涵蓋選取的時間。');
     }
     checkCancellation(signal);
-    const options = {
-      canvas, renderAt, duration, fps, bitrate, audioBuffer, format, signal, onProgress, onStatus,
+    const job = {
+      canvas, renderAt, duration, fps, frameCount, bitrate, audioBuffer, audioStartSample,
+      format, signal, onProgress, onStatus, resume: key ? { key, mix: mixSettings(options) } : undefined,
     };
     let blob;
     if (config) {
       try {
         onStatus(`逐格編碼中 · ${config.video.codec} · ${bitrate / 1e6} Mbps`);
-        blob = await encodeMp4({ ...options, config });
+        blob = await encodeMp4({ ...job, config });
         format = { ...format, codec: config.video.codec, audioCodec: config.audio?.codec, bitrate };
       } catch (error) {
         checkCancellation(signal);
-        // 裝置可能在通過能力偵測後收回硬體編碼器，重新以即時錄製完成整支影片。
         if (strict || !['EncodingError', 'NotSupportedError', 'QuotaExceededError', 'OperationError'].includes(error.name)) throw error;
         format = getRecordingFormat();
         if (!format) throw error;
@@ -186,31 +204,34 @@ export async function exportVideoToFile({
       }
     }
     if (!blob) {
-      blob = await recordCanvas({ ...options, format, onProgress: (p, t, d) => onProgress(p, t, d, '錄製中') });
+      blob = await recordCanvas({ ...job, format, onProgress: (p, t, d) => onProgress(p, t, d, '錄製中') });
       onStatus('正在核對錄製檔的片長…');
       await verifyRecording(blob, duration, fps, signal);
     }
     checkCancellation(signal);
-    const isMp4 = blob.type.includes('mp4');
-    const ext = isMp4 ? 'mp4' : 'webm';
-    const filename = `${meta.id || 'codereel-video'}.${ext}`;
+    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+    const suffix = start || end !== meta.duration ? `-${start}-${end}s` : '';
+    const filename = `${meta.id || 'codereel-video'}${suffix}.${ext}`;
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = filename;
     document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    try { a.click(); }
+    finally {
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+    // 網頁無法確認使用者是否成功存檔。勾選續算時保留影像，直到使用者清除。
     return { filename, size: blob.size, format: { ...format, ext, mimeType: blob.type } };
   } finally {
-    session.dispose();
+    session?.dispose();
     canvas.width = canvas.height = 0;
   }
 }
 
 /** 即時錄製只累計可見分頁的時間，每段音訊都從同一個影片位置起播。 */
-async function recordCanvas({ canvas, renderAt, duration, fps, bitrate, audioBuffer, format, signal, onProgress, onStatus }) {
+async function recordCanvas({ canvas, renderAt, duration, fps, bitrate, audioBuffer, audioStartSample, format, signal, onProgress, onStatus }) {
   const stream = canvas.captureStream(fps);
   const [videoTrack] = stream.getVideoTracks();
   let audioContext, destination, source, recorder;
@@ -279,7 +300,7 @@ async function recordCanvas({ canvas, renderAt, duration, fps, bitrate, audioBuf
           source = audioContext.createBufferSource();
           source.buffer = audioBuffer;
           source.connect(destination);
-          source.start(0, elapsed);
+          source.start(0, audioStartSample / 48000 + elapsed, duration - elapsed);
         }
         videoTrack.requestFrame?.();
         raf = requestAnimationFrame(draw);

@@ -4,9 +4,9 @@
 - `README.md`：繁體中文專案說明、快速預覽、GitHub Pages 部署、AI 創作範例與驗證指令。
 - `AGENTS.md` / `docs/DIRECTOR.md` / `docs/VOICEOVER.md` / `docs/BGM.md`：專案最高開發規範、AI 導演創作手冊、人聲配音與原創 BGM 曲庫協作規範。
 - `index.html` / `styles.css`：零建置單頁應用入口與亮暗雙主題設計系統（放映室炭黑／編輯桌紙白）。
-- `app/`：`main.js`（路由 `#/`、`#/bgm`、`#/video/:id`、`#/guide`、`#/lab/orbit` 與狀態持久化）、`gallery.js`（片庫篩選、真實縮圖與懸停預覽、提示詞彈窗）、`bgm-library.js`（純淨 BGM 曲庫試聽頁）、`player.js`（劇院播放器、混音器即時試配／一鍵還原原片 BGM、5 分頁側欄、瀏覽器匯出）、`screening.js`（原生 MP4 播放、時間連結和選用聲音字幕）、`study.js`（跟著時間前進的鏡次說明、視圖、分軌試聽和來源定位）、`guide.js` 與 `guide.css`（製作指南與企劃練習）。
+- `app/`：`main.js`（路由 `#/`、`#/bgm`、`#/video/:id`、`#/guide`、`#/lab/orbit` 與狀態持久化）、`gallery.js`（片庫篩選、真實縮圖與懸停預覽、提示詞彈窗）、`bgm-library.js`（純淨 BGM 曲庫試聽頁）、`player.js`（劇院播放器、混音器即時試配／一鍵還原原片 BGM、5 分頁側欄）、`export-dialog.js`（劇院匯出、試算與進度）、`screening.js`（原生 MP4 播放、時間連結和選用聲音字幕）、`study.js`（跟著時間前進的鏡次說明、視圖、分軌試聽和來源定位）、`guide.js` 與 `guide.css`（製作指南與企劃練習）。
 - `docs/CINEMATIC.md`、`docs/cinematics/` 與 `docs/examples/`　十章導演手冊、對照圖、五秒 3D 範例和《紙鯨》30 鏡實例。
-- `engine/`：`core.js`、`themes.js`（6 套美學主題）、`assets.js`（圖片解碼與 CSV/JSON 統一預載）、`components.js`（含 `drawImageFrame`/`drawCalloutPin`/`drawDataTable` 與 6 套預製圖文數據版型）、`audio.js`（三軌混音、曲庫引用、1x 無縫循環＋倍速保調、即時試配／還原原片與母帶保護鏈）、`subtitles.js`、`render-session.js`（狀態與釋放）、`three.js` 與 `glb.js`（選用 3D）、`exporter.js` 與 `export-mp4.js`（瀏覽器匯出）。
+- `engine/`：`core.js`、`themes.js`（6 套美學主題）、`assets.js`（圖片解碼與 CSV/JSON 統一預載）、`components.js`（含 `drawImageFrame`/`drawCalloutPin`/`drawDataTable` 與 6 套預製圖文數據版型）、`audio.js`（三軌混音、曲庫引用、1x 無縫循環＋倍速保調、即時試配／還原原片與母帶保護鏈）、`subtitles.js`、`render-session.js`（狀態與釋放）、`three.js` 與 `glb.js`（選用 3D）、`exporter.js` 與 `export-*.js`（匯出規格、裝置試算、分段快取、逐格 MP4 與即時錄製備援）。
 - `library/bgm/`：全站共用固定旋律 BGM 曲庫（`manifest.json` 索引、`scores/*.json` 可編輯多聲部樂譜與 `tracks/*.mp3` 無縫循環母帶；已入庫 5 首原創曲：`maritime-chronicle`、`prism-discovery`、`atelier-breeze`、`apex-overdrive`、`corridor-capers`）。
 - `upload/`：一級外部素材統一收件匣（僅永久保留 `upload/README.md`，素材經取用最佳化移轉後即清空不留存）。
 - `workspace/`：`README.md` 規範與範本；存放製作中影片之專屬臨時工作區 `workspace/<NNN-slug>/`（含 `PLAN.md` 與選配暫存素材），待使用者明確確認完成後刪除並於正式資料夾補上 `README.md`。
@@ -15,6 +15,7 @@
 - `.gitignore` / `.nojekyll` / `PROGRESS.md`：忽略 Python 快取及 `renders/` 本機算圖成品、停用 GitHub Pages Jekyll 慢速建置與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
+- **劇院匯出工具與《雲山巨城》M6g**　[劇院匯出](docs/RENDERING.md#在劇院匯出雲山巨城)可分選解析度、影格率、影音位元率與區間，另有實景試算、本機分段續算和重新下載。010 支援 2 × 2、3 × 3、4 × 4 超採樣。實測 1080p60 三種倍率、1440p60 配 3 × 3 和 4K60 配 2 × 2 的短段，4 × 4 第 965 格壓縮前與離線 PNG 相同。加入 `verify_export_advanced.py`、`verify_export_dialog.py`。未變更影片或重啟母帶算圖。
 - **《雲山巨城》M6f　18 秒預映與劇院原生匯出**　交付本機 1080p60 有聲預映。完成[航速與景物位移](docs/cinematics/frames/cloud-opening-flow.webp)、[劇院匯出設定與取樣對照](docs/RENDERING.md#在劇院匯出雲山巨城)。完整輸出依討論暫停，保留原有場景與逐格快取。
 - **《雲山巨城》M6e　巨城封面與五份無損聲音**　封面取正式第 965 號畫格。加入[立體聲分軌重製](docs/RENDERING.md#下載用的立體聲分軌)，核對三軌、合奏、放映混音、時間表與字幕。該階段核對完前 990 格，尚未註冊網站 MP4。
 - **《雲山巨城》M6d　從無損影格製作放映版與中斷續算**　網站轉檔可用 `--png-source` 直接讀取逐格快取。原尺寸、縮圖和原音訊比對通過。母帶在第 367 格後曾中斷，驗證 367 張快取並恢復，接點周圍四格和另外重算的結果逐像素相符。
@@ -82,7 +83,7 @@
 - **`008-dorm-unflushed-life`《宿舍拉屎哥的一生》正式結案（完成）**：新增原創幽默懸疑曲《深夜走廊檔案》（`corridor-capers`，35.56s 無縫循環）與 4 組敘事 SFX（`door-knock`／`cctv-beep`／`tension-sting`／`footstep-sneak`）；完成 17 張高一致度校園漫畫×白圓臉表情包 16:9 WebP 插畫歸檔並清空 `upload/`、親聽複檢修正 8 處發音之 `yunxi` 動態敘事旁白（`170.03s`／27 句一致字幕），以及全 8 幕 `video.js`（開頭 JS「宿舍拉屎哥」超大縮入進場、Canvas 精準對位中英雙語紅紙公告、監視器 `REC` 紅框鎖定、三連敲門物理微震與右下角常駐半透明「虛構劇情，請勿當真」水印）；獲使用者確認結案後已刪除臨時工作區 `workspace/008-dorm-unflushed-life/` 並補齊 `videos/008-dorm-unflushed-life/README.md`。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- [ ] **《雲山巨城》製作中**　已交付 18 秒預映。依使用者意願暫停全長匯出，先討論畫面或航速，保留現有 54 秒場景與無損快取。
+- [ ] **《雲山巨城》製作中**　已交付 18 秒預映並升級本機匯出。依使用者意願暫停全長匯出，保留 54 秒場景與無損快取。下一步討論巨城規模、寫實感與航速過渡。雲端為軟體算圖，RTX 5060 Ti 16 GB 的速度需在本機試算。
 
 ## 4. 活躍文件導航
 - [010-cloud-city《雲山巨城》（暫名）](workspace/010-cloud-city/PLAN.md)　美術方向、54 秒航線、成片品質檢查與製作里程碑。
