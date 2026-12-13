@@ -120,6 +120,8 @@ def controls(browser, base, out):
     page.click('#open-export-btn')
     assert page.is_disabled('#export-grid-select')
     assert page.input_value('#export-quality-select') == 'standard'
+    pref = "localStorage.getItem('codereel:export-compat:001-quantum-superposition')"
+    assert not page.evaluate(pref)
     page.click('#export-range-here')
     assert page.input_value('#export-start') == '3'
     assert page.input_value('#export-end') == '8'
@@ -158,6 +160,7 @@ def controls(browser, base, out):
     page.click('#export-start-btn')
     page.wait_for_function("document.getElementById('export-start-btn').textContent.includes('繼續')")
     assert '48 / 60' in page.inner_text('#export-cache-note')
+    assert not page.evaluate(pref)
     page.reload()
     page.wait_for_function('window.__CODEREEL_PLAYER__ && window.__CODEREEL_APP__.player.ready')
     page.click('#open-export-btn')
@@ -175,6 +178,7 @@ def controls(browser, base, out):
         page.click('#export-start-btn')
     page.wait_for_selector('#export-modal', state='hidden')
     assert download.value.suggested_filename.endswith('-compat.mp4')
+    assert page.evaluate(f'JSON.parse({pref}).enabled')
     film=out/'resume.mp4'
     download.value.save_as(film)
     stats=dict(duration=2.5,scale=.667,bytes=film.stat().st_size,frameBased=True)
@@ -187,6 +191,22 @@ def controls(browser, base, out):
     page.click('#export-clear-cache')
     page.wait_for_function("document.getElementById('export-start-btn').textContent.includes('開始')")
     assert page.evaluate("""async()=>!(await (await import('/engine/export-cache.js')).listExportCheckpoints()).length""")
+    # 清除影像暫存不改變本機的畫格傳送偏好，且下次手動關閉後也會記住。
+    page.reload()
+    page.wait_for_function('window.__CODEREEL_PLAYER__ && window.__CODEREEL_APP__.player.ready')
+    page.click('#open-export-btn')
+    assert page.is_checked('#export-compat-check') and not page.is_checked('#export-resume-check')
+    assert page.input_value('#export-quality-select') == 'high'
+    page.fill('#export-end', '0.05')
+    page.uncheck('#export-compat-check')
+    with page.expect_download() as normal:
+        page.click('#export-start-btn')
+    page.wait_for_selector('#export-modal', state='hidden')
+    assert not normal.value.suggested_filename.endswith('-compat.mp4')
+    assert not page.evaluate(f'JSON.parse({pref}).enabled')
+    page.click('#open-export-btn')
+    assert not page.is_checked('#export-compat-check')
+    print('相容模式只記住本機本片已送出的逐格下載，停算、試算或清除影格不改變偏好', flush=True)
     page.evaluate("location.hash = '#/'")
     page.wait_for_selector('#export-modal', state='hidden')
     assert not page.locator('#export-modal-body > *').count()

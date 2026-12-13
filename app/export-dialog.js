@@ -115,13 +115,14 @@ export function showExportDialog(player) {
   const previousFocus = document.activeElement;
   const get = id => body.querySelector('#export-' + id);
   const storage = 'codereel:pending-export:' + meta.id;
+  const compatKey = 'codereel:export-compat:' + meta.id;
   const version = player.app.getVideoCacheKey(meta);
   body.innerHTML = template(meta, grids, subtitles.length && player.subtitleMode !== 'off', override);
   const scale = get('scale-select'), grid = get('grid-select'), quality = get('quality-select');
   const fps = get('fps-select'), bits = get('bitrate-select'), rate = get('audio-rate-select');
   const sound = get('audio-check'), burn = get('subtitles-check'), resume = get('resume-check');
   const compat = get('compat-check');
-  compat.parentElement.title = '匯出後出現黑塊或閃爍時，可先勾選並試匯幾秒。';
+  compat.parentElement.title = '出現黑塊或閃爍時，可先勾選並試匯幾秒。送出下載後，這個瀏覽器會記住本片的選擇。';
   const start = get('start'), end = get('end'), custom = get('custom-mbps');
   const download = get('start-btn'), test = get('test-btn'), cancel = get('cancel-btn');
   const cache = get('cache-note'), clear = get('clear-cache');
@@ -165,10 +166,13 @@ export function showExportDialog(player) {
       else el.value = fields[el.id];
     }
   }
-  // 只有主動啟用續算的工作才記錄表單，裝置或影片版本變更時回到預設值。
+  // 相容模式只記在本機，不依顯示卡名稱猜測。較新的續算工作保留原設定。
   try {
+    const pref = canEncode && JSON.parse(localStorage.getItem(compatKey));
+    if (pref?.enabled) compat.checked = true;
     const saved = JSON.parse(localStorage.getItem(storage));
-    if (canResume && saved?.version === version && saved.fields?.['export-resume-check'])
+    if (canResume && saved?.version === version && saved.fields?.['export-resume-check'] &&
+        (!pref || saved.time >= pref.time || !!saved.fields['export-compat-check'] === compat.checked))
       restore(saved.fields);
   } catch { /* 私密瀏覽可不提供表單記憶。 */ }
 
@@ -264,7 +268,8 @@ export function showExportDialog(player) {
       get('bytes').textContent = mb >= 1000 ? `約 ${(mb / 1000).toFixed(2)} GB` : `約 ${+mb.toPrecision(3)} MB`;
       bits.options[0].textContent = opts.bitrate ? '自動' : `自動（${bitrate / 1e6} Mbps）`;
       if (!format) throw new Error('此瀏覽器無法匯出影片。');
-      const mode = plan.compatibility ? '逐格讀回像素，優先用軟體編碼，可能較慢。' : '編碼失敗時停止。';
+      const mode = plan.compatibility ? '逐格讀回像素，優先用軟體編碼。下載後會記住本片的選擇。' :
+        '編碼失敗時停止。若成片出現黑塊，請勾選「相容模式」重試。';
       hint.textContent = (plan.strict ? `逐格 MP4 · 目標 ${bitrate / 1e6} Mbps。${mode}` :
         canEncode ? '優先逐格匯出 MP4，裝置需要時使用即時錄製。' : `將即時錄製 ${format.label}，複雜場景可能掉格。`) +
         '切換分頁會暫停。';
@@ -388,7 +393,7 @@ export function showExportDialog(player) {
         return;
       }
       if (opts.resume) {
-        try { localStorage.setItem(storage, JSON.stringify({ version, fields: values() })); } catch { /* 可以手動重選。 */ }
+        try { localStorage.setItem(storage, JSON.stringify({ version, fields: values(), time: Date.now() })); } catch { /* 可以手動重選。 */ }
       }
       let started, paused = 0, hiddenAt = 0, reused = 0;
       function visibility() {
@@ -416,6 +421,12 @@ export function showExportDialog(player) {
         },
       });
       if (!active()) return;
+      // 試算、取消、編碼失敗與即時錄製備援都不覆寫上次逐格匯出的偏好。
+      if (res.format.frameBased) {
+        try {
+          localStorage.setItem(compatKey, JSON.stringify({ enabled: opts.compatibility, time: Date.now() }));
+        } catch { /* 停用本機儲存時仍可下載。 */ }
+      }
       dismiss();
       player.app.showToast(opts.resume ? '已送出下載，確認存檔後可在匯出面板清除暫存。' : `已送出下載 · ${res.filename}`);
     } catch (error) {
