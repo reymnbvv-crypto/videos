@@ -1,11 +1,11 @@
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { fbm,noise } from './erosion.js?v=6dc4a971a4a1';
-import { air } from './daylight.js?v=6dc4a971a4a1';
-import { flight } from './flight.js?v=6dc4a971a4a1';
-import { roomForTree } from './karst.js?v=6dc4a971a4a1';
-import { tide } from './layout.js?v=6dc4a971a4a1';
-import { Block } from './masonry.js?v=6dc4a971a4a1';
+import { fbm,noise } from './erosion.js?v=7a79ea053040';
+import { air } from './daylight.js?v=7a79ea053040';
+import { flight } from './flight.js?v=7a79ea053040';
+import { roomForTree } from './karst.js?v=7a79ea053040';
+import { tide } from './layout.js?v=7a79ea053040';
+import { Block } from './masonry.js?v=7a79ea053040';
 
 const tau=2*Math.PI;
 const metreSamples=Array.from({length:217},(_,i)=>flight(i/4));
@@ -286,6 +286,53 @@ function pine(trunks,grove,x,y,z,h,r,close) {
   for(let i=0;i<5;i++)fan(axis(.94+i*.015),h*(.11+r()*.136),dir+i*2.61,1.23*dye);
 }
 
+// 近崖上的攀緣植物。根部從石縫向外，藤莖的末端沿重力垂下，葉簇各自有方向和疏密。
+function creepers(grove,branches,p,normal,r,wet,fine,close){
+  const {x,y,z}=p;
+  const nx=normal.x,nz=normal.z;
+  const size=(.48+.85*r())*(.91+.42*wet);
+  const drop=(6.47+14.57*r())*size;
+  const span=(2.38+4.27*r())*size;
+  if(!roomForTree(x,y,z,Math.max(drop,span)))return;
+  if(close<310&&clearance(x,y-.48*drop,z)<drop+8.4)return;
+  const phi=Math.atan2(nx,nz);
+  const tone=.48+.34*r();
+  const autumn=r()<.082;
+  const tint=autumn?[.259,.106,.024]:[.096+.028*wet,.191,.041];
+  const point=(u,v,q)=>[x+nz*u+nx*q,y-v,z-nx*u+nz*q];
+  const tuft=(p,w,h,angle,shade)=>{
+    const c=tint.map(v=>v*shade);
+    grove.card(p[0],p[1]-.52*h,p[2],w,h,angle,7,c,.19*(r()-.5)*w,.182*(r()-.5)*h);
+  };
+  const count=close<385&&fine?3:2;
+  const top=point(0,0,.211*span);
+  tuft(top,span*2.7,span*1.86,phi,tone);
+  tuft(top,span*1.95,span*1.62,phi+1.37,tone*1.17);
+  for(let j=0;j<count;j++){
+    const offset=span*(j/(count-1)-.5);
+    const length=drop*(.51+.49*r());
+    const bend=(r()-.5)*.543;
+    const s=.116*span+.281*r()*span;
+    const path=[point(offset*.62,0,-.69)];
+    const joints=close<308?7:4;
+    const girth=.064+.076*size;
+    const radii=[girth*1.4];
+    for(let k=0;k<joints;k++){
+      const t=k/(joints-1),drift=.113*span*Math.sin(5*t+1.37*j)+bend*t*t;
+      const stem=point(offset+drift,length*t,s+.174*t+.092*span*Math.sin(t*3));
+      path.push(stem);radii.push(girth*(1-.92*t));
+      if(k>1&&r()<.21)continue;
+      const width=span*(.8+.58*r())*(1-.59*t);
+      tuft(stem,width,.62*width+length/joints*1.34,phi+.91*(r()-.5),tone*(1.38-.72*t));
+      if(fine&&close<271&&r()<.79)tuft(stem,width*.9,width*.86,phi+1.61,tone*(1.29-.64*t));
+    }
+    if(fine&&close<405) {
+      branches.mode=8;
+      bough(branches,path,radii,3,0x422d1f);
+    }
+  }
+}
+
 export function forest(parcels,world,light,fine,gardens=[],grid=0) {
   const map=leafBook();
   const material=light.build(pineVertex,pineFragment,{uniforms:{...light.uniforms,canopy:{value:map}},vertexColors:true,
@@ -299,7 +346,7 @@ export function forest(parcels,world,light,fine,gardens=[],grid=0) {
     if(close>1950)continue;
     const grove=new Grove(),trunks=new Block();
     const {attributes:{position:pos},index:{array:index}}=mesh.geometry;
-    const r=createPRNG(1003+key);
+    const r=createPRNG(1003+key),vine=createPRNG(95417+key*141);
     const terrain=key<300;
     const density=(!fine?.51:1)*(close<360?.043:close<950?.0247:.0081);
     for(let i=0;i<index.length;i+=3) {
@@ -307,7 +354,22 @@ export function forest(parcels,world,light,fine,gardens=[],grid=0) {
       tri.b.fromBufferAttribute(pos,index[i+1]);
       tri.c.fromBufferAttribute(pos,index[i+2]);
       tri.getNormal(normal);
-      if(normal.y<.064 || tri.a.y<tide)continue;
+      if(tri.a.y<tide)continue;
+      // 陡面採集潮濕的岩縫，緩坡的位置另用松林種子，讓兩類植被不互相移動。
+      if(terrain&&normal.y>-.18&&normal.y<.48&&close<1440&&tri.a.y>24&&tri.a.y<794){
+        const x=tri.a.x,z=tri.a.z;
+        const side=(x-114)*normal.x+(z-Math.max(-1540,Math.min(420,z)))*normal.z;
+        if(side<111&&vine()<tri.getArea()*(fine?.00127:.00049)*(close>768?.67:1)){
+          const wet=mesh.geometry.attributes.kind.getX(index[i]);
+          const patch=fbm(.012*x+.006*tri.a.y,.016*z-.002*tri.a.y,3);
+          if(patch+.7*wet>.083){
+            const u=.09+vine()*.81,v=.79*(1-u)*vine();
+            pt.copy(tri.a).multiplyScalar(1-u-v).addScaledVector(tri.b,u).addScaledVector(tri.c,v);
+            creepers(grove,trunks,pt,normal,vine,wet,fine,close);
+          }
+        }
+      }
+      if(normal.y<.064)continue;
       const slope=normal.y;
       const n=Math.min(35,Math.floor(tri.getArea()*density*(.074+1.02*Math.max(0,slope))*(terrain?1:key>=400?.85:.23)+r()));
       for(let j=0;j<n;j++){

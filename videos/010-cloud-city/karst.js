@@ -1,7 +1,8 @@
 import { createPRNG, smoothstep } from '../../engine/core.js';
-import { Block, value } from './masonry.js?v=6dc4a971a4a1';
-import { ridges, wards, mills, tide, cataracts, sluices, fleet, voyage } from './layout.js?v=6dc4a971a4a1';
-import { fbm, noise } from './erosion.js?v=6dc4a971a4a1';
+import { fold, watershed } from './ranges.js?v=7a79ea053040';
+import { Block, value } from './masonry.js?v=7a79ea053040';
+import { ridges, wards, mills, tide, cataracts, sluices, fleet, voyage } from './layout.js?v=7a79ea053040';
+import { fbm, noise } from './erosion.js?v=7a79ea053040';
 
 const tau=2*Math.PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -144,7 +145,7 @@ export function roomForTree(x,y,z,size) {
 }
 
 // 峽口的落水在岩壁留下凹槽。沿水流切出局部通道，不去除更遠的前景山頭。
-const ravines=new Map([[8,[[0,22,245]]],[13,[[1,17,145]]],[14,[[3,28,185]]],[19,[[11,19,175]]],[36,[[12,23,141]]]]);
+const ravines=new Map([[8,[[0,22,245]]],[9,[[14,17,308]]],[13,[[1,17,145]]],[14,[[3,28,185]]],[19,[[11,19,175]]],[36,[[12,23,141]]]]);
 function erode(b,key){
   if(!ravines.has(key))return;
   for(const [id,start,end] of ravines.get(key)){
@@ -165,25 +166,60 @@ function erode(b,key){
   }
 }
 
+// 霧滴在岩壁上形成深色水痕。沿著水幕拋物線算出接近濺水帶的程度，保存在岩石的頂點上。
+// 同一個欄位在建築用於材質編號，岩壁只使用 0–1 的濕度，不增加頂點大小。
+function sprayZone(b,[x,,z,rx,rz]){
+  const sources=streams.filter(q=>Math.hypot(q.x-x,q.z-z)<Math.max(rx,rz)*1.8+174);
+  if(!sources.length)return;
+  for(let i=0;i<b.mat.length;i++){
+    const px=b.xyz[i*3],y=b.xyz[i*3+1],pz=b.xyz[i*3+2];
+    for(const q of sources){
+      const drop=q.y-y,dx=px-q.x,dz=pz-q.z;
+      if(drop<-18||Math.abs(dx)>176||Math.abs(dz)>176)continue;
+      const side=(dx*q.c-dz*q.s)/q.w;
+      if(Math.abs(side)>1.46)continue;
+      const t=Math.sqrt(Math.max(0,drop)/4.905);
+      const reach=q.v*t/(1+.052*t);
+      const f=(dx*q.s+dz*q.c-reach)/(18+q.w*.487+.154*t*t);
+      const d=side*side+f*f+Math.min(0,drop)**2/193;
+      b.mat[i]=Math.max(b.mat[i],1-smoothstep(.16,1.96,d));
+    }
+  }
+}
+
 // 接水的崖唇上高下窄。出水口藏在裂縫裡，讓泉水離岸時能看見潮濕的岸邊。
 function lip(q,id,fine){
   const b=new Block(),r=createPRNG(746219+id);
   for(let j=-2;j<3;j++){
     const k=Math.abs(j);
     const dx=q.w*j*.319,span=q.w*(k===2?.398:.492);
-    const depth=(id===0?58:31)+(k===2?13:0);
-    const rise=5.47+k*k*2.31+1.09*r();
+    const depth=Math.max(31,Math.min(69,q.w*1.59))+(k===2?13:0);
+    const rise=.152*depth+3.1+k*k*1.25+1.09*r();
     b.grid(fine?33:21,fine?18:10,(u,v)=>{
       const sn=Math.sin(tau*u),cs=Math.cos(tau*u);
       const grain=fbm(sn*2.2+j+v*.59,cs*2.1+v*.318);
       const t=smoothstep(0,.72,v)*(1-smoothstep(.81,1.,v));
       const factor=1+.14*grain+.09*fbm(cs*6+v,j+sn*7);
       const across=dx+span*sn*t*factor;
-      const forward=-depth*.585+(depth*.749+2.*k)*cs*t*factor;
+      const along=-depth*.585+(depth*.755+2.*k)*cs*t*factor;
+      const forward=along>0?Math.min(4.3+.067*q.w,along):along;
       const py=rise+depth*(.66*(v-1)+.016*grain+.02*cs);
       return [q.x+q.c*across+q.s*forward,q.y+py,q.z-q.s*across+q.c*forward];
     },(u,v)=>value(v>.86?0x335134:0x505954,.86+.32*r()),false,true);
   }
+  // 濕潤的薄岩床連接各塊石頭。中心沒入瀑口，外緣比水幕寬，底部向山壁退縮。
+  const depth=Math.max(31,Math.min(69,q.w*1.59));
+  b.grid(fine?43:26,fine?22:14,(u,v)=>{
+    const rad=tau*u,sn=Math.sin(rad),cs=Math.cos(rad);
+    const side=Math.sign(sn)*Math.abs(sn)**.542;
+    const along=Math.sign(cs)*Math.abs(cs)**.532;
+    const radius=smoothstep(0,.55,v)*(1-smoothstep(.87,1.,v));
+    const variation=noise(sn*3.7+id*7+v*.187,cs*2.19);
+    const x=side*.733*q.w*radius;
+    const f=depth*(.566*along*radius-.513)+.48*variation;
+    const h=(v-.777)*depth*.602+.418*variation;
+    return [q.x+x*q.c+q.s*f,q.y+h,q.z-x*q.s+q.c*f];
+  },(u,v)=>value(0x354340,.719+.357*r()),false,true);
   return b;
 }
 
@@ -250,17 +286,18 @@ export function stoneForest(root,lighting,fine) {
   const parcels=[];
   function add(anchor,key,minor=false) {
     const b=new Block();
-    const [x,y,z,rx,rz,cap]=anchor;
-    const near=key<15||key===17||key===18;
+    const [x,y,z,rx,rz]=anchor;
+    const near=key<15;
     const far=key>=39&&!minor;
     const ranges=key>=62&&key<=68;
-    const segments=ranges?123:minor?48:far?(key<75?39:22):near?126:69;
-    const rows=ranges?73:minor?25:far?(key<75?28:15):near?74:44;
-    const q=fine?1:.62;
-    const rand=createPRNG(6431+key);
-    cliff(b,key,anchor,Math.floor(segments*q),Math.floor(rows*q),-126);
-    if(!far||ranges){
-      const n=ranges?11:minor?4:near?10:7;
+    const split=far||key>=221&&key<240||[6,17,18,22,24,30,32,33,35,37,38].includes(key);
+    if(split)fold(b,anchor,key,fine,far);
+    else {
+      const segments=minor?48:near?126:69,rows=minor?25:near?74:44;
+      const q=fine?1:.62;
+      const rand=createPRNG(6431+key);
+      cliff(b,key,anchor,Math.floor(segments*q),Math.floor(rows*q),-126);
+      const n=minor?4:near?10:7;
       for(let j=0;j<n;j++){
         const a=tau*(j+rand()*.65)/n, k=.34+rand()*.43;
         const r=.13+.26*rand();
@@ -272,12 +309,14 @@ export function stoneForest(root,lighting,fine) {
     }
     erode(b,key);
     if(fine&&!minor&&(key>=6&&!far||ranges))crags(b,key,anchor,far);
+    if(!far)sprayZone(b,anchor);
     const mesh=b.mesh(lighting.rock);
     mesh.name='峰 '+key;
     root.add(mesh);
     if(!far||ranges) parcels.push({mesh,key,anchor});
   }
   ridges.forEach((p,index)=>add(p,index));
+  watershed(root,lighting.rock,fine);
   // 峽口兩岸露出的石骨，接續主峰與階梯城。給每座岩丘獨立的地貌與植群種子。
   const outcrops=[
     [781,354,-969,87,76,.48],[1026,501,-972,99,136,.27],
@@ -291,10 +330,28 @@ export function stoneForest(root,lighting,fine) {
     const [x,z,h,rx,rz]=wards[i];
     add([x,h-8,z,rx*1.04,rz*1.04,.22],300+i,true);
   }
-  for(const i of [0,6]){
-    const b=lip(streams[i],i,fine);
+  // 兩級石台和支峰托起正對晨光的瀑口，在瀑後抬高一側分水嶺。
+  const shoulders=[
+    [-706,423,145,149,143,.39],[-566,291,228,89,83,.33],[-609,306,69,81,109,.29],
+    [-248,364,-129,96,101,.37],[-312,319,-84,115,121,.47],[-147,276,-177,78,73,.36],
+  ];
+  shoulders.forEach((p,i)=>add(p,221+i,true));
+  // 上游三條斷層延伸到瀑口。第十二號瀑與主峰之間的山脊低於水源，另建一段外凸支脈。
+  for(const [i,depth,width,rise] of [[7,87,74,35],[11,52,46,22],[12,123,121,56]]){
+    const q=streams[i],key=241+i;
+    const x=q.x-q.s*depth*.49,z=q.z-q.c*depth*.49;
+    const anchor=[x,q.y+rise,z,width,depth,.47];
+    const b=new Block();
+    cliff(b,key,anchor,fine?79:47,fine?61:32,-106);
+    sprayZone(b,anchor);
+    const mesh=b.mesh(lighting.rock);
+    mesh.name='瀑壁 '+i;root.add(mesh);
+    parcels.push({mesh,key,anchor});
+  }
+  for(const i of [0,2,3,4,6,7,9,11,12,14]){
+    const b=lip(streams[i],i,fine),q=streams[i];
+    sprayZone(b,[q.x,q.y,q.z,q.w*1.5,q.w*2]);
     const mesh=b.mesh(lighting.rock);mesh.name='泉口 '+i;root.add(mesh);
-    const q=streams[i];
     parcels.push({mesh,key:170+i,anchor:[q.x,q.y,q.z,q.w*1.5,q.w*2,1]});
   }
   return parcels;

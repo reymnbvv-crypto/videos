@@ -1,8 +1,8 @@
 // 從相機出發到真實表面為止，積分谷霧與陽光。每次由絕對秒數求前後光軸，不讀前一幀。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { shutter } from './shutter.js?v=6dc4a971a4a1';
-import { pilot } from './flight.js?v=6dc4a971a4a1';
+import { shutter } from './shutter.js?v=7a79ea053040';
+import { pilot } from './flight.js?v=7a79ea053040';
 
 function weather() {
   const n=96, data=new Uint8Array(n*n*n), r=createPRNG(15937);

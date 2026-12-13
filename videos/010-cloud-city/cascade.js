@@ -1,8 +1,8 @@
 // 從水源到浪花的同一拋物線。v 是水離開邊緣後經過的秒數比例，等時條紋會隨落差加速。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { air } from './daylight.js?v=6dc4a971a4a1';
-import { tide, mills, isles, spring, cataracts } from './layout.js?v=6dc4a971a4a1';
+import { air } from './daylight.js?v=7a79ea053040';
+import { tide, mills, isles, spring, cataracts } from './layout.js?v=7a79ea053040';
 
 // 不透明幾何先在主緩衝區寫入 1。透明層各自將剩餘能看見牆面的比例乘到 A。
 // 這樣最後的接觸陰影才不會隔著厚實的水簾勾出背後的窗戶和欄杆。
@@ -36,6 +36,12 @@ void main(){
   float speed=fall.z*(1.+wild*(jet*.39+wiggle.r*.073));
   float w=speed*drop/(1.+.052*drop)+uv.y*wiggle.g*3.7+jet*fall.x*.237;
   float y=-4.905*drop*drop-fall.w*drop;
+  // 湍流在瀑口以下逐漸成形。用出發時刻帶動同一束水，側風隨自由落體時間積累。
+  float t=wild*smoothstep(.063,.84,uv.y);
+  float swirl=textureLod(grain,vec2(uv.x*1.47+salt,age*.096+uv.y*.58),.64).a-.5;
+  float gust=sin(.331*clock+.49*drop+salt)+.46*sin(2.92*drop+.82*age);
+  u+=t*((.137*fall.x+.236*drop*drop)*swirl+gust*.124*drop*drop);
+  w+=t*swirl*(1.45+drop*.726);
   vec4 point=modelMatrix*vec4(u,y,w,1.);
   st=uv;travel=drop;
   land=point.xyz;
@@ -64,7 +70,9 @@ void main(){
   float density=smoothstep(.185,.681,lace);
   float wind=smoothstep(.44,.95,st.y);
   float alpha=body*density*(.844-.294*st.y);
-  alpha*=1.-wild*wind*.383;
+  float torn=smoothstep(.25,.67,.592*slow.g+.477*band.r+.19*ridge-.114);
+  alpha*=1.-wild*wind*.37;
+  alpha*=mix(1.,.235+.932*torn,wild*smoothstep(.173,.849,st.y));
   // 閘門使水面在出流時接近齊平。中央多層氣泡遮住壩體，邊緣保留細束和破口。
   float breakup=smoothstep(.514,.971,st.y);
   float core=gate*smoothstep(-.008,.243,distanceToEdge+.095*(band.a-.5));
@@ -93,6 +101,98 @@ void main(){
   gl_FragColor=vec4(film(scatter(c,land)),alpha);
 }
 `;
+
+// 離岸時被捲走的水霧。每團霧有自己的出發時間、阻力和橫向風速，長軸跟隨當地流向。
+// 視線穿過橢球的弦長近似霧層厚度。垂直方向的光照和細渦沿著水流移動。
+const driftVert=/* glsl */`
+uniform float clock;
+uniform vec4 stream;
+attribute vec4 launch;
+attribute vec4 drag;
+varying vec3 land;
+varying vec2 radius;
+varying vec3 eddy;
+varying float strength;
+void main(){
+  float life=stream.y*launch.w;
+  float u=fract(clock/life+launch.z);
+  float t=u*life;
+  float l=drag.w*t;
+  float e=1./(1.+l);
+  vec3 vel=vec3(drag.x,-stream.w,launch.y);
+  vec3 p=vec3(launch.x,.0,drag.y)+vel*t;
+  float squall=1.56*sin(.29*clock+launch.x*.119+.318*t)+1.16*cos(.158*clock+1.63*t);
+  p.x+=t*t*.103*squall;
+  p.z=drag.y+vel.z*t*e;
+  p.y-=4.905*t*t/(1.+.192*l);
+  vel.y-=9.81*t;
+  vel.z*=e*e;
+  vec3 center=(modelMatrix*vec4(p,1.)).xyz;
+  vec3 v=normalize(cameraPosition-center);
+  vec3 f=normalize(mat3(modelMatrix)*vel);
+  vec3 side=normalize(cross(v,f));
+  vec3 axis=normalize(cross(side,v));
+  float facing=dot(v,f);
+  vec2 span=vec2(1.,1.+1.36*(1.-facing*facing));
+  float size=drag.z*(1.21+stream.x*.091+.31*t+.236*t*t);
+  land=center+size*(position.x*span.x*side+position.y*span.y*axis);
+  radius=uv*2.-1.;
+  eddy=vec3(launch.z*13.84+.001*stream.x,t*.047,drag.x+.217*u);
+  strength=smoothstep(.036,.27,u)*(1.-smoothstep(.74,1.,u));
+  strength*=1.-smoothstep(1660.,3140.,length(center-cameraPosition));
+  strength*=smoothstep(3.,31.,length(center-cameraPosition));
+  gl_Position=projectionMatrix*viewMatrix*vec4(land,1.);
+}
+`;
+const driftFrag=air+/* glsl */`
+varying vec2 radius;
+varying vec3 eddy;
+varying float strength;
+uniform float reach;
+void main(){
+  float h=1.-dot(radius,radius);
+  if(h<=.0||strength<.004)discard;
+  vec2 q=radius*vec2(.57,.77)+eddy.xy;
+  vec4 curl=texture(grain,q*.62+eddy.z);
+  vec4 cloud=texture(grain,q*1.74+.384*curl.ar+eddy.yz);
+  vec4 filament=texture(grain,q*vec2(3.92,2.47)+.211*cloud.rg);
+  float alpha=smoothstep(.307,.782,.46*curl.a+.42*cloud.a+.319*filament.g-.087);
+  float density=strength*reach*sqrt(h)*(.23+.77*h)*alpha;
+  if(density<.006)discard;
+  float facing=sat(dot(normalize(land-cameraPosition),sun));
+  float light=shadow(land,vec3(0.,1.,0.))*cloudShade(land);
+  float scatterLight=.68+.36*curl.g+.24*cloud.r+.33*radius.y;
+  vec3 tint=(vec3(.43,.557,.625)+vec3(1.59,1.33,.978)*light*(.7+pow(facing,4.)))*scatterLight;
+  gl_FragColor=vec4(film(scatter(tint,land)),density);
+}
+`;
+function atomize(parent,light,fine,jet,duration,id,gate) {
+  const [x,y,z,w,a,speed,down,bottom]=jet;
+  const r=createPRNG(5127+id*10493);
+  const count=Math.floor((65+w*3.75)*(fine?1:.58));
+  const g=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
+  const start=[],drag=[];
+  for(let i=0;i<count;i++){
+    const across=r()-.5;
+    const cross=across*(gate?1.67:3.19)+(r()-.5)*(gate?1.3:3.34);
+    const velocity=speed*(.939+.25*r()+.116*Math.sin(17*across+id));
+    start.push(w*across,velocity,(i+r())/count,.64+.418*r());
+    drag.push(cross,w*(r()-.481)*.271,.91+1.65*r(),.047+.052*r());
+  }
+  g.setAttribute('launch',new T.InstancedBufferAttribute(new Float32Array(start),4));
+  g.setAttribute('drag',new T.InstancedBufferAttribute(new Float32Array(drag),4));
+  g.instanceCount=count;
+  const range=speed*duration;
+  g.boundingSphere=new T.Sphere(new T.Vector3(0,(bottom-y)*.5,.5*range),
+    Math.hypot(.7*w+65,(y-bottom)*.59+54,range*.88+29));
+  const m=light.build(driftVert,driftFrag,{...waterBlend,side:T.DoubleSide,forceSinglePass:true,
+    uniforms:{...light.uniforms,stream:{value:new T.Vector4(w,duration,speed,down)},
+      reach:{value:(gate?.097:.335)*(fine?1:1.55)}}});
+  const plume=new T.Mesh(g,m);
+  plume.name='隨流飛沫 '+id;plume.renderOrder=7;
+  plume.position.set(x,y,z);plume.rotation.y=a;
+  parent.add(plume);
+}
 
 const puffVert=/* glsl */`
 uniform float clock;
@@ -621,6 +721,8 @@ export function river(env,scene,light,fine) {
     pours.push({x,y,z,width,a,speed,down,bottom,layers,wild,gate});
     const duration=(Math.sqrt(down*down+19.62*(y-bottom))-down)/9.81;
     const range=speed*duration/(1+.052*duration);
+    if((wild===1||gate)&&duration>4.3)atomize(all,light,fine,
+      [x,y,z,width,a,speed,down,bottom],duration,pours.length,gate);
     if(gate){
       shower(all,light,fine,[x,y,z,width,a,speed,down,bottom],Math.round(x)*19+78,false,true);
       for(const level of [.52,.714,.81]){
@@ -684,5 +786,11 @@ export function river(env,scene,light,fine) {
     vent(all,x,y,z,w*1.26,7*Math.sin(a),13,7*Math.cos(a),19,.37);
     vent(all,x,y-1,z,w*1.81,9*Math.sin(a),-17,9*Math.cos(a),14,.214);
   }
+  // 西岸落水劈過橫出的岩棚，撞擊處往上翻出水氣。
+  const sprayWest=spray(light,291368);
+  shower(all,light,fine,cataracts[0],44);
+  shower(all,light,fine,[-519,280,164,22,1.3,9],93,true);
+  sprayWest(all,-518,279,166,37,14,15,6,18,.32);
+  sprayWest(all,-515,268,170,47,9,-43,5,15,.196);
   return {all,vent,pour,pours,reflect(t,layer){mirror.update(t,layer.renderer,scene,layer.camera,all);}};
 }
