@@ -1,10 +1,11 @@
 // 峰後三處舊觀。上層以泉水養林，下層仍有緩慢轉動的銅環和垂錘。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG, smoothstep } from '../../engine/core.js';
-import { isles, spring } from './layout.js?v=b0162bb86135';
-import { Shop, colors as C, roof, pavilion, pagoda, pinnacle, rail, lantern } from './architecture.js?v=b0162bb86135';
-import { fbm } from './erosion.js?v=b0162bb86135';
-import { Block, value } from './masonry.js?v=b0162bb86135';
+import { isles, spring } from './layout.js?v=11a2655e4e88';
+import { Shop, colors as C, roof, pavilion, pagoda, pinnacle, rail, lantern } from './architecture.js?v=11a2655e4e88';
+import { meridian, ledge } from './meridian.js?v=11a2655e4e88';
+import { fbm } from './erosion.js?v=11a2655e4e88';
+import { Block, value } from './masonry.js?v=11a2655e4e88';
 
 const tau=2*Math.PI, {sin,cos}=Math;
 const jade=0x296962,verdigris=0x4a8f7d,ochre=0xa96e34;
@@ -15,8 +16,10 @@ function bed(i,light,fine){
   const dir=.77-.71*i;
   function crag(dx,dz,w,l,deep,top,key,lean=0){
     const a=key*7.136+.36;
-    const column=!key?60:key<6?23:13;
-    const rows=key===0?34:key<6?21:11;
+    // 顏色的取樣次數會隨精度改變，不要讓它影響下一塊岩層的位置。
+    const tint=createPRNG(5183+i*511+key);
+    const column=!key?84:key<6?36:17;
+    const rows=key===0?49:key<6?34:17;
     const tip=.066+rng()*.239;
     const strata=rng()*.47;
     b.grid(fine?column:Math.round(column*.68),fine?rows:Math.round(rows*.78),(u,v)=>{
@@ -35,12 +38,14 @@ function bed(i,light,fine){
       const swell=(1-smoothstep(.82,1,v))*shelf;
       const py=(top+deep)*v-deep+w*(swell+.087*noise+.058*sn*edge);
       // 石匠沿著銅環運轉範圍削出一圈退縮的承台，外緣保留破碎岩塊。
-      const limit=r*(.575+.038*noise+.547*smoothstep(-.389,-.227,py/h));
+      const shoulder=smoothstep(-.389,-.213,py/h);
+      const upper=key>=80?.689:.546+.163*fbm(px*.051,pz*.036+i,3)-.171*sn*noise;
+      const limit=r*(.572+.038*noise+upper*shoulder);
       const trim=Math.min(1,limit/Math.max(.01,Math.hypot(px,pz)));
       return [x+trim*(px*cos(dir)+pz*sin(dir)),y+py,z+trim*(pz*cos(dir)-px*sin(dir))];
     },(u,v,[px,py,pz])=>{
       const chips=fbm(px*.11+py*.07, pz*.18-py*.12);
-      const warm=.64+.14*chips+.29*v+.136*rng();
+      const warm=.64+.14*chips+.29*v+.136*tint();
       return value(v>.88?0x485934:chips>.29?0x967f67:0x6a7165,warm);
     },false,true);
   }
@@ -48,7 +53,7 @@ function bed(i,light,fine){
   for(let j=1;j<=5;j++){
     const t=(j-3)/3,d=Math.abs(t);
     const w=r*(.332+rng()*.155);
-    const len=h*(.45+(1-d)*.37+rng()*.18);
+    const len=h*(.36+(1-d)*.31+rng()*.126+(j===[2,4,3][i]?.237:0));
     crag(r*t*.57,(rng()-.5)*r*.56,w,w*.76,len,-.091*r,j,-.149*r+.22*r*rng());
   }
   for(let j=0;j<19;j++){
@@ -56,6 +61,28 @@ function bed(i,light,fine){
     const w=r*(.136+.173*rng()),l=w*(.59+rng()*.57);
     const d=(.217+.22*rng())*h, rise=(a>3.1&&a<5?.21:.094)*r;
     crag(sin(a)*dist,cos(a)*dist,w,l,d,rise*(rng()-.19),j+6,.13*r*cos(a+.49));
+  }
+  // 島下留下陡直的斷面和細長石筍。石筍先與大塊岩層相接，末端朝風口側傾斜。
+  const scatter=createPRNG(35140+i);
+  for(let j=0;j<17;j++){
+    const a=tau*j/17+i*.73,dist=r*(.188+.251*scatter());
+    const w=r*(.077+scatter()*.124);
+    const length=.63+.21*scatter()+.185*scatter()**3;
+    crag(sin(a)*dist,cos(a)*dist,w,w*.9,h*length,-.453*h,40+j,-.067*r*(1+scatter()));
+  }
+  // 外側的斜岩像在大山的斷層裡伸出來。保留取水口和道觀的平臺。
+  for(const [j,side] of [-1,1].entries()){
+    for(let k=0;k<5;k++){
+      const dist=r*(.79+.146*scatter());
+      const height=r*(.091+scatter()*.29)*(j===i%2?1:.364);
+      const w=r*(.133+.105*scatter());
+      crag(side*dist,(k-2)*.179*r,w,w*.81,h*(.213+.098*scatter()),height,61+j*7+k,-side*w*.47);
+    }
+  }
+  if(i===0)for(const side of [-1,1]){
+    const [u,v]=ledge(side,dir);
+    crag(u,v,23.7,20.1,39.4,1.95,81+side,-side*4.2);
+    crag(u+side*8.1,v+9.8,12.8,13.3,32.7,.82,85+side,-side*3.6);
   }
   const mesh=b.mesh(light.rock);mesh.name='浮島斷崖 '+(i+1);
   return {mesh,key:400+i,anchor:[x,y,z,r*1.16,r*1.11,1]};
@@ -101,12 +128,12 @@ function spillway(b,i){
 
 function summit(b,i,trees){
   const [x,y,z,r]=isles[i],a=.74-i*.22;
-  const height=[71,105,32][i];
+  const height=[63,105,32][i];
   b.place(x,y,z,a,()=>{
     b.column(7,0,0,0,[[r*.56,-.291*r],[r*.527,-.45],[r*.542,.647],[0,.647]],18,C.stone);
     b.column(7,0,.8,0,[[r*.553,-.476],[r*.544,.78],[0,.78]],18,C.plinth);
     const dx=i===1?-.12*r:.039*r;
-    pagoda(b,dx,1.42,-.086*r,height,[4,7,2][i],2,[4,2,1][i]);
+    pagoda(b,dx,1.42,(i?-.086:.047)*r,height,[3,7,2][i],2,[4,2,1][i]);
     if(i!==2){
       // 正殿兩翼保留空隙，讓背光穿過廊柱與小樓。
       for(const side of [-1,1]){
@@ -267,6 +294,7 @@ export function sanctuaries(city,world,light,fine){
     const b=new Shop();
     summit(b,i,trees);
     drives.push(bearings(b,light,i,rings,fine));
+    if(i===0)drives.push(meridian(b,light,rings,fine));
     if(i===1)ropeway(b);
     const mesh=b.mesh(light.solid);mesh.name='山巔道觀 '+(i+1);city.add(mesh);
   }

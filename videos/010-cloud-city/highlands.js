@@ -1,15 +1,15 @@
 // 上游的山城由連續的山脊與梯街承托。相同的 3.4 公尺樓高一路從渡口延伸到遠山。
 import { createPRNG } from '../../engine/core.js';
-import { Shop, colors as C, roof, pavilion, pagoda, pinnacle } from './architecture.js?v=b0162bb86135';
-import { value } from './masonry.js?v=b0162bb86135';
-import { noise, fbm } from './erosion.js?v=b0162bb86135';
-import { tide } from './layout.js?v=b0162bb86135';
+import { Shop, colors as C, roof, pavilion, pagoda, pinnacle } from './architecture.js?v=11a2655e4e88';
+import { value } from './masonry.js?v=11a2655e4e88';
+import { noise, fbm } from './erosion.js?v=11a2655e4e88';
+import { tide } from './layout.js?v=11a2655e4e88';
 
 // 上街中心、臨谷方向、沿山長度、進深、街數、高差、配色、最高閣樓。
 // 水府的三座高街在內谷，北方兩側的城臺把峰間空隙讓給懸泉和晨曦。
 export const capitals=[
   [946,502,-1108,-.646,578,239,14,222,0,92],
-  [582,541,-1813,-.778,363,183,11,259,2,78],
+  [1058,543,-1694,-.706,363,183,11,247,2,78],
   [-333,563,-3028,.22,761,319,18,281,0,146],
   [256,436,-2797,-.18,341,219,13,242,1,61],
   [-1328,432,-2450,.94,471,218,13,285,1,94],
@@ -139,14 +139,14 @@ function terrace(city,houses,light,fine,arc,id) {
         }
       });
       arc.footing(px,y,pz,orient,blockWidth*.93,blockDepth,length);
-      if(id===1&&j>=0){
+      if(id===1&&px<1116){
         // 近港的山崖從飛艇背後露出，前廊和角樓包住工坊突出的墩腳。
         for(const side of [0,-1,1]){
-          if(side===1||side&&i>2&&market<.75)continue;
+          if(side===1&&angle<.362)continue;
           const face=orient+Math.PI*.5*side;
           const radius=(side?blockWidth:blockDepth)*.476;
           const reach=side?blockDepth:blockWidth;
-          const count=room?5:level===rows-1||i<3?6:2;
+          const count=Math.min(16,Math.ceil((y-226)/13.27));
           for(let k=0;k<count;k++){
             const dy=(room?5:23)+k*13.27;
             if(y-dy<tide+16)break;
@@ -242,5 +242,5 @@ export function highlands(city,houses,light,fine,arc){
   causeway(city,light,[-300,433,-2806],[259,437,-2743],5,2,fine);
   causeway(city,light,[-547,362,-2737],[-319,363,-2850],2,1,fine);
   causeway(city,light,[211,217,-2772],[115,222,-2159],5,4,fine);
-  causeway(city,light,[522,278,-1678],[375,281,-1453],3,2,fine);
+  causeway(city,light,[931,288,-1589],[375,281,-1453],6,2,fine);
 }

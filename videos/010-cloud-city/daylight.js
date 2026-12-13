@@ -1,6 +1,6 @@
 // 以公尺為單位的清晨日照。所有不透明表面先留在線性空間計算，再加山谷散射與高光肩部。
 import { THREE as T } from '../../engine/three.js';
-import { patina, bedrock } from './erosion.js?v=b0162bb86135';
+import { patina, bedrock } from './erosion.js?v=11a2655e4e88';
 
 export const air = /* glsl */`
 uniform sampler2D grain;

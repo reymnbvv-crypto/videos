@@ -1,10 +1,10 @@
 // 預覽沿用同一個 WebGL context。航跡、取景框和速度圖都讀取正片的絕對時間。
 import { THREE as T, disposeObject3D } from '../../engine/three.js';
-import { flight, length, pilot } from './flight.js?v=b0162bb86135';
-import { tide, ridges, mills, viaduct, wards, voyage, isles } from './layout.js?v=b0162bb86135';
-import { capitals } from './highlands.js?v=b0162bb86135';
-import { chapters } from './shots.js?v=b0162bb86135';
-import { makeBoard } from './storyboard.js?v=b0162bb86135';
+import { flight, length, pilot } from './flight.js?v=11a2655e4e88';
+import { tide, ridges, mills, viaduct, wards, voyage, isles } from './layout.js?v=11a2655e4e88';
+import { capitals } from './highlands.js?v=11a2655e4e88';
+import { chapters } from './shots.js?v=11a2655e4e88';
+import { makeBoard } from './storyboard.js?v=11a2655e4e88';
 
 export const study={
   modes:{film:'成片',board:'分鏡',split:'左右比對',wire:'線框',clay:'素模',camera:'航線與速度'},
@@ -21,7 +21,7 @@ export const study={
     [3.68,'松梢露出瀑布'],[6.85,'飛過鶴群'],[10.1,'第一次收速'],[13.667,'掠過水輪'],
     [16.083,'山城展開'],[19.85,'列車鳴笛'],[25.45,'對準橋洞'],[27.85,'渡槽下方'],
     [29.45,'轉入爬升'],[31.1,'上游輪機'],[34.15,'升降軌道'],[37.8,'躍出雲港'],
-    [40.75,'艇尾近景'],[44.53,'引風旗'],[50.4,'雲上群島'],[53.33,'遠城與船隊']
+    [40.75,'艇尾近景'],[44.53,'引風旗'],[50.4,'雲上群島'],[52.62,'子午儀與道觀'],[53.33,'遠城與船隊']
   ],
 };
 

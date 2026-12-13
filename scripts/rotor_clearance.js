@@ -1,8 +1,9 @@
 // 由 verify_valley.py 在瀏覽器中執行。輪面和軸向都須留出空間，避免只比頂點漏掉穿過機坑的長梁。
 async () => {
   const {THREE:T}=await import('./engine/three.js');
-  const {mills}=await import('./videos/010-cloud-city/layout.js');
-  const {layer,world,grove,mills:plant}=window.valley;
+  const {mills,isles}=await import('./videos/010-cloud-city/layout.js');
+  const {layer,world,grove,mills:plant,islands}=window.valley;
+  islands.update(0);
   layer.scene.updateMatrixWorld(true);
   const point=new T.Vector3(),matrix=new T.Matrix4(),item=new T.Matrix4(),sphere=new T.Sphere();
   const records=mills.map(()=>({}));
@@ -57,6 +58,38 @@ async () => {
     }
     return cw!==ccw;
   }
+  // 島上子午儀的球面比軌道厚，分別用兩段同軸的掃掠體。半徑和厚度按實際網格取得。
+  const face=layer.scene.getObjectByName('日月輪');
+  const journal=face.matrixWorld.clone().invert(),hub=face.getWorldPosition(new T.Vector3());
+  const dials=[1.84,6].map(width=>({center:hub,width,r:0,transform:journal,hits:{}}));
+  const pos=face.geometry.attributes.position,indices=face.geometry.index.array;
+  for(let i=0;i<indices.length;i+=3){
+    let radius=0,width=0;
+    for(let k=0;k<3;k++){
+      point.fromBufferAttribute(pos,indices[i+k]);
+      radius=Math.max(radius,Math.hypot(point.x,point.y));
+      width=Math.max(width,Math.abs(point.z));
+    }
+    const d=dials.find(d=>width<=d.width);
+    if(!d)throw Error('日月輪超出分段範圍');
+    d.r=Math.max(d.r,radius+.04);
+  }
+  if(dials.some(d=>!d.r))throw Error('日月輪沒有量到兩組網格');
+  // 沿兩側柱礎和兩座角樓的四角、邊中與中心向下探測，基座必須穿入實際岩面。
+  const landing=new T.Raycaster(),down=new T.Vector3(0,-1,0),axis=new T.Vector3(0,1,0);
+  const ground=world.getObjectByName('浮島斷崖 1');
+  let footing=Infinity;
+  for(const side of [-1,1])for(const [x,z,pad,bottom] of [[18.4,0,5,21.3],[39.3,0,5,21.3],[52.5,0,5,21.3],[54.6,8.4,7,20.7]]){
+    for(const j of [-1,0,1])for(const k of [-1,0,1]){
+      point.set(side*x+j*pad,0,z+6*k).applyAxisAngle(axis,face.rotation.y).add(hub);
+      landing.set(point,down);
+      const contact=landing.intersectObject(ground,false)[0];
+      if(!contact)throw Error('子午儀的柱礎外懸 '+x*side);
+      footing=Math.min(footing,contact.point.y-isles[0][1]+bottom);
+    }
+  }
+  if(footing<.25)throw Error('子午儀的基座沒有接上岩面 '+footing);
+  const sweeps=cuts.map(c=>({...c,hits:records[c.i]})).concat(dials);
   const check=obj=>{
     if(!obj.isMesh||obj.material.transparent)return;
     const g=obj.geometry,id=(obj.parent.name+' '+obj.name).trim()||'近景松木';
@@ -65,7 +98,7 @@ async () => {
       sphere.copy(g.boundingSphere).applyMatrix4(M);
       const p=g.attributes.position,index=g.index.array;
       const view=new T.Matrix4();
-      for(const {i,center,r,width,transform} of cuts){
+      for(const {hits,center,r,width,transform} of sweeps){
         if(sphere.distanceToPoint(center)>r*1.02)continue;
         view.multiplyMatrices(transform,M);
         for(let j=0;j<index.length;j+=3){
@@ -73,8 +106,8 @@ async () => {
           v.fromBufferAttribute(p,index[j+1]).applyMatrix4(view);
           w.fromBufferAttribute(p,index[j+2]).applyMatrix4(view);
           if(hit(r,width)){
-            if(!records[i][id])records[i][id]=[0,point.fromBufferAttribute(p,index[j]).applyMatrix4(M).toArray().map(Math.round)];
-            records[i][id][0]++;
+            if(!hits[id])hits[id]=[0,point.fromBufferAttribute(p,index[j]).applyMatrix4(M).toArray().map(Math.round)];
+            hits[id][0]++;
           }
         }
       }
@@ -147,5 +180,5 @@ async () => {
   plant.update(0);
   if(drives.length!==5||error>.00001||drives.some(d=>Math.abs(d.high-d.low-2*d.throwR)>.001))
     throw Error('往復泵偏離曲柄銷或未完成全行程 '+error);
-  return {stats,records,pumps:drives.length,error};
+  return {stats,records,pumps:drives.length,error,footing,dials:dials.map(({r,width,hits})=>({r,width,hits}))};
 }

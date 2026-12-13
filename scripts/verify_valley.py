@@ -245,6 +245,11 @@ async def verify(gl):
             raise ValueError(f"檢查信號工 {m}")
         print(f"{m['name']} 旗心在 {m['visible']} / {m['frames']} 格未受本體遮擋，"
               f"最長連續 {m['continuous']} 格，局部頂點最高速度 {m['speed']:.2f} m/s")
+    print(f"子午儀柱礎與角樓的 72 個落腳點均有岩面，柱底至少低於石面 {wheels['footing']:.2f} 公尺")
+    for d in wheels['dials']:
+        if d['hits']:
+            raise ValueError(f"檢查子午儀的支架與島面 {d}")
+        print(f"日月輪半徑 {d['r']:.2f} 公尺、半厚 {d['width']:.2f} 公尺的掃掠體淨空")
     rotors = wheels['records']
     print('主輪含外覆件', ' '.join(f"{m['radius']:.3f}m/{m['triangles']}面" for m in wheels['stats']))
     if any(rotors):

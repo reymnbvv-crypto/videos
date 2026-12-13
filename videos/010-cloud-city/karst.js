@@ -1,8 +1,9 @@
 import { createPRNG, smoothstep } from '../../engine/core.js';
-import { fold, watershed } from './ranges.js?v=b0162bb86135';
-import { Block, value } from './masonry.js?v=b0162bb86135';
-import { ridges, wards, mills, tide, cataracts, sluices, fleet, voyage } from './layout.js?v=b0162bb86135';
-import { fbm, noise } from './erosion.js?v=b0162bb86135';
+import { clearMeridian } from './meridian.js?v=11a2655e4e88';
+import { fold, watershed } from './ranges.js?v=11a2655e4e88';
+import { Block, value } from './masonry.js?v=11a2655e4e88';
+import { ridges, wards, mills, tide, cataracts, sluices, fleet, voyage } from './layout.js?v=11a2655e4e88';
+import { fbm, noise } from './erosion.js?v=11a2655e4e88';
 
 const tau=2*Math.PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -115,6 +116,7 @@ const routes=fleet.map(([,y,,a,speed,len],i)=>{
   return {x,y,z,c:Math.cos(a),s:Math.sin(a),k:len/150,d:speed*54};
 });
 export function roomForTree(x,y,z,size) {
+  if(!clearMeridian(x,y,z,size))return false;
   for(const r of routes){
     if(y+1.46*size<r.y-46*r.k||y-.83*size>r.y+41*r.k)continue;
     if(Math.abs((x-r.x)*r.c+(z-r.z)*r.s)>41*r.k+1.23*size)continue;
@@ -290,7 +292,7 @@ export function stoneForest(root,lighting,fine) {
     const near=key<15;
     const far=key>=39&&!minor;
     const ranges=key>=62&&key<=68;
-    const split=far||key>=221&&key<240||[6,17,18,22,24,30,32,33,35,37,38].includes(key);
+    const split=far||key>=221&&key<240||[6,17,18,22,24,25,30,32,33,35,37,38].includes(key);
     if(split)fold(b,anchor,key,fine,far);
     else {
       const segments=minor?48:near?126:69,rows=minor?25:near?74:44;
@@ -320,7 +322,7 @@ export function stoneForest(root,lighting,fine) {
   // 峽口兩岸露出的石骨，接續主峰與階梯城。給每座岩丘獨立的地貌與植群種子。
   const outcrops=[
     [781,354,-969,87,76,.48],[1026,501,-972,99,136,.27],
-    [487,393,-1635,109,94,.36],[384,331,-1703,85,68,.33],[531,447,-1593,78,89,.54],
+    [916,407,-1551,112,117,.57],[862,389,-1708,121,104,.46],[1004,448,-1473,97,111,.36],
     [-611,481,-2849,146,144,.38],[-530,368,-2677,68,135,.35],[-407,426,-2821,95,130,.37],
     [-164,511,-2811,119,163,.54],[-31,377,-2609,89,147,.55],
     [203,316,-2563,113,87,.34],[311,416,-2627,117,134,.37],

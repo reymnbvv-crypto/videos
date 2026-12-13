@@ -98,8 +98,9 @@ async () => {
     s.radius=reach*clock.matrixWorld.getMaxScaleOnAxis();
     if(hull.some(box=>box.intersectsSphere(s)))records[i][clock.name]='進入渾儀的轉動範圍';
   }
-  // 齒環繞 Y 軸旋轉。用涵蓋全週期的包圍球測航道，用最內半徑檢查岩根淨空。
-  if(islands)for(const [j,belt] of islands.rings.children.entries()){
+  // 所有轉輪以涵蓋整周的包圍球測航道。島底的平環再按中心座標配對各自的岩根。
+  const measuredIslands=new Set();
+  if(islands)for(const belt of islands.rings.children){
     const bp=belt.geometry.attributes.position;
     let inner=Infinity,radius=0,low=Infinity,high=-Infinity;
     for(let k=0;k<bp.count;k++){
@@ -113,7 +114,12 @@ async () => {
       s.radius=radius;
       if(hull.some(box=>box.intersectsSphere(s)))records[i][belt.name]='進入銅環範圍';
     }
-    const g=islands.parcels[j].mesh.geometry,pos=g.attributes.position;
+    // 垂直的日月輪有獨立的轉軸，與地形、支架和樹冠的間距由 rotor_clearance.js 量測。
+    if(belt.name==='日月輪')continue;
+    const parcel=islands.parcels.find(({anchor:[x,,z]})=>x===belt.position.x&&z===belt.position.z);
+    if(!parcel||measuredIslands.has(parcel))throw Error('島底齒環的中心無法對應 '+belt.name);
+    measuredIslands.add(parcel);
+    const g=parcel.mesh.geometry,pos=g.attributes.position;
     for(let k=0;k<g.index.count;k+=3){
       const poly=[tri.a,tri.b,tri.c];
       for(let l=0;l<3;l++)poly[l].fromBufferAttribute(pos,g.index.array[k+l]).sub(belt.position);
@@ -129,6 +135,7 @@ async () => {
       if(edge.some(p=>Math.hypot(p.x,p.z)>inner-.3))throw Error(belt.name+' 可能碰及岩根');
     }
   }
+  if(islands&&measuredIslands.size!==islands.parcels.length)throw Error('有浮島缺少齒環');
   // 船與船以包圍球在 60 fps 下逐格量距。
   for(let n=0;n<=54*60;n++) {
     const pos=lanes.map(({i})=>new T.Vector3().fromArray(voyage(i,n/60)));
