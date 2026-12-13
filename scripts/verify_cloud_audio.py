@@ -36,15 +36,32 @@ def decode(path, seconds, *, exact=False):
     return y
 
 
-def loudness(path):
-    data = subprocess.run(['ffmpeg','-hide_banner','-nostats','-i',path,'-map','0:a:0',
-                           '-af','ebur128=peak=true','-f','null','-'],capture_output=True,text=True,check=True)
+def measure_loudness(path, offset=0, count=None):
+    # 先按 48 kHz 取樣位置切出原片中的同一段，排除 AAC 尾端的補樣。
+    trim = f'atrim=start_sample={offset}:end_sample={offset+count},asetpts=PTS-STARTPTS,' if count else ''
+    data = subprocess.run(['ffmpeg','-hide_banner','-nostats','-xerror','-i',path,'-map','0:a:0',
+                           '-af',trim+'ebur128=peak=true','-f','null','-'],capture_output=True,text=True,check=True)
     summary = data.stderr.split('Summary:')[-1]
     def read(label):
-        return float(re.search(label+r':\s+(-?[\d.]+)',summary).group(1))
-    integrated,peak,lra = read('I'),read('Peak'),read('LRA')
+        match = re.search(label+r':\s+(-?[\d.]+)',summary)
+        if not match:
+            raise ValueError(f'{path} 無法取得 {label}，請確認聲道和音量')
+        return float(match[1])
+    return read('I'),read('Peak'),read('LRA')
+
+
+def loudness(path, *, excerpt_of=None, offset=0, count=None):
+    integrated,peak,lra = measure_loudness(path, count=count)
     print(f'{path.name}  {integrated} LUFS  {peak} dBTP  響度範圍 {lra} LU')
-    assert -21<integrated<-11 and peak<=-1, summary
+    assert peak <= -1, (path, peak)
+    if excerpt_of is None:
+        assert -21 < integrated < -11, (path, integrated)
+    else:
+        # 片頭的山風和遠處的水聲比進城後安靜。各選段應保有原來的強弱。
+        assert count and count >= SR
+        target,_,_ = measure_loudness(excerpt_of, offset, count)
+        print(f'原片同段 {target} LUFS，選段差值 {integrated-target:+.1f} LU')
+        assert abs(integrated-target) <= 1, (path, integrated, target)
 
 
 def stereo(samples):
@@ -223,7 +240,10 @@ def verify(path=None,start=0,duration=None,lossless=None):
         duration = duration if duration is not None else meta['duration']-start
         assert 0<=start and 1<=duration<=meta['duration']-start
         take = decode(path,duration)
-        loudness(path)
+        if len(take) == len(master):
+            loudness(path)
+        else:
+            loudness(path, excerpt_of=lossless or mix, offset=round(start*SR), count=len(take))
         stereo(take)
         compare(master,take,round(start*SR))
         if lossless:
