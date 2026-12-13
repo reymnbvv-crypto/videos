@@ -98,6 +98,7 @@ export const wards=[
 ];
 // 高架水槽的出口、朝向、淨寬及回山的長度。與植被預留及落水檢查共用。
 export const release={speed:9.63,down:.41};
+export const millFlow=r=>Math.sqrt(r)*.713;
 export const sluices=[
   [232,183,-713,-1.21,24,154],
   [23,130,-729,.82,18,147],

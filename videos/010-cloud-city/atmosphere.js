@@ -1,8 +1,9 @@
 // 從相機出發到真實表面為止，積分谷霧與陽光。每次由絕對秒數求前後光軸，不讀前一幀。
 import { THREE as T } from '../../engine/three.js';
+import { lanternMist } from './lamplight.js?v=82c28db78a79';
 import { createPRNG } from '../../engine/core.js';
-import { shutter } from './shutter.js?v=11a2655e4e88';
-import { pilot } from './flight.js?v=11a2655e4e88';
+import { shutter } from './shutter.js?v=82c28db78a79';
+import { pilot } from './flight.js?v=82c28db78a79';
 
 function weather() {
   const n=96, data=new Uint8Array(n*n*n), r=createPRNG(15937);
@@ -65,6 +66,11 @@ uniform highp sampler2DShadow umbra;
 uniform mat4 lightVP;
 uniform vec3 sun;
 uniform float mistOn;
+uniform float lightOn;
+#ifdef CLOUD_SHADE
+  uniform sampler2D sunfall;
+  uniform float coverStrength;
+#endif
 
 float plume(vec3 p,float d) {
   vec3 q=p-vec3(clock*1.33,clock*.09,-clock*.54);
@@ -73,13 +79,13 @@ float plume(vec3 p,float d) {
   float valley=max(outer,north);
   float cap=58.+119.*valley+sin(p.z*.011)*42.+41.*smoothstep(700.,2300.,d);
   float bank=1.-smoothstep(0.,99.+valley*53.,abs(p.y-cap+25.*sin(p.x*.013)));
-  float high=1.-smoothstep(0.,58.,abs(p.y-311.-p.x*.05-34.*cos(p.z*.007)));
+  float high=1.-smoothstep(0.,73.,abs(p.y-311.-p.x*.05-34.*cos(p.z*.007)));
   float m=texture(clouds,q*vec3(.0019,.0043,.00168)).x;
   float f=texture(clouds,q*vec3(.006,.012,.0071)+.0009*clock).x;
   float stratus=max(0.,m+.59*f-1.04+.245*bank);
   float distant=smoothstep(580.,2000.,d);
-  float density=bank*stratus*(.0024+.0075*valley+.004*distant);
-  density+=high*max(.0,.81*m+.47*f-.808)*.0038;
+  float density=bank*stratus*(.00286+.0082*valley+.0043*distant);
+  density+=high*max(.0,.81*m+.47*f-.836)*.0051;
   return density*smoothstep(15.,140.,d);
 }
 void main() {
@@ -90,7 +96,11 @@ void main() {
   float remain=1.;
   vec3 color=vec3(0.);
   float lobe=pow(sat(dot(sun,rd)),3.);
-  float sky=0.;
+  float sky=0.,occluded=0.;
+  #ifdef CLOUD_SHADE
+    vec2 originCloud=origin.xz+(3504.-origin.y)*sun.xz/sun.y-vec2(66.+6.6*clock,-760.-1.91*clock);
+    vec2 cloudAxis=rd.xz-rd.y*sun.xz/sun.y;
+  #endif
   for(int i=0;i<STEPS;i++) {
     float u=(float(i)+dust)/float(STEPS);
     float d=limit*(u*u*.84+.16*u);
@@ -99,19 +109,27 @@ void main() {
     vec3 shadowPos=(lightVP*vec4(p,1.)).xyz*.5+.5;
     float shade=texture(umbra,shadowPos);
     if(any(lessThan(shadowPos,vec3(.0)))||any(greaterThan(shadowPos,vec3(1.)))) shade=1.;
-    sky+=remain*shade*len*exp(-.00165*d);
+    #ifdef CLOUD_SHADE
+      float under=textureLod(sunfall,(originCloud+d*cloudAxis)/16384.,0.).r;
+      shade*=1.-.62*under*coverStrength;
+    #endif
+    shade=mix(1.,shade,lightOn);
+    float path=remain*len*exp(-.0013*d);
+    sky+=path*shade;
+    occluded+=path*(1.-shade);
     float f=plume(p,d);
     if(f>.00001) {
       float t=1.-exp(-f*len);
       float scatter=shade*(.26+.74*exp(-87.*plume(p+sun*49.,d)));
-      vec3 c=mix(vec3(.51,.638,.709),vec3(.963,.924,.86),scatter);
-      c+=lobe*vec3(.19,.112,.058);
+      vec3 c=mix(vec3(.345,.449,.562),vec3(.962,.911,.817),scatter);
+      c+=lobe*vec3(.225,.131,.06);
       color+=remain*t*c;
       remain*=1.-t;
     }
   }
-  color+=vec3(1.,.863,.59)*sky*(.000061+.000087*lobe);
-  gl_FragColor=vec4(color*mistOn,(1.-remain)*mistOn);
+  color+=vec3(1.,.863,.59)*sky*(.00011+.000167*lobe);
+  float shade=sat(occluded*(.000157+.000126*lobe));
+  gl_FragColor=vec4(color*mistOn,(1.-remain*(1.-shade))*mistOn);
 }
 `;
 
@@ -288,38 +306,48 @@ void main() {
   #endif
   c=c*(1.-vap.a)+vap.rgb;
   // 光學柔化與高光溢出，保留亮部的顏色。
-  vec3 glow=texture(halo,tc).rgb*.046+texture(aura,tc).rgb*.047;
+  vec3 glow=texture(halo,tc).rgb*.093+texture(aura,tc).rgb*.092;
+  // 進入渡槽的陰影前平順開大光圈。依絕對機位控制，不讀前一格的平均亮度。
+  float aperture=1.-smoothstep(64.,184.,origin.y);
   float l=dot(c,vec3(.2126,.7152,.0722));
-  c+=glow*glass*(1.12-.62*smoothstep(.53,.96,l));
-  c=mix(vec3(l),c,1.013);
-  c=(c-.415)*1.126+.39;
-  c+=vec3(.013,.035,.045)*(1.-smoothstep(.0,.48,l));
-  c+=vec3(.024,.014,-.012)*smoothstep(.58,.96,l);
-  vec3 hot=max(vec3(0.),c-.839);
-  c=min(c,vec3(.839))+hot/(1.+hot*3.61);
-  c*=1.-.323*dot(tc-.5,tc-.5);
-  c+=(hash(gl_FragCoord.xy+317.)-.5)*.009;
+  c*=1.+aperture*(.217-.197*smoothstep(.23,.77,l));
+  l=dot(c,vec3(.2126,.7152,.0722));
+  c+=glow*glass*(1.136+.481*aperture-(.981+.466*aperture)*smoothstep(.42,.84,l));
+  float depth=smoothstep(68.,776.,z);
+  c=mix(vec3(l),c,.925+.049*depth-.042*aperture);
+  c=(c-.427)*1.148+.392;
+  c+=vec3(.033,.051,.062)*(1.-smoothstep(.0,.48,l));
+  c+=vec3(.033,.016,-.019)*smoothstep(.58,.96,l);
+  vec3 hot=max(vec3(0.),c-.832);
+  c=min(c,vec3(.832))+hot/(1.+hot*2.87);
+  c*=1.-.283*dot(tc-.5,tc-.5);
+  c+=(hash(gl_FragCoord.xy+317.)-.5)*.0073;
   gl_FragColor=vec4(clamp(c,0.,1.),1.);
 }
 `;
 
-// 直接從高解析主場景縮回影片尺寸。利用雙線性插值，四次讀取可覆蓋 3×3 或 4×4 樣本。
-// 僅混合同一時刻的顏色，景深、光暈和霧沿用原生畫格的像素半徑。
+// 逐紋素將已做過色調映射的主場景近似還原到線性光，讓細小窗燈也能保留亮度。
+// 每邊延伸一枚紋素。給邊界兩側連續的權重，減少斜索在移動時的明暗跳動。
+// 透明物留下的遮蔽比例為線性數值。景深、光暈和霧仍使用成片的像素半徑。
 const downsample=header+contact+/* glsl */`
 uniform highp sampler2D full;
 uniform float glass;
 void main(){
   #if GRID == 2
-    vec4 rgba=texture(full,tc);
+    const float kernel[4]=float[4](.061,.439,.439,.061);
+  #elif GRID == 3
+    const float kernel[5]=float[5](.054,.274,.344,.274,.054);
   #else
-    #if GRID == 3
-      vec2 d=delta*(2./9.);
-    #else
-      vec2 d=delta*.25;
-    #endif
-    vec2 q=vec2(d.x,-d.y);
-    vec4 rgba=(texture(full,tc+d)+texture(full,tc-d)+texture(full,tc+q)+texture(full,tc-q))*.25;
+    const float kernel[6]=float[6](.047,.203,.25,.25,.203,.047);
   #endif
+  ivec2 start=ivec2(gl_FragCoord.xy)*GRID-1;
+  ivec2 size=textureSize(full,0)-1;
+  vec4 rgba=vec4(0.);
+  for(int j=0;j<GRID+2;j++) for(int i=0;i<GRID+2;i++){
+    vec4 s=texelFetch(full,clamp(start+ivec2(i,j),ivec2(0),size),0);
+    rgba+=kernel[i]*kernel[j]*vec4(s.rgb*s.rgb,s.a);
+  }
+  rgba.rgb=sqrt(rgba.rgb);
   // 先合成接觸陰影，再一起進入快門。避免移動時窗框的暗線比窗框本身清楚。
   rgba.rgb*=mix(1.,ambient(distanceZ(tc)),glass*rgba.a);
   gl_FragColor=rgba;
@@ -341,10 +369,11 @@ export function atmosphere(layer,light,env,fine){
     clipZ:{value:new T.Vector2()},delta:{value:new T.Vector2()},cell:{value:new T.Vector2()},
     blur:{value:1},glass:{value:1},halo:{value:diffuse[1].texture},aura:{value:diffuse[2].texture},
     radiance:{value:null},spread:{value:new T.Vector2()}};
+  const lanterns=lanternMist(light.lamps,uniforms,env);
   const motion=grid>1?shutter(light.moving,env,uniforms):null;
   if(motion)uniforms.velocity={value:motion.texture};
   const material=(frag)=>new T.ShaderMaterial({vertexShader:vertex,fragmentShader:frag,uniforms,
-    defines:{STEPS:fine?42:17},depthTest:false,depthWrite:false});
+    defines:{STEPS:fine?80:17,...(light.defines.CLOUD_SHADE?{CLOUD_SHADE:1}:{})},depthTest:false,depthWrite:false});
   const clouds=material(vapour),lens=material(finish),lamps=material(bright),diffusion=material(soften);
   if(motion)lens.defines.SHUTTER=1;
   const resolve=grid>1?new T.ShaderMaterial({vertexShader:vertex,fragmentShader:downsample,defines:{GRID:grid},
@@ -384,6 +413,7 @@ export function atmosphere(layer,light,env,fine){
     renderer.setRenderTarget(mist);
     quad.material=clouds;
     renderer.render(quad,camera);
+    lanterns(renderer,eye);
     // 分別留下燈具附近的柔亮和半徑較大的薄霧光暈，不與前後幀混合。
     const r=fine?4:5;
     for(let i=0;i<diffuse.length;i++){

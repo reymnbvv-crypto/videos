@@ -30,7 +30,7 @@ CUBES = """async edge=>{
  renderer.setSize(edge,edge,false);
  light.moving.visible=false;
  ships.trails.visible=false;
- if(!light.defines.SKY_FIELD||!light.sky.material.defines.CLOUD_DECK)throw Error('請先安裝天光和雲層');
+ if(!light.defines.SKY_FIELD||!light.defines.SKY_SIDES||!light.sky.material.defines.CLOUD_DECK)throw Error('請先安裝天光和雲層');
  if(light.defines.POLISH)throw Error('避免把前一輪反光烘進場景');
  window.cube=(i)=>{
    let lo=0,hi=54;

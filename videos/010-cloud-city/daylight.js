@@ -1,6 +1,7 @@
 // 以公尺為單位的清晨日照。所有不透明表面先留在線性空間計算，再加山谷散射與高光肩部。
 import { THREE as T } from '../../engine/three.js';
-import { patina, bedrock } from './erosion.js?v=11a2655e4e88';
+import { collectLights,lamplight } from './lamplight.js?v=82c28db78a79';
+import { patina, bedrock } from './erosion.js?v=82c28db78a79';
 
 export const air = /* glsl */`
 uniform sampler2D grain;
@@ -43,12 +44,12 @@ vec3 scatter(vec3 c,vec3 p) {
   float d=length(rel);
   vec3 v=rel/max(.1,d);
   float low=exp(-.0065*max(p.y+40.,0.));
-  float nearAir=.41+.59*smoothstep(104.,820.,d);
+  float nearAir=.338+.662*smoothstep(188.,756.,d);
   float a=1.-exp(-mistOn*nearAir*(d*.00045+low*(.00091*d+.089)));
   float sil=smoothstep(350.,4100.,d);
   float s=sat(dot(v,sun));
-  vec3 haze=mix(vec3(.114,.243,.296),horizon(v),.117+.57*sil);
-  haze+=vec3(1.,.64,.31)*(.249*pow(s,5.)+.48*pow(s,14.)+.261*pow(s,56.));
+  vec3 haze=mix(vec3(.113,.203,.254),horizon(v),.103+.53*sil);
+  haze+=vec3(1.,.64,.31)*(.117*pow(s,5.)+.42*pow(s,19.)+.63*pow(s,62.));
   return mix(c,haze,a);
 }
 float fixedShadow(vec3 p,vec3 n) {
@@ -102,11 +103,14 @@ float shadow(vec3 p, vec3 normal) {
 #ifdef SKY_FIELD
   uniform highp sampler2D probes;
   uniform float skyStrength;
+  #ifdef SKY_SIDES
+    uniform highp sampler2D skySides;
+  #endif
   // 平鋪 16 × 24 層。XY 由 GPU 雙線性讀取，Z 只混合相鄰兩層。
   // 座標先限在最外層的像素中心，讓接縫旁的探針不會從相鄰圖塊滲色。
-  vec3 planeLuminance(vec2 xy,float index) {
+  vec2 planeUV(vec2 xy,float index) {
     vec2 corner=vec2(mod(index,16.),floor(index/16.))*vec2(192.,96.);
-    return texture(probes,(corner+xy)/vec2(3072.,2304.)).rgb;
+    return (corner+xy)/vec2(3072.,2304.);
   }
   vec3 indirectLight(vec3 p,vec3 n,vec3 base,vec3 key,out float reflected) {
     vec3 lo=(p+4.71*n-vec3(-763.,-59.,-2427.))*.125;
@@ -118,10 +122,17 @@ float shadow(vec3 p, vec3 normal) {
     vec3 u=clamp(lo,vec3(0.),size);
     vec2 xy=u.xy+.5;
     float z0=floor(u.z);
-    vec3 field=mix(planeLuminance(xy,z0),planeLuminance(xy,min(z0+1.,383.)),fract(u.z));
-    // 朝上的面以餘弦權重看天空。山壁反射以平方根存放，恢復能量後才加至漫射項。
+    vec2 a=planeUV(xy,z0),b=planeUV(xy,min(z0+1.,383.));
+    vec3 field=mix(texture(probes,a).rgb,texture(probes,b).rgb,fract(u.z));
+    // 朝上的面以餘弦權重看天空。沿東西和南北方向，依牆面法線找回各側的受光量。
     float sky=mix(field.r,field.g,sat(n.y));
-    float open=.36+1.001*pow(sky,.678);
+    #ifdef SKY_SIDES
+      vec3 diff=mix(texture(skySides,a).rgb,texture(skySides,b).rgb,fract(u.z))-128./255.;
+      float bias=dot(diff.xy,n.xz)*(1.-.32*sat(n.y))+.5*diff.z*(n.x*n.x-n.z*n.z);
+      sky=sat(sky+bias);
+    #endif
+    // 山壁反射以平方根存放，恢復能量後才加至漫射項。
+    float open=.326+1.074*pow(sky,.714);
     reflected=mix(1.,min(1.096,open),weight);
     float stone=field.b*field.b/9.*(1.05+.433*sat(-n.y));
     return base*mix(1.,open,weight)+key*(stone*weight);
@@ -171,15 +182,17 @@ vec3 environment(vec3 env,vec3 p,vec3 ref,float rough,float metal) {
   return mix(env,.193*env+1.141*valley,weight);
 }
 #endif
+
+${lamplight}
 vec3 surface(vec3 col, vec3 p,vec3 n,float rough,float metal,float openness,float leaf) {
   vec3 v=normalize(cameraPosition-p);
   float ndl=dot(n,sun);
   float bright=max(ndl,0.);
   float facing=sat(dot(n,v));
   float sh=shadow(p,n)*cloudShade(p);
-  vec3 zenith=vec3(.346,.464,.619);
-  vec3 fill=mix(vec3(.117,.114,.101),zenith,sat(.41+n.y*.62));
-  vec3 sunRGB=vec3(3.928,2.679,1.372);
+  vec3 zenith=vec3(.378,.48,.619);
+  vec3 fill=mix(vec3(.134,.124,.12),zenith,sat(.41+n.y*.62));
+  vec3 sunRGB=vec3(3.576,2.581,1.594);
   vec3 bounce=vec3(.083,.076,.062)*max(0.,-n.y);
   float up=smoothstep(-115.,240.,p.y);
   vec3 direct=sunRGB*sh*(bright+leaf*(.31+.23*max(-ndl,0.)));
@@ -206,12 +219,18 @@ vec3 surface(vec3 col, vec3 p,vec3 n,float rough,float metal,float openness,floa
   vec3 skyR=mix(F,vec3(1.),pow(1.-facing,5.))*openness*env*reflected*(1.-rough*.86);
   vec3 spec=min(vec3(4.),vis*D*S*bright*sunRGB*sh)+skyR;
   vec3 result=col*(1.-metal*.69)*(indirect+direct)+spec;
+  result+=lanterns(p,n,ref,col,F,rough,metal)*(.32+.68*openness);
   return mix(result,vec3(.43,.42,.4)*(indirect+direct),clay);
 }
 `;
 
 export const solidVert=/* glsl */`
 attribute float kind;
+#ifdef CANAL
+  attribute vec4 stream;
+  varying vec3 reach;
+  varying vec2 course;
+#endif
 #if defined(HYDRAULIC) || defined(RIGGING)
   attribute vec4 cavity;
   varying vec4 openness;
@@ -227,6 +246,11 @@ void main(){
   lot=vec2(0.);
   tint=color;
   id=kind;
+  #ifdef CANAL
+    float scale=length(modelMatrix[0].xyz);
+    reach=vec3(stream.x,stream.y*scale,stream.z);
+    course=(mat3(modelMatrix)*vec3(sin(stream.w),0.,cos(stream.w))).xz/scale;
+  #endif
   #if defined(HYDRAULIC) || defined(RIGGING)
     openness=cavity;
   #endif
@@ -255,6 +279,42 @@ varying float id;
 varying vec3 objP;
 varying vec3 objN;
 flat varying vec2 lot;
+#ifdef CANAL
+  varying vec3 reach;
+  varying vec2 course;
+  // 閘下、水輪上方和跨谷水道各有自己的流向。主波隨水下行，肩側的碎流較慢。
+  vec3 flume(vec3 p){
+    float edge=smoothstep(.66,1.,abs(reach.x));
+    float lip=smoothstep(-22.,.41,reach.y);
+    float downstream=reach.y-clock*reach.z;
+    vec2 uv=vec2(reach.x*12.,downstream);
+    vec4 swell=texture(grain,uv*vec2(.047,.014));
+    vec2 curl=vec2(.548,.231)*(swell.ar-.5);
+    vec4 wake=texture(grain,uv*vec2(.122,.057)+curl+clock*vec2(.006,.047));
+    vec4 jet=texture(grain,uv*vec2(.394,.067)+.152*wake.ar+.055*swell.ra);
+    vec2 slope=(.197*(swell.ra-.5)+.224*(wake.ra-.5)+.155*(jet.ag-.5))*(.63+.56*edge+.43*lip);
+    vec2 side=vec2(course.y,-course.x);
+    vec2 gradient=side*slope.x+course*slope.y;
+    vec3 n=normalize(vec3(gradient.x,1.,gradient.y));
+    vec3 view=normalize(cameraPosition-p),rd=reflect(-view,n);
+    float light=shadow(p,vec3(0.,1.,0.))*cloudShade(p);
+    float ndv=sat(dot(view,n));
+    vec3 reflected=mix(vec3(.061,.102,.105),horizon(rd)*.51,smoothstep(-.17,.37,rd.y));
+    #ifdef POLISH
+      reflected=environment(reflected,p,rd,.238+.306*edge,0.);
+    #endif
+    float v=.42*swell.a+.38*wake.g+.20*jet.r;
+    vec3 water=mix(vec3(.003,.024,.023),vec3(.012,.143,.114),v*(.24+light));
+    float fresnel=.041+.73*pow(1.-ndv,5.);
+    water=mix(water,reflected,fresnel*(1.-.69*edge));
+    float glint=pow(sat(dot(rd,sun)),431.);
+    water+=vec3(3.71,2.87,1.69)*glint*light;
+    float froth=smoothstep(.673,.849,.52*jet.a+.28*wake.a+.20*swell.r+.148*edge+.194*lip);
+    float white=sat((.061+.447*edge+.531*lip)*froth+.146*lip);
+    vec3 foam=vec3(.149,.216,.226)+vec3(.724,.57,.374)*light;
+    return mix(mix(water,foam,white),vec3(.29,.31,.32),clay);
+  }
+#endif
 #ifdef TENEMENT
   uniform vec3 home;
   // 每一面窗依街址、樓高和開間決定明暗。同一盞燈也照到欄杆、窗桁與簷下。
@@ -351,6 +411,12 @@ void main(){
   float o=1., metal=0., rough=.82, leaf=0.;
   vec3 lamps=vec3(0.);
   vec3 p=land;
+  #ifdef CANAL
+    if(id>8.5&&id<9.5){
+      gl_FragColor=vec4(film(scatter(flume(p),p)),1.);
+      return;
+    }
+  #endif
   // 岩層使用世界座標投影，山頂與山壁以法線的三次方混合。
   #ifdef KARST
     vec3 f=n*n;
@@ -394,8 +460,8 @@ void main(){
     float slope=n.y;
     float moss=smoothstep(.642,1.026,.49*slope+.8*climate.g+.35*vein.a+.21*run.r+.18*detail.g-.083*seam);
     float lichen=smoothstep(.649,.806,.29*run.r+.19*detail.a+.53*detail.b+.11*climate.g);
-    vec3 green=mix(vec3(.013,.033,.021),vec3(.123,.151,.039),.21+.71*climate.r);
-    green=mix(green,vec3(.191,.205,.067),lichen*.51);
+    vec3 green=mix(vec3(.011,.024,.018),vec3(.067,.111,.057),.21+.71*climate.r);
+    green=mix(green,vec3(.114,.145,.076),lichen*.51);
     green=mix(green,vec3(.042,.088,.025),damp*.77);
     moss=sat(moss+.32*damp*smoothstep(.23,.651,run.r));
     offset*=2.21-.249*moss;
@@ -404,7 +470,7 @@ void main(){
     n=normalize(n+offset-n*dot(offset,n));
     vec3 color0=mix(vec3(.59,.72,.81),vec3(1.18,1.01,.87),dry);
     col=col*color0*mix(vec3(1.),vec3(.59,.742,.783),wet);
-    col=mix(col,vec3(.215,.206,.168),.381*lichen);
+    col=mix(col,vec3(.138,.151,.136),.381*lichen);
     col*=1.+line*bed*(.217-.589*rift);
     col=mix(col,green,moss)*power;
     o=(.318+.722*age)*(1.-.16*moss);
@@ -533,14 +599,7 @@ void main(){
       }
     #endif
     #ifdef LIFT
-      // 每三跨固定一對燈。沿鋼軌找最近的光源，朝向燈罩的一側能在雨後的金屬上反光。
-      float level=clamp(floor((objP.y+1.61)/43.08+.5),.0,7.);
-      vec3 shift=vec3(sign(objP.x)*13.73,level*43.08-1.61,11.83)-objP;
-      vec3 sideN=normalize(gl_FrontFacing?objN:-objN);
-      float lambert=sat(dot(sideN,normalize(shift)));
-      float energy=(.17+.96*lambert)/(.98+.257*dot(shift,shift));
-      vec3 candle=vec3(1.45,.641,.196)*(col+.063+.05*metal);
-      lamps+=candle*energy;
+      // 桁架上的光由固定燈籠照入。雨痕同時改變鋼軌的亮度和粗糙度。
       vec4 rain=texture(grain,vec2(uv.x*.83,uv.y*.048)+.014*fine.ga);
       weather*=.66+.582*rain.r+.19*rain.a;
       rough=clamp(rough-.09+.22*(rain.r-.54),.206,.946);
@@ -696,12 +755,6 @@ void main(){
     #endif
     vec3 n0=vec3(fine.r-.5,fine.g-.5,fine.r-.5);
     n=normalize(n+(n0-n*dot(n0,n))*(metal>.2?.085:.27));
-    if(id>8.5&&id<9.5) {
-      vec4 ripple=texture(grain,uv*.15+clock*vec2(.36,-.018));
-      n=normalize(n+vec3(ripple.r-.5,0.,ripple.a-.5)*.48);
-      col*=.22+.7*ripple.g;
-      rough=.15;
-    }
     #if defined(HYDRAULIC) || defined(RIGGING)
       // 正反面分開投射。近層對應箍件、索具下的小溝，遠層用來壓住梁架下的天光。
       vec2 access=gl_FrontFacing?openness.xy:openness.zw;
@@ -756,8 +809,8 @@ void main() {
   float glare=max(0.,dot(sun,v));
   float d=sqrt(max(0.,2.-2.*glare));
   float sunset=pow(glare,4.);
-  vec3 zenith=vec3(.074,.198,.312);
-  vec3 rim=mix(vec3(.643,.898,.98),vec3(1.548,.96,.48),sunset);
+  vec3 zenith=vec3(.04,.137,.238);
+  vec3 rim=mix(vec3(.578,.811,.962),vec3(1.374,.914,.555),sunset);
   vec3 sky=mix(rim,zenith,pow(z,.38));
   vec2 q=v.xz/(.273+max(.0,v.y))*.227+clock*vec2(.000584,-.000358);
   float c=hazeLayer(q);
@@ -783,15 +836,15 @@ void main() {
   float weight=cover*(.73+.27*clear);
   // 高處的細卷雲先在積雲後方接光。
   float filament=smoothstep(.592,1.034,c)*smoothstep(.0,.36,v.y);
-  sky=mix(sky,vec3(.844,.854,.892)*(.91+.47*sunset),.195*filament);
-  vec3 base=vec3(.126,.199,.311)*cover;
-  vec3 ambient=vec3(.35,.429,.566)*cloudData.b;
-  vec3 sunward=vec3(1.617,1.247,.849)*cloudData.g*(.92+1.43*sunset);
+  sky=mix(sky,vec3(.844,.854,.892)*(.91+.47*sunset),.106*filament);
+  vec3 base=vec3(.084,.139,.231)*cover;
+  vec3 ambient=vec3(.315,.357,.472)*cloudData.b;
+  vec3 sunward=vec3(1.412,1.173,.903)*cloudData.g*(.763+1.169*sunset);
   // 雲腹保留藍色的散射，迎著晨光的薄緣則有更亮的銀邊。
   float fringeLight=texture(deck,st+axis*fringe+vec2(.00174,-.0046)).r;
-  sunward*=1.+.173*(cover-fringeLight)+.44*(1.-cover)*clear;
+  sunward*=1.+.286*(cover-fringeLight)+.631*(1.-cover)*clear;
   vec3 cloud=base+ambient+sunward;
-  cloud=mix(rim*cover*.927,cloud,.598+.402*clear);
+  cloud=mix(rim*cover*.927,cloud,.795+.205*clear);
   sky=sky*(1.-weight)+cloud*(.73+.27*clear);
 #else
   float c1=hazeLayer(q+sun.xz*.013);
@@ -801,7 +854,7 @@ void main() {
   vec3 cloud=underside*(.91+.31*c+.39*sunset)+vec3(.94,.68,.35)*pow(glare,9.)*.71;
   sky=mix(sky,cloud,weight);
 #endif
-  float glow=.0137/(d*d+.0147)+.36*pow(glare,13.)+.184*pow(glare,2.);
+  float glow=.011/(d*d+.0093)+.347*pow(glare,18.)+.119*pow(glare,2.);
   sky+=vec3(1.63,1.067,.512)*glow*(1.-.66*weight);
   sky+=vec3(1.173,1.084,.611)*8.1*(1.-smoothstep(.0071,.009,d))*(1.-.97*weight);
   gl_FragColor=vec4(film(sky),1.);
@@ -886,6 +939,7 @@ export function sunlight(layer, env, fine) {
   target.depthTexture=depth;
   const uniforms={
     clock:{value:0},basalt:{value:bedrock(fine?768:384)},grain:{value:maps.noise},shale:{value:maps.rock},sun:{value:sun},
+    byCell:{value:null},byLamp:{value:null},lampStrength:{value:1},
     lightOn:{value:1},clay:{value:0},mistOn:{value:1},penumbra:{value:size/w},
     umbra:{value:depth}, lightVP:{value:new T.Matrix4().multiplyMatrices(ortho.projectionMatrix,ortho.matrixWorldInverse)}
   };
@@ -916,16 +970,24 @@ export function sunlight(layer, env, fine) {
   }
   const reference=env.assets?.getImage?.('skylight');
   if(reference?.img&&reference.width===3072&&reference.height===2304&&renderer.capabilities.maxTextureSize>=3072){
-    const volume=new T.Texture(reference.img);
-    volume.flipY=false;
-    volume.colorSpace=T.NoColorSpace;
-    volume.minFilter=volume.magFilter=T.LinearFilter;
-    volume.generateMipmaps=false;
-    volume.needsUpdate=true;
+    const field=img=>{
+      const volume=new T.Texture(img);
+      volume.flipY=false;
+      volume.colorSpace=T.NoColorSpace;
+      volume.minFilter=volume.magFilter=T.LinearFilter;
+      volume.generateMipmaps=false;
+      volume.needsUpdate=true;
+      env.onDispose(()=>volume.dispose());
+      return {value:volume};
+    };
     defines.SKY_FIELD=1;
-    uniforms.probes={value:volume};
+    uniforms.probes=field(reference.img);
     uniforms.skyStrength={value:1};
-    env.onDispose(()=>volume.dispose());
+    const side=env.assets.getImage('lateral');
+    if(side?.img&&side.width===reference.width&&side.height===reference.height){
+      defines.SKY_SIDES=1;
+      uniforms.skySides=field(side.img);
+    }
   }
   const reflections=env.assets?.getImage?.('reflections');
   if(fine&&reflections?.img&&reflections.width===768&&reflections.height===2304&&renderer.capabilities.maxTextureSize>=2304){
@@ -945,6 +1007,7 @@ export function sunlight(layer, env, fine) {
   });
   const rock=build(solidVert,solidFrag,{vertexColors:true,defines:{...defines,KARST:1},side:T.DoubleSide});
   const solid=build(solidVert,solidFrag,{vertexColors:true,side:T.DoubleSide});
+  const canal=build(solidVert,solidFrag,{vertexColors:true,defines:{...defines,CANAL:1},side:T.DoubleSide});
   const homes=(floors,front,q)=>build(solidVert,solidFrag,{vertexColors:true,defines:{...defines,TENEMENT:1},
     uniforms:{...uniforms,home:{value:new T.Vector3(floors,front,q)}},side:T.DoubleSide});
   const hydraulic=(color)=>build(solidVert,solidFrag,{vertexColors:true,defines:{...defines,HYDRAULIC:1},
@@ -967,7 +1030,9 @@ export function sunlight(layer, env, fine) {
   const shadow=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false});
   const street=streetShadows(renderer,env,fine,ortho,shadow,sun,uniforms);
   // 固定的陽光、靜態的山谷。只在裝載後做一次深度測量，移動中的模型另行處理。
+  const lamps={};
   function bake(group,grove) {
+    Object.assign(lamps,collectLights(group,env,uniforms));
     const old=renderer.getRenderTarget();
     const shadowScene=new T.Scene();
     shadowScene.overrideMaterial=shadow;
@@ -1017,5 +1082,5 @@ export function sunlight(layer, env, fine) {
     detail.dispose();
     target.dispose();shadow.dispose();maps.noise.dispose();maps.rock.dispose();uniforms.basalt.value.dispose();
   });
-  return {uniforms,defines,build,rock,solid,homes,hydraulic,fabric,sky,bake,sun,moving,update};
+  return {uniforms,defines,lamps,build,rock,solid,canal,homes,hydraulic,fabric,sky,bake,sun,moving,update};
 }

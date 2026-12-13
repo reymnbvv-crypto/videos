@@ -1,8 +1,8 @@
 import { THREE as T } from '../../engine/three.js';
-import { mills, tide } from './layout.js?v=11a2655e4e88';
-import { foundry } from './model.js?v=11a2655e4e88';
-import { Shop, colors as C, roof, lantern, pavilion, rail } from './architecture.js?v=11a2655e4e88';
-import { worker, crate } from './trade.js?v=11a2655e4e88';
+import { mills, tide, millFlow } from './layout.js?v=82c28db78a79';
+import { foundry } from './model.js?v=82c28db78a79';
+import { Shop, colors as C, roof, lantern, pavilion, rail, intake } from './architecture.js?v=82c28db78a79';
+import { worker, crate } from './trade.js?v=82c28db78a79';
 
 const tau=2*Math.PI;
 // 橫軸的車削件，剖面為半徑與軸向深度。壓圈、飛輪和連桿軸瓦用同一個輪廓規則。
@@ -331,7 +331,9 @@ function buildFrame(world,root,pinion,light,i,omega,bottom,fine) {
   const endBack=[123,92,166,131,154,109,143,182][i];
   const channel=(x,z,w,d,axis)=>{
     box(1,x,y-1.39,z,w,.82,d,cedar);
-    box(9,x,y-.094,z,w-.4,.18,d-.4,0x459b96);
+    b.channel(x,z,(axis?w:d)-.4,(axis?d:w)-.4,axis?0:-side*Math.PI*.5,
+      millFlow(mills[i][3]),()=>box(9,x,y-.094,z,w-.4,.18,d-.4,0x459b96),
+      axis?Math.abs(end-x0)+width-.2:.2);
     for(const s of [-1,1]){
       const dx=axis?s*(w/2-.28):0,dz=axis?0:s*(d/2-.28);
       box(1,x+dx,y+.16,z+dz,axis?.66:w,2.33,axis?d:.66,red);
@@ -340,6 +342,12 @@ function buildFrame(world,root,pinion,light,i,omega,bottom,fine) {
   };
   channel((end+x0)*.5,0,Math.abs(end-x0),width,0);
   channel(x0+side*width*.5,(width*.5-endBack)*.5,width,endBack+width*.5,1);
+  if(i===4||i===6||i===7){
+    // 第五輪的閘箱坐落在渡槽南側的墩座。第七、八輪各有深入山壁和河床的調壓井。
+    b.place(x0+side*width*.5,y,-endBack,0,()=>{
+      intake(b,width,i===4?13.36:i===6?58:y-bottom+5);
+    });
+  }
   box(1,x0+side*7,y+.15,6.36,14.76,2.42,1.08,red);
   box(2,end+side*.55,y-1.23,0,1.19,1.13,14.88,brass);
   // 懸臂的托架伸在槽壁兩側，對準後方的柱頭。
@@ -388,6 +396,7 @@ function buildFrame(world,root,pinion,light,i,omega,bottom,fine) {
         box(1,x+k,y+.95,edge,.185,1.33,.185,red);
         if(j%4===0){
           box(3,x+k,y+1.78,edge,.52,.43,.51,slate);
+          b.wick(x+k,y+2.26,edge,.71);
           box(5,x+k,y+2.26,edge,.49,.59,.49,0xffaf38);
           box(2,x+k,y+2.64,edge,.63,.24,.67,brass,.36,.36);
         }
@@ -469,7 +478,7 @@ function buildFrame(world,root,pinion,light,i,omega,bottom,fine) {
   }
   if([1,4,5,6].includes(i))millHouse(b,i,fine);
   const animate=pumping?pump(i,bottom,root,pinion,b,light,fine):null;
-  const mesh=b.mesh(light.solid);
+  const mesh=b.channelMesh(light);
   mesh.name='水輪臺座 '+(i+1);
   mesh.position.copy(root.position);mesh.quaternion.copy(root.quaternion);mesh.scale.copy(root.scale);
   world.add(mesh);

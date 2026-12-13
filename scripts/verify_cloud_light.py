@@ -14,10 +14,37 @@ CROSSINGS = """async () => {
  const {THREE:T}=await import('./engine/three.js');
  const {flight}=await import('./videos/010-cloud-city/flight.js');
  const {light}=window.valley, sun=light.sun;
- // 載入貼圖被略過時，畫面仍能用預設晴空顯示。複驗時必須真的用到烘焙的四組資料。
+ // 載入貼圖被略過時，畫面仍能用預設晴空顯示。複驗時必須真的用到烘焙的五組資料。
  const sky=light.sky.material;
- if(!light.defines.SKY_FIELD||!light.defines.CLOUD_SHADE||!sky.defines.CLOUD_DECK||!light.defines.POLISH) {
-   throw Error('檢查 skylight、sunfall、cloudband、reflections 是否實際載入');
+ if(!light.defines.SKY_FIELD||!light.defines.SKY_SIDES||!light.defines.CLOUD_SHADE||!sky.defines.CLOUD_DECK||!light.defines.POLISH) {
+   throw Error('檢查 skylight、lateral、sunfall、cloudband、reflections 是否實際載入');
+ }
+ // 逐格解碼燈籠索引。校對每個位址都指到實際的燈，並核查兩盞主拱吊燈。
+ const {lamps,uniforms}=light;
+ const table=uniforms.byCell.value.image.data,points=uniforms.byLamp.value.image.data;
+ if(lamps.count<1||lamps.lights.length!==4*lamps.count||!lamps.lights.every(Number.isFinite))
+   throw Error('缺少燈籠的座標與尺寸');
+ const bulbs=new Set();
+ for(let i=0;i<lamps.count;i++)bulbs.add(lamps.lights.subarray(4*i,4*i+4).join());
+ if(bulbs.size!==lamps.count)throw Error('燈籠重疊');
+ let count=0,peak=0;
+ for(let j=0;j<table.length;j+=4){
+   const n=table[j+3];
+   if(!n)continue;
+   const first=table[j]+256*table[j+1]+65536*table[j+2];
+   for(let k=first;k<first+n;k++){
+     if(!bulbs.has(points.subarray(4*k,4*k+4).join()))throw Error('燈籠位址異常');
+   }
+   count+=n;
+   peak=Math.max(peak,n);
+ }
+ if(count!==lamps.entries||peak!==lamps.peak)throw Error('燈籠索引數量異常');
+ const {viaduct}=await import('./videos/010-cloud-city/layout.js');
+ for(const sign of [-1,1]){
+   const x=viaduct.x+sign*33.4,z=viaduct.z+18.32;
+   const found=lamps.lights.some((u,j)=>j%4===0&&Math.abs(u-x)<.01&&
+     Math.abs(lamps.lights[j+2]-z)<.01&&lamps.lights[j+3]>2.6);
+   if(!found)throw Error('主拱吊燈未發光 '+x);
  }
  // 模型保有未烘焙時的退路。正式版本逐一核對正反面的短、長距離遮光。
  const seen=new Set();
@@ -116,6 +143,8 @@ async def inspect(args):
         setup = SETUP.replace('window.dispose=', 'window.valley=session.state;window.dispose=')
         await page.evaluate(setup, dict(meta=meta,width=args.width,board=False,mode='',sampleGrid=args.sample_grid))
         cuts=await page.evaluate(CROSSINGS)
+        count,peak=await page.evaluate('() => [valley.light.lamps.count,valley.light.lamps.peak]')
+        print(f'固定燈具 {count} 盞，每一格空間索引最多 {peak} 盞',flush=True)
         print(f'近景陰影共有 {len(cuts)} 次換區',flush=True)
         if not cuts:
             raise ValueError('航線沒有跨越陰影換區界線')

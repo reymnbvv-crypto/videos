@@ -193,9 +193,9 @@ async def verify(gl):
         wheels = await page.evaluate((REPO_ROOT/'scripts/rotor_clearance.js').read_text())
         lanes = await page.evaluate((REPO_ROOT/'scripts/dock_clearance.js').read_text())
         streams = await page.evaluate("""async () => {
-            const {drainCheck}=await import('./scripts/spillway_clearance.js');
-            const {world,grove}=window.valley;
-            return drainCheck([world,grove.trees]);
+            const {drainCheck,channelCheck}=await import('./scripts/spillway_clearance.js');
+            const {world,grove,water}=window.valley;
+            return {...drainCheck([world,grove.trees]),...channelCheck(world,water.pours)};
         }""")
         barges = await page.evaluate("""async () => {
             const {riverCheck,obstacles}=await import('./scripts/river_clearance.js');
@@ -215,6 +215,8 @@ async def verify(gl):
             continue
         print(row['shot'], f"{row['metres']:.2f} m 在 {row['when']:.3f} s",
               row['part'], [round(a, 2) for a in row['at']])
+    print(f"{streams['boxes']} 段明渠，{streams['mouths']} 道出口與瀑布方向及流速相合，"
+          f"閘口和水輪槽與落水起點最大相距 {streams['gap']:.3f} m")
     if any(streams['hits']) or streams['distance'] < 3:
         raise ValueError(f"檢查溢洪道 {streams}")
     print(f"{len(streams['hits'])} 處溢洪道主水流無交集，距鏡頭最近 "

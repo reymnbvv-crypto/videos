@@ -1,6 +1,6 @@
 {
   "id": "010-cloud-city",
-  "moduleVersion": "11a2655e4e88",
+  "moduleVersion": "82c28db78a79",
   "title": "雲山巨城",
   "stills": {"title": "4K 航拍圖錄", "version": "35e8ff87c295"},
   "subtitle": "飛過松林與瀑布，山的另一面藏著一座靠水力運轉的城。",
@@ -41,7 +41,11 @@
       },
       "skylight": {
         "src": "media/skylight.webp",
-        "caption": "雲山巨城的天光遮蔽與一次山壁反射，按三維座標取樣。"
+        "caption": "山谷上方和四周的平均天光，以及受日照的山壁、街屋和橋面反射的光。"
+      },
+      "lateral": {
+        "src": "media/lateral.webp",
+        "caption": "山谷四面的天光差值，讓向著谷口與背靠石壁的街屋有不同的受光。"
       }
     }
   },

@@ -1,11 +1,11 @@
 // 峰後三處舊觀。上層以泉水養林，下層仍有緩慢轉動的銅環和垂錘。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG, smoothstep } from '../../engine/core.js';
-import { isles, spring } from './layout.js?v=11a2655e4e88';
-import { Shop, colors as C, roof, pavilion, pagoda, pinnacle, rail, lantern } from './architecture.js?v=11a2655e4e88';
-import { meridian, ledge } from './meridian.js?v=11a2655e4e88';
-import { fbm } from './erosion.js?v=11a2655e4e88';
-import { Block, value } from './masonry.js?v=11a2655e4e88';
+import { isles, spring } from './layout.js?v=82c28db78a79';
+import { Shop, colors as C, roof, pavilion, pagoda, pinnacle, rail, lantern } from './architecture.js?v=82c28db78a79';
+import { meridian, ledge } from './meridian.js?v=82c28db78a79';
+import { fbm } from './erosion.js?v=82c28db78a79';
+import { Block, value } from './masonry.js?v=82c28db78a79';
 
 const tau=2*Math.PI, {sin,cos}=Math;
 const jade=0x296962,verdigris=0x4a8f7d,ochre=0xa96e34;
@@ -99,7 +99,7 @@ function stoneLanding(b,width,depth){
 }
 
 function spillway(b,i){
-  const [x,y,z,w,a]=spring(i);
+  const [x,y,z,w,a,speed]=spring(i);
   b.place(x,y,z,a,()=>{
     const width=w*1.74,depth=w*1.12+5;
     b.place(0,5.81,-depth*.46,0,()=>{
@@ -112,7 +112,8 @@ function spillway(b,i){
       }
     });
     b.block(3,0,-.24,depth*.128,w*1.27,5.73,.932,C.soot);
-    b.block(9,0,.242,depth*.126,w*1.03,.271,1.74,0x5ba19c);
+    b.channel(0,depth*.126,w*1.03,1.74,0,speed,
+      ()=>b.block(9,0,.242,depth*.126,w*1.03,.271,1.74,0x5ba19c),0,a);
     for(const side of [-1,1]){
       b.block(7,side*w*.643,.6,depth*.175,w*.23,8.6,3.45,C.plinth);
       b.block(2,side*w*.643,2.49,depth*.21,w*.257,1.151,3.13,C.brass);
@@ -296,7 +297,7 @@ export function sanctuaries(city,world,light,fine){
     drives.push(bearings(b,light,i,rings,fine));
     if(i===0)drives.push(meridian(b,light,rings,fine));
     if(i===1)ropeway(b);
-    const mesh=b.mesh(light.solid);mesh.name='山巔道觀 '+(i+1);city.add(mesh);
+    const mesh=b.channelMesh(light);mesh.name='山巔道觀 '+(i+1);city.add(mesh);
   }
   return {parcels,trees,rings,update(t){for(const step of drives)step(t);}};
 }

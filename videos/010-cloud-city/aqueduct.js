@@ -1,11 +1,11 @@
 // 天河渡槽。兩側石拱承重，內弧另有木楔、箍條與銅管。中間的拱口就是航線穿越的位置。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { viaduct, tide } from './layout.js?v=11a2655e4e88';
-import { Shop, colors as C, roof, lantern, pavilion, rail, pinnacle } from './architecture.js?v=11a2655e4e88';
-import { value } from './masonry.js?v=11a2655e4e88';
-import { worker } from './trade.js?v=11a2655e4e88';
-import { air } from './daylight.js?v=11a2655e4e88';
+import { viaduct, tide } from './layout.js?v=82c28db78a79';
+import { Shop, colors as C, roof, lantern, pavilion, rail, pinnacle } from './architecture.js?v=82c28db78a79';
+import { value } from './masonry.js?v=82c28db78a79';
+import { worker } from './trade.js?v=82c28db78a79';
+import { air } from './daylight.js?v=82c28db78a79';
 
 const pi=Math.PI,tau=pi*2;
 const {span,cap,rise,base}=viaduct;
@@ -84,6 +84,7 @@ function soffit(b,x,y,z,angle){
     for(const t of [-1,1])b.beamOf(3,[s*.891,-.309,t*.866],[s*.788,-1.108,t*.792],.146,C.iron);
   }
   const c=Math.cos(angle),s=Math.sin(angle);
+  b.wick(x+1.065*s,y-1.065*c,z,1.11);
   for(let j=start;j<b.xyz.length;j+=3){
     const u=b.xyz[j],v=b.xyz[j+1];
     b.xyz[j]=x+u*c-v*s;b.xyz[j+1]=y+u*s+v*c;b.xyz[j+2]+=z;
@@ -148,6 +149,7 @@ function pier(b,x,central,fine) {
           if(j===0||j===2) {
             b.block(1,0,y+1.06,outer,6.38,1.01,2.36,C.red);
             b.block(1,0,y+3.37,outer-.28,5.93,4.08,1.64,C.soot);
+            b.wick(0,y+3.94,outer+1.041,1.52);
             b.block(5,0,y+3.94,outer+.59,4.28,1.43,.61,0xff8e34);
             for(let i=-2;i<=2;i++)b.block(1,i*1.07,y+3.44,outer+.83,.217,4.78,.32,C.red);
             roof(b,0,y+5.35,outer-.38,9.83,6.36,3.08,C.tile,1,.52);
@@ -189,6 +191,7 @@ function pier(b,x,central,fine) {
         b.block(3,0,23.11,2.97,.12,3.54,.095,C.iron);
         for(const k of [-1,1]){
           const u=2.31*k;
+          b.wick(u,23.55,3.013,1.04);
           b.block(5,u,23.55,2.82,1.93,1.31,.126,0xb6541a);
           for(let n=-2;n<=2;n++)b.block(1,u+.456*n,23.53,2.99,.156,2.03,.159,C.cypress);
           for(let j=0;j<3;j++)b.block(1,u,22.79+.692*j,2.99,2.372,.122,.172,C.red);
@@ -439,7 +442,9 @@ function gnomon(b,x,y,z,q){
 
 function channel(b,x,q) {
   b.block(7,x,cap-1.96,0,span,4.08,32.3,C.stone);
-  b.block(9,x,cap+1.9,0,span,.21,15.78,0x668688);
+  // 沿同一條渠計算距離。五座拱口交界處，側流及水紋的相位連續。
+  b.channel(x,0,15.78,span,Math.PI*.5,3.66,
+    ()=>b.block(9,x,cap+1.9,0,span,.21,15.78,0x668688),50+viaduct.x+2*span-x);
   for(const s of [-1,1]){
     b.block(7,x,cap+1.04,s*8,span,3.17,1.43,C.plinth);
     b.block(2,x,cap+2.74,s*8,span,.3,1.68,C.copper);
@@ -505,10 +510,33 @@ function gate(b,x,main,fine) {
   b.place(x,cap+11.22,0,0,()=>{
     b.block(1,0,0,0,19.74,2.13,39.8,C.red);
     b.block(2,0,1.04,0,20.24,.37,40.36,C.bronze);
-    b.place(0,0,0,pi/2,()=>{
-      pavilion(b,1.14,35.91,16.23,9.11*scale,q,C.scarlet,C.chalk);
-      roof(b,0,8.91*scale,0,40.61,22.73,6.26*scale,C.turquoise,q,.61);
-    });
+    if(x===viaduct.x-1.5*span){
+      // 第五輪向渡槽取水。北半為值房，南半改設平臺，雙管得以穿過樓板。
+      b.place(0,.93,-11.25,0,()=>{
+        pavilion(b,0,16.21,15.82,6.36,1,C.red,C.oiled);
+        roof(b,0,6.33,0,21.62,19.36,5.67,C.tile,1,.29,C.copper);
+      });
+      b.block(7,-1.79,4.18,10.11,20.15,6.08,16.8,C.stone);
+      b.block(1,-1.86,7.63,11.87,25.38,1.49,21.48,C.cypress);
+      b.block(2,-1.86,8.43,11.87,25.71,.45,21.79,C.bronze);
+      b.block(11,-1.71,4.29,18.54,15.96,5.37,.81,C.oiled);
+      for(const s of [-1,1]){
+        const u=-2.33+s*7.15;
+        b.block(3,u,10.89,12.61,1.44,5.05,14.39,C.iron);
+        b.block(1,u,12.72,13.62,2.09,1.54,18.34,C.red);
+        b.block(2,u,11.26,18.49,2.14,.62,1.57,C.brass);
+        b.beamOf(1,[u,1.19,14.73],[u,7.13,21.18],1.19,C.cedar);
+        b.beamOf(1,[u,2.14,10.73],[u+4.22*s,7.08,10.73],1.21,C.scarlet);
+        b.block(1,u,4.23,18.86,1.17,6.42,1.48,C.scarlet);
+        lantern(b,u*.71,5.64,19.47,1.64);
+      }
+      rail(b,-1.86,8.59,22.28,24.94,1.28);
+    }else{
+      b.place(0,0,0,pi/2,()=>{
+        pavilion(b,1.14,35.91,16.23,9.11*scale,q,C.scarlet,C.chalk);
+        roof(b,0,8.91*scale,0,40.61,22.73,6.26*scale,C.turquoise,q,.61);
+      });
+    }
     if(main) {
       pavilion(b,12.4,14.11,11.64,7.28,2,C.red,C.chalk,true);
       roof(b,0,18.91,0,21.84,18.81,6.89,C.tile,q,.26,C.brass);
@@ -560,6 +588,7 @@ function chains(b,side){
     },C.iron,false,true);
   }
   // 鏤空燈籠的攢尖頂、壓條與銅質垂飾。
+  b.wick(x,h-1.15,z,2.76);
   b.column(3,x,h,z,[[2.38,.16],[1.71,.55],[1.25,1.06],[.61,2.11],[.32,3.6]],16,C.iron);
   b.column(2,x,h,z,[[1.69,-.28],[2.22,-.11],[2.39,.12],[2.37,.24]],16,C.brass);
   b.column(2,x,h,z,[[.64,1.94],[.98,2.1],[.91,2.44],[.48,2.58]],12,C.brass);
@@ -713,7 +742,7 @@ export function aqueduct(world,light,fine) {
     gate(b,x-span*.5,main,fine);
     if(i===2)pier(b,x+span*.5,false,fine);
     if(i===0)for(const s of [-1,1])chains(b,s);
-    const mesh=b.mesh(light.solid);mesh.name='拱口 '+i;bridge.add(mesh);
+    const mesh=b.channelMesh(light);mesh.name='拱口 '+i;bridge.add(mesh);
   }
   return bridge;
 }

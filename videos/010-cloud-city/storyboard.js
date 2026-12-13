@@ -1,9 +1,9 @@
 // 比例分鏡也用實際的透視相機。刻意省略細部，先讀輪廓、遠近、遮擋與飛行方向。
 import { THREE as T, createThreeLayer } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { Block, value } from './masonry.js?v=11a2655e4e88';
-import { pilot } from './flight.js?v=11a2655e4e88';
-import { ridges, wards, mills, lift, cageHeight, viaduct, isles, fleet, voyage, tide, cataracts } from './layout.js?v=11a2655e4e88';
+import { Block, value } from './masonry.js?v=82c28db78a79';
+import { pilot } from './flight.js?v=82c28db78a79';
+import { ridges, wards, mills, lift, cageHeight, viaduct, isles, fleet, voyage, tide, cataracts } from './layout.js?v=82c28db78a79';
 
 const red=0xca5832, ink=0x21404a, copper=0xc3945e, stone=0x977e6b;
 const tau=Math.PI*2;

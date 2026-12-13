@@ -1,8 +1,8 @@
 // 從水源到浪花的同一拋物線。v 是水離開邊緣後經過的秒數比例，等時條紋會隨落差加速。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { air } from './daylight.js?v=11a2655e4e88';
-import { tide, current, mills, isles, spring, cataracts } from './layout.js?v=11a2655e4e88';
+import { air } from './daylight.js?v=82c28db78a79';
+import { tide, current, mills, millFlow, isles, spring, cataracts } from './layout.js?v=82c28db78a79';
 
 // 不透明幾何先在主緩衝區寫入 1。透明層各自將剩餘能看見牆面的比例乘到 A。
 // 這樣最後的接觸陰影才不會隔著厚實的水簾勾出背後的窗戶和欄杆。
@@ -872,7 +872,7 @@ export function river(env,scene,light,fine) {
     // 水從高處的木槽配送，落下擊中朝下運動的輪緣。
     const offset=-r*.56*side;
     const px=x+offset*Math.cos(a),pz=z-offset*Math.sin(a);
-    pour(px,y+r*1.036,pz,.18*r,a-side*Math.PI/2,Math.sqrt(r)*.713,1.9,y+r*.636,3);
+    pour(px,y+r*1.036,pz,.18*r,a-side*Math.PI/2,millFlow(r),1.9,y+r*.636,3);
     wetWheel(all,light,fine,data,i,rnd);
     const lip=-side*r*.711,free=a+side*Math.PI*.5;
     pour(x+lip*Math.cos(a),y-r*.67,z-lip*Math.sin(a),.208*r,free,4.76,8.97,tide,2);

@@ -1,10 +1,10 @@
 // 預覽沿用同一個 WebGL context。航跡、取景框和速度圖都讀取正片的絕對時間。
 import { THREE as T, disposeObject3D } from '../../engine/three.js';
-import { flight, length, pilot } from './flight.js?v=11a2655e4e88';
-import { tide, ridges, mills, viaduct, wards, voyage, isles } from './layout.js?v=11a2655e4e88';
-import { capitals } from './highlands.js?v=11a2655e4e88';
-import { chapters } from './shots.js?v=11a2655e4e88';
-import { makeBoard } from './storyboard.js?v=11a2655e4e88';
+import { flight, length, pilot } from './flight.js?v=82c28db78a79';
+import { tide, ridges, mills, viaduct, wards, voyage, isles } from './layout.js?v=82c28db78a79';
+import { capitals } from './highlands.js?v=82c28db78a79';
+import { chapters } from './shots.js?v=82c28db78a79';
+import { makeBoard } from './storyboard.js?v=82c28db78a79';
 
 export const study={
   modes:{film:'成片',board:'分鏡',split:'左右比對',wire:'線框',clay:'素模',camera:'航線與速度'},
@@ -269,7 +269,7 @@ export function showStudy(ctx,t,env,stage,paint) {
       for(const part of parts)if(part.visible){part.visible=false;gone.push(part);}
     }
   };
-  const {clay,lightOn,mistOn}=light.uniforms;
+  const {clay,lightOn,mistOn,lampStrength}=light.uniforms;
   try{
     omit('town',town.city,town.clock.moving,stage.islands.rings,stage.line.moving);
     omit('wheels',mills.wheels);
@@ -280,6 +280,7 @@ export function showStudy(ctx,t,env,stage,paint) {
     omit('sky',light.sky);
     clay.value=mode==='clay'?1:0;
     lightOn.value=hidden.shadows?0:1;
+    lampStrength.value=hidden.town?0:1;
     mistOn.value=hidden.mist?0:1;
     if(mode==='camera')return diagram(ctx,t,stage,orbit,paint);
     if(wire){
@@ -290,6 +291,6 @@ export function showStudy(ctx,t,env,stage,paint) {
     if(mode==='split')splitView(ctx,1920*T.MathUtils.clamp(split,0,1),board(),t);
   }finally{
     for(const part of gone)part.visible=true;
-    clay.value=0;lightOn.value=mistOn.value=1;
+    clay.value=0;lightOn.value=mistOn.value=lampStrength.value=1;
   }
 }

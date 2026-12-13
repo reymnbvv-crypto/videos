@@ -118,3 +118,54 @@ export function drainCheck(root,sources=sluices){
   }
   return {hits:spouts.map(e=>e.stats),distance,time,index};
 }
+
+// 明渠幾何和瀑布由不同程式生成。在世界座標檢查渠寬、流向、流速和出水點。
+export function channelCheck(world,pours){
+  const position=new T.Vector3(),axis=new T.Vector3(),centre=new T.Vector3();
+  let boxes=0,gap=0,mouths=0;
+  const matched=new Set();
+  world.traverseVisible(mesh=>{
+    if(!mesh.isMesh||!mesh.material.defines?.CANAL)return;
+    const {position:points,kind,stream}=mesh.geometry.attributes;
+    if(stream?.itemSize!==4||stream.count!==points.count)throw Error('明渠資料不完整 '+mesh.name);
+    const scale=mesh.matrixWorld.getMaxScaleOnAxis();
+    const spans=new Map();
+    for(let i=0;i<kind.count;i++){
+      if(kind.getX(i)!==9)continue;
+      const u=stream.getX(i),d=stream.getY(i),v=stream.getZ(i),a=stream.getW(i);
+      if(!(Math.abs(Math.abs(u)-1)<.00001&&d<.0001&&v>0&&Number.isFinite(a)))
+        throw Error('明渠寬度或水流方向異常 '+mesh.name);
+      if(!spans.has(a))spans.set(a,[]);
+      spans.get(a).push({i,u,d,v,a});
+    }
+    for(const [a,pointsOnBox] of spans){
+      if(pointsOnBox.length!==24)throw Error('請逐段檢查明渠 '+mesh.name);
+      boxes++;
+      const edge=Math.max(...pointsOnBox.map(p=>p.d));
+      if(edge<-.31)continue;
+      axis.set(Math.sin(a),0,Math.cos(a)).transformDirection(mesh.matrixWorld);
+      centre.set(0,0,0);
+      let count=0;
+      for(const {i,d} of pointsOnBox)if(Math.abs(d-edge)<.01){
+        centre.add(position.fromBufferAttribute(points,i).applyMatrix4(mesh.matrixWorld));
+        count++;
+      }
+      centre.divideScalar(count).addScaledVector(axis,-scale*edge);
+      const candidate=pours.map(s=>{
+        // 浮島的泉水先穿過龍口的短槽，再沿同一方位離開。
+        const error=Math.hypot(centre.x-s.x,centre.y-s.y,centre.z-s.z);
+        const alignment=axis.x*Math.sin(s.a)+axis.z*Math.cos(s.a);
+        return {s,error,alignment};
+      }).sort((a,b)=>a.error-b.error)[0];
+      const {s,error,alignment}=candidate;
+      if(!(alignment>.99999&&Math.abs(s.speed-pointsOnBox[0].v)<.0001&&error<(s.wild?4.81:.24)))
+        throw Error(mesh.name+' 水紋與瀑口不符 '+JSON.stringify(candidate));
+      if(matched.has(s))throw Error('重複出水口 '+mesh.name);
+      matched.add(s);
+      if(!s.wild)gap=Math.max(gap,error);
+      mouths++;
+    }
+  });
+  if(mouths!==sluices.length+mills.length+3||boxes!==33)throw Error('缺少明渠或瀑口 '+boxes+' / '+mouths);
+  return {boxes,mouths,gap};
+}

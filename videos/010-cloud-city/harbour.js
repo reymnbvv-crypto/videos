@@ -1,9 +1,9 @@
 // 向上運貨，向下配重。上游輪機沿山壁帶動兩部絞索，底層面向渡槽，頂層通往艇庫。
 import { THREE as T } from '../../engine/three.js';
-import { crate, worker, pennants, signalman, porters } from './trade.js?v=11a2655e4e88';
-import { Shop, colors as C, lantern, rail, pavilion, roof, pinnacle } from './architecture.js?v=11a2655e4e88';
-import { dial } from './aqueduct.js?v=11a2655e4e88';
-import { lift, cageHeight, tide } from './layout.js?v=11a2655e4e88';
+import { crate, worker, pennants, signalman, porters } from './trade.js?v=82c28db78a79';
+import { Shop, colors as C, lantern, rail, pavilion, roof, pinnacle } from './architecture.js?v=82c28db78a79';
+import { dial } from './aqueduct.js?v=82c28db78a79';
+import { lift, cageHeight, tide } from './layout.js?v=82c28db78a79';
 import { createPRNG } from '../../engine/core.js';
 
 const sides=[-1,1], pi=Math.PI;
@@ -394,6 +394,7 @@ function derrick(b,q,h,reach,active){
     b.block(2,-reach,h-.51,0,2.258,1.66,3.641,C.bronze);
     b.block(3,-reach,h-2.84,0,1.81,2.931,1.517,C.iron);
   }
+  b.wick(0,h+26.24,0,1.16);
   b.block(5,0,h+26.24,0,1.28,1.441,1.92,0xff6225);
   b.place(-6.17,10,0,pi*.5,()=>{
     b.block(1,0,-1,0,11.43,2.444,13.981,C.cypress);

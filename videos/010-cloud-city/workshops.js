@@ -1,8 +1,8 @@
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { Shop, colors as C, lantern, roof, rail, pinnacle } from './architecture.js?v=11a2655e4e88';
-import { wards, tide, release, sluices } from './layout.js?v=11a2655e4e88';
-import { value } from './masonry.js?v=11a2655e4e88';
+import { Shop, colors as C, lantern, roof, rail, pinnacle, intake } from './architecture.js?v=82c28db78a79';
+import { wards, tide, release, sluices } from './layout.js?v=82c28db78a79';
+import { value } from './masonry.js?v=82c28db78a79';
 
 const tau=2*Math.PI;
 
@@ -135,7 +135,8 @@ function span(b,start,end,kind) {
   b.place(x,y,z,a,()=>{
     b.beamOf(1,deck(0),deck(1),2,C.cedar,2*w);
     if(kind===2){
-      b.beamOf(9,deck(0,1.24),deck(1,1.24),.2,0x6caba0,1.57*w);
+      b.channel(.5*L,0,1.57*w,L,Math.PI*.5,2.42,
+        ()=>b.beamOf(9,deck(0,1.24),deck(1,1.24),.2,0x6caba0,1.57*w),50,a);
     }
     // 端跨也有落到底座的橋臺。開放側看過去時不讓拱腳或懸索塔浮在水面上。
     for(const u of [0,1]){
@@ -204,7 +205,8 @@ function headgate(b,w,h,depth,fine) {
   const edge=y=>-6-6.5*y/h;
   b.block(7,0,-h*.5,-18,w+21,h,37,C.stone,w+11,24);
   b.block(1,0,-4,-.5*depth,w+4,8,depth,C.red);
-  b.block(9,0,.06,-.5*depth,w,.21,depth,0x54999d);
+  b.channel(0,-.5*depth,w,depth,0,release.speed,
+    ()=>b.block(9,0,.06,-.5*depth,w,.21,depth,0x54999d));
   const steps=Math.round((depth-21)/14),unit=(depth-21)/steps;
   const span=w+8;
   for(let j=0;j<steps;j++){
@@ -277,13 +279,14 @@ export function skyroads(world,water,light) {
   world.add(group);
   for(const [i,[start,end,type]] of spans.entries()){
     const b=new Shop();span(b,start,end,type);
-    const mesh=b.mesh(light.solid);mesh.name='廊橋 '+i;
+    const mesh=b.channelMesh(light);mesh.name='廊橋 '+i;
     group.add(mesh);
   }
   for(const [i,[x,y,z,a,w,depth]] of sluices.entries()) {
     const b=new Shop();
-    headgate(b,w,y-tide+4,depth,i===1);
-    const mesh=b.mesh(light.solid);mesh.position.set(x,y,z);mesh.rotation.y=a;
+    headgate(b,w,y-tide+4,depth,i===1||i===4);
+    if(i===4)b.place(0,0,-depth,0,()=>intake(b,w,61,true));
+    const mesh=b.channelMesh(light);mesh.position.set(x,y,z);mesh.rotation.y=a;
     mesh.name='溢洪道 '+(i+1);group.add(mesh);
     water.pour(x,y,z,w,a,release.speed,release.down,tide,2,0,1);
   }

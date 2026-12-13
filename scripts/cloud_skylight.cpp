@@ -100,11 +100,11 @@ void distances(){
 }
 
 struct Ray {
-    float up;
+    float east,up,south;
     Offset samples[longest];
     explicit Ray(const vec &dir){
         const float step=1/max(std::abs(dir[0]),max(std::abs(dir[1]),std::abs(dir[2])));
-        up=dir[1];
+        east=dir[0];up=dir[1];south=dir[2];
         for(int i=0;i<longest;i++){
             const auto snap=[&](int axis){return std::int16_t(std::round(dir[axis]*i*step));};
             samples[i]={snap(0),snap(1),snap(2)};
@@ -167,8 +167,8 @@ void gather(int dirs,const std::filesystem::path &out){
             angles[k].emplace_back(vec{float(r*std::cos(phi)),float(h),float(r*std::sin(phi))});
         }
     }
-    static_assert(sizeof(std::array<byte,3>)==3);
-    std::vector<std::array<byte,3>> probes(W*H*D);
+    static_assert(sizeof(std::array<byte,6>)==6);
+    std::vector<std::array<byte,6>> probes(W*H*D);
     constexpr int mx=(X-W*4)/2,my=0,mz=4*64;
     // 格點中心。範圍為東西 −768…768、高度 −64…704、南北 −2432…640 公尺。
     static_assert(W*4+2*mx==X);
@@ -181,23 +181,29 @@ void gather(int dirs,const std::filesystem::path &out){
             const int xx=x*4+mx+2,yy=y*4+my+2;
             const int index=x+W*(y+H*z);
             const auto &rays=angles[hash(index*1719u)%4];
-            float open=0,sky=0,warm=0;
+            float sky=0,warm=0,east=0,south=0,xSide=0,zSide=0;
             for(const auto &a:rays){
                 const int reflected=a.cast(xx,yy,zz);
                 if(!reflected){
                     if(a.up>0){
-                        open+=1;
                         sky+=a.up;
+                        east+=a.east;south+=a.south;
+                        xSide+=std::abs(a.east);zSide+=std::abs(a.south);
                     }
                 }else if(reflected>1)warm+=reflected-1;
             }
             const auto code=[](float v){return byte(std::clamp(std::round(v*255.f),.0f,255.f));};
-            probes[index]={code(2*open/dirs),code(4*sky/dirs),code(std::sqrt(warm/(255.f*dirs)*9.f))};
+            // 朝上、東、西、南、北五面的餘弦加權天光。側向的未遮蔽半天球積分為 π/2。
+            // 儲存四側的平均量和三個差值，水平全開放、全閉合時第二張貼圖均為中灰。
+            const float scale=4.f/dirs;
+            probes[index]={code(.5f*(xSide+zSide)*scale),code(sky*scale),
+                code(std::sqrt(warm/(255.f*dirs)*9.f)),
+                code(.5f+east*scale),code(.5f+south*scale),code(.5f+(xSide-zSide)*scale)};
         }
         if(z%32==0)std::cout<<"切片 "<<z<<"/"<<D<<" 用時 "<<omp_get_wtime()-startTime<<std::endl;
     }
     std::ofstream stream(out,std::ios::binary);
-    stream.write(reinterpret_cast<const char*>(probes.data()),probes.size()*3);
+    stream.write(reinterpret_cast<const char*>(probes.data()),probes.size()*sizeof(probes.front()));
     if(!stream)throw std::runtime_error("光場寫入未完成");
 }
 

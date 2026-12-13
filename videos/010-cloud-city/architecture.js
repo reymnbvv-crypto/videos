@@ -1,6 +1,6 @@
 // 建築採公尺制。屋面沿歇山脊向四面放樣，底下另設瓦當、挑檐、柱列與廊道。
 import { THREE as T } from '../../engine/three.js';
-import { Block, value } from './masonry.js?v=11a2655e4e88';
+import { Block, value } from './masonry.js?v=82c28db78a79';
 import { createPRNG } from '../../engine/core.js';
 
 const pi=Math.PI;
@@ -15,7 +15,7 @@ const mix=(a,b,t)=>a+t*(b-a);
 export class Shop extends Block {
   // 讓相互依附的屋簷、門窗、挑梁共用同個局部座標系。
   place(x,y,z,a,fn) {
-    const start=this.xyz.length;
+    const start=this.xyz.length,first=this.wicks?.length||0;
     const s=Math.sin(a),c=Math.cos(a);
     fn(this);
     for(let k=start;k<this.xyz.length;k+=3){
@@ -24,6 +24,37 @@ export class Shop extends Block {
       this.xyz[k+1]+=y;
       this.xyz[k+2]=z-u*s+v*c;
     }
+    for(let k=first;k<(this.wicks?.length||0);k++){
+      const [u,h,v,r]=this.wicks[k];
+      this.wicks[k]=[x+u*c+v*s,y+h,z-u*s+v*c,r];
+    }
+  }
+  wick(x,y,z,k) {
+    (this.wicks??=[]).push([x,y,z,k]);
+  }
+  mesh(material){
+    const mesh=super.mesh(material);
+    if(this.wicks)mesh.geometry.userData.wicks=this.wicks;
+    return mesh;
+  }
+  // 渠面和支架仍用原來的批次。另存橫斷面位置、離下游端口的距離、流速、流向。
+  // 改變槽身方向時沿用構件的局部座標，水紋才會順著槽壁移動。
+  channel(x,z,w,d,angle,speed,emit,remaining=0,yaw=0) {
+    const first=this.mat.length,s=Math.sin(angle),c=Math.cos(angle);
+    emit();
+    const stream=this.stream??=[];
+    for(let i=first;i<this.mat.length;i++){
+      const dx=this.xyz[i*3]-x,dz=this.xyz[i*3+2]-z;
+      stream.push([i,2*(dx*c-dz*s)/w,dx*s+dz*c-d*.5-remaining,speed,angle+yaw]);
+    }
+  }
+  channelMesh(light) {
+    if(!this.stream)return this.mesh(light.solid);
+    const mesh=this.mesh(light.canal);
+    const stream=new T.BufferAttribute(new Float32Array(4*this.mat.length),4);
+    for(const [i,s,t,v,a] of this.stream)stream.setXYZW(i,s,t,v,a);
+    mesh.geometry.setAttribute('stream',stream);
+    return mesh;
   }
   beamOf(m,p,q,w,c,d=w) {this.mode=m;this.beam(p,q,w,d,c);}
   block(m,x,y,z,w,h,d,c,tw=w,td=d) {this.mode=m;this.box(x,y,z,w,h,d,c,0,tw,td);}
@@ -32,6 +63,7 @@ export class Shop extends Block {
 
 function point(a,b,t) {return [mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)];}
 export function lantern(b,x,y,z,k=1,framed=k>=1.8) {
+  b.wick(x,y,z,k);
   // 大燈的光透過薄紗，外面另有八條壓骨、上蓋和銅托。遠街小燈只保留外形。
   if(framed){
     const point=(a,r,h)=>[x+k*r*Math.sin(a),y+k*h,z+k*r*Math.cos(a)];
@@ -376,5 +408,67 @@ export function pagoda(b,x,y,z,height,n=5,q=1,variant=0) {
       h+=k;
     }
     pinnacle(b,0,h+.22*rise,0,height*.19,q);
+  });
+}
+
+// 導水線的上游立在調壓井上。背後的雙管通到集水室，前面的扇閘壓住水面。
+// x=0、z=0 是明渠的起點，正 Z 為出水方向，y=0 為水線。
+export function intake(b,width,depth,large=false) {
+  const span=width+5.12,d=large?20:11.6,zc=-d*.342,front=zc+d*.5;
+  const level=large?10.4:6.47;
+  const n=large?4:2,spacing=width/n;
+  const buttress=span*.414;
+  if(depth>15){
+    b.block(7,0,-(depth+4)*.5,zc,span*.957,depth-3.81,d*.91,C.stone,span*.736,d*.812);
+    for(let y=12;y<depth-3;y+=large?22:31){
+      const rate=(y-4)/(depth-4);
+      b.block(7,0,-y,zc,span*(.796+.224*rate),1.96,d*(.916+.098*rate),C.plinth);
+      b.block(2,0,-y+1.136,zc,span*(.799+.224*rate),.44,d*(.929+.098*rate),C.bronze);
+    }
+  }
+  b.block(3,0,-4.98,zc,span,5.36,d+1.21,C.iron);
+  b.block(1,0,-2.22,zc,span+1.43,1.83,d+1.94,C.red);
+  b.block(7,0,-.87,zc,span,1.39,d+1.36,C.plinth);
+  b.block(3,0,level*.328,-d*.384,width+1.64,level*.664,d*.69,C.soot);
+  for(let j=0;j<n;j++){
+    const x=spacing*(j+.5-.5*n),h=level*.47;
+    b.block(3,x,h*.45,.312,spacing-.74,h,1.07,C.iron);
+    for(let i=0;i<3;i++)b.block(2,x,1.14+i*.276*h,.926,spacing-.74,.229,.343,C.bronze);
+    b.block(1,x,level*.652,.36,spacing-.72,level*.346,1.62,C.red);
+    b.block(3,x,level*.668,1.386,.298,level*.477,.367,C.iron);
+    b.column(2,x,level*.82,1.394,[[.537,-.44],[.54,.372],[.293,.46]],10,C.copper);
+  }
+  for(let j=0;j<=n;j++){
+    const x=spacing*(j-.5*n);
+    b.block(7,x,level*.421,.27,1.28,level*.944,2.97,C.stone);
+    b.block(1,x,level*.477,1.823,.846,level*.952,1.074,C.red);
+    b.block(2,x,level*.442,1.879,1.193,.705,1.37,C.bronze);
+  }
+  for(const s of [-1,1]){
+    const x=buttress*s;
+    const r=large?2.22:1.36;
+    b.block(7,s*(width*.5+1),level*.37,zc,2.79,level*.781,d,C.plinth);
+    const px=s*span*.484;
+    b.column(2,px,0,zc,[[r,-depth],[r,level*.559],[.838*r,level*.654],[0,level*.658]],14,0x427069);
+    for(let j=0;j<depth;j+=14.68){
+      b.column(2,px,-j,zc,[[r*1.07,-.782],[1.28*r,-.6],[1.28*r,.19],[r,.27]],14,C.bronze);
+      b.block(3,x,-j-.23,zc,span*.181,.716,r*1.109,C.iron);
+    }
+    b.beamOf(1,[x,-13.47,zc],[x,-3.56,front+8.7],1.62,C.cedar);
+    b.block(1,x,-3.457,front+4.62,1.36,2.64,10.246,C.cedar);
+    b.beamOf(2,[px,level*.506,zc],[x-.165*span*s,level*.506,zc],r*1.69,C.bronze);
+    lantern(b,x,level*.806,front+1.932,large?2.3:1.3,large);
+  }
+  b.block(1,0,level-.664,zc,span+.54,1.62,d+.66,C.cypress);
+  b.block(2,0,level-.436,front+.478,span+1.22,.426,.573,C.copper);
+  b.place(0,level,zc,0,()=>{
+    const h=large?8.2:5.67;
+    pavilion(b,0,span-.7,d-.51,h,large?2:1,C.red,large?0xb28361:C.oiled);
+    roof(b,0,h,0,span+6.2,d+6,large?7.1:5.23,large?C.black:C.tile,large?2:1,.51,C.copper);
+    if(large){
+      pavilion(b,h+2,span*.427,d*.571,6.5,1,C.red,C.cloud,true);
+      roof(b,0,h+8.4,0,span*.632,d*.967,5.49,C.tile,2,.39,C.brass);
+      pinnacle(b,0,h+13.84,0,2.21);
+    }
   });
 }
