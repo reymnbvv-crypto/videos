@@ -13,6 +13,8 @@ CHECK = """async ()=>{
  const {scene,camera}=layer;
  const {quayCheck}=await import('./scripts/quay_clearance.js');
  const quay=quayCheck(window.valley);
+ const {sailCheck}=await import('./scripts/river_clearance.js');
+ const rig=sailCheck(light.moving);
  const groups=[],bounds=new WeakMap(),pt=new T.Vector3(),itemMatrix=new T.Matrix4();
  const matrix=new T.Matrix4(),inverse=new T.Matrix4(),local=new T.Vector3();
  const v=new T.Vector3(),triangle=new T.Triangle();
@@ -153,6 +155,7 @@ CHECK = """async ()=>{
    scene.updateMatrixWorld(true);
    inspectHull(t);
    quay.sample(frame);
+   rig.sample(frame);
    for(const person of crew)person.sample(t);
    banner();
    let pos=camera.position;
@@ -217,7 +220,7 @@ CHECK = """async ()=>{
      }
    }
  }
- return {table,checks,min,flags,habitat,margin,quay:quay.result(),groups:groups.length,signals:crew.map(c=>c.record)}
+ return {table,checks,min,flags,habitat,margin,quay:quay.result(),sails:rig.result(),groups:groups.length,signals:crew.map(c=>c.record)}
 }"""
 
 
@@ -235,8 +238,8 @@ async def verify(gl):
         }""")
         barges = await page.evaluate("""async () => {
             const {riverCheck,obstacles}=await import('./scripts/river_clearance.js');
-            const {world,grove,light,water}=window.valley;
-            return riverCheck(obstacles([world,grove.trees]),water.pours,light.moving);
+            const {world,grove,water}=window.valley;
+            return riverCheck(obstacles([world,grove.trees]),water.pours);
         }""")
         trams = await page.evaluate("""async () => {
             const {ropeCheck}=await import('./scripts/rope_clearance.js');
@@ -257,6 +260,12 @@ async def verify(gl):
         raise ValueError(f"檢查溢洪道 {streams}")
     print(f"{len(streams['hits'])} 處溢洪道主水流無交集，距鏡頭最近 "
           f"{streams['distance']:.2f} m 在 {streams['time']:.3f} s 第 {streams['index']} 閘")
+    sails = report['sails']
+    if (sails['panels'] != 48 or not .96 < sails['min'] <= 1 <= sails['max'] < 1.04 or
+            not .08 < sails['travel'] < .31 or not .01 < sails['speed'] < 1):
+        raise ValueError(f"請檢查魚骨帆的伸縮與風動 {sails}")
+    print(f"{sails['panels']} 幅帆布均固定在橫桁，邊長 {sails['min']:.2%} 至 {sails['max']:.2%}，"
+          f"標準船身局部最大偏移 {sails['travel']:.3f} m，最大速度 {sails['speed']:.3f} m/s")
     space = min(x['water'] for x in barges['checks'])
     if any(x['hits'] for x in barges['checks']) or space < 3 or barges['distance'] < 3:
         raise ValueError(f"檢查河船航道 {barges}")

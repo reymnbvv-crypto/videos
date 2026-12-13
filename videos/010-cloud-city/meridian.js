@@ -1,7 +1,7 @@
 // 第一座浮島後方的子午儀。赤銅表圈固定在山上，內圈托著日月兩顆球。
 // 本地零點在儀器中央，Z 軸穿過觀看面。它的進深和道觀、屋脊及島底的平環分開。
-import { Shop, colors as C, roof } from './architecture.js?v=56b5e6153531';
-import { isles } from './layout.js?v=56b5e6153531';
+import { Shop, colors as C, roof } from './architecture.js?v=cf48d3437245';
+import { isles } from './layout.js?v=cf48d3437245';
 
 const tau=2*Math.PI;
 const {sin,cos}=Math;

@@ -1,7 +1,7 @@
 // 以公尺為單位的清晨日照。所有不透明表面先留在線性空間計算，再加山谷散射與高光肩部。
 import { THREE as T } from '../../engine/three.js';
-import { collectLights,lamplight } from './lamplight.js?v=56b5e6153531';
-import { patina, bedrock } from './erosion.js?v=56b5e6153531';
+import { collectLights,lamplight } from './lamplight.js?v=cf48d3437245';
+import { patina, bedrock } from './erosion.js?v=cf48d3437245';
 
 export const air = /* glsl */`
 uniform sampler2D grain;
@@ -242,10 +242,16 @@ varying vec3 land;
 varying vec3 objP;
 varying vec3 objN;
 flat varying vec2 lot;
+#ifdef LUGSAIL
+  varying vec2 sailFold;
+#endif
 void main(){
   lot=vec2(0.);
   tint=color;
   id=kind;
+  #ifdef LUGSAIL
+    sailFold=uv;
+  #endif
   #ifdef CANAL
     float scale=length(modelMatrix[0].xyz);
     reach=vec3(stream.x,stream.y*scale,stream.z);
@@ -279,6 +285,9 @@ varying float id;
 varying vec3 objP;
 varying vec3 objN;
 flat varying vec2 lot;
+#ifdef LUGSAIL
+  varying vec2 sailFold;
+#endif
 #ifdef CANAL
   varying vec3 reach;
   varying vec2 course;
@@ -604,6 +613,40 @@ void main(){
       weather*=.66+.582*rain.r+.19*rain.a;
       rough=clamp(rough-.09+.22*(rain.r-.54),.206,.946);
       o*=.81+.292*dirt.r;
+    #endif
+    #ifdef LUGSAIL
+      // 日輪與縫線沿著未受力的布座標著色，讓圖案隨帆面彎曲。模糊寬度依當前像素大小決定。
+      vec2 co=sailFold;
+      vec2 d=(co-vec2(.5,.541))*vec2(1.,1.26);
+      float r=length(d);
+      float footprint=clamp(.527*length(fwidth(d)),.001,.29);
+      float amp=1.-smoothstep(.037,.122,footprint);
+      float ring=1.-smoothstep(.021-footprint,.021+footprint,abs(r-.187));
+      float disc=1.-smoothstep(.096-footprint,.096+footprint,r);
+      float radial=atan(d.y,d.x+.00001);
+      float spoke=smoothstep(.68,.925,cos(12.*radial))*
+        (1.-smoothstep(.283-footprint,.283+footprint,r))*smoothstep(.182,.208,r);
+      float rays=max(ring,max(disc,spoke*mix(.24,1.,amp)));
+      float edge=min(.5-abs(co.x-.5),(.5-abs(co.y-.5))*1.26);
+      float stripe=1.-smoothstep(.012-footprint,.012+footprint,abs(edge-.054));
+      float plain=smoothstep(.028-footprint,.028+footprint,edge);
+      vec3 stamp=col.g>.21?vec3(.67,.036,.009):vec3(1.18,.651,.215);
+      col=mix(vec3(.103,.013,.007),col,plain);
+      col=mix(col,stamp,max(stripe,rays));
+      vec4 flax=texture(grain,co*vec2(3.11,5.73));
+      vec4 canvas=texture(shale,co*vec2(6.,10.));
+      float line=fract(co.x*13.);
+      float seam=(1.-smoothstep(.003,.079,min(line,1.-line)))*amp;
+      float y=6.*co.y;
+      float arch=sin(3.141593*fract(y));
+      float slant=sin(86.*co.x+11.28*co.y+flax.a*3.64);
+      weather=.86+.31*(flax.r-.5)+.26*(canvas.b-.5)+.075*amp*slant;
+      weather*=.768+.321*arch+.172*seam;
+      vec3 along=normalize(cross(vec3(.0,1.,.0),n));
+      n=normalize(n+amp*along*(.136*slant-.072*seam)*arch);
+      // 晨光透過單層油布。竹肋處有包邊，透光量較低。
+      float glow=.146+.29*shadow(p,n)*cloudShade(p)*sat(-dot(n,sun));
+      lamps+=vec3(.871,.782,.661)*col*glow*(.33+.71*arch)*(.598+.61*flax.a);
     #endif
     #ifdef HATCH
       // 同一側的簷燈、底燈分別照到榫座和承重桁。越靠近貨廂深處，天光越少。

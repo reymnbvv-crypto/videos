@@ -54,22 +54,28 @@ def test(browser, url):
     # 同一批頂點隨動作改變，倒拖能逐值還原。
     page.evaluate("""() => {
       const stage=p.renderState;
-      for(const [id,t] of [['貨廂報信',33.0833],['船艉接旗',42.3]]){
+      for(const [id,t,drift] of [['貨廂報信',33.0833,.05],['船艉接旗',42.3,.05],['雙桅魚骨帆',25.433,.004]]){
         const pos=stage.layer.scene.getObjectByName(id).geometry.attributes.position.array;
         stage.advance(t);
         const before=pos.slice();
         stage.advance(t+.5);
         const delta=pos.reduce((high,v,i)=>Math.max(high,Math.abs(v-before[i])),0);
-        if(delta<.05)throw Error(id+' 的旗沒動');
+        if(!(delta>drift))throw Error(id+' 的頂點沒動');
         stage.advance(t);
         if(!pos.every((v,i)=>v===before[i]))throw Error(id+' 無法還原');
+      }
+      for(let i=1;i<8;i+=2){
+        const puff=stage.water.all.getObjectByName('河船排汽 '+i);
+        const hull=stage.light.moving.getObjectByName('河船 '+i);
+        if(!puff||!hull.position.equals(puff.position)||!hull.quaternion.equals(puff.quaternion)||
+           !hull.scale.equals(puff.scale))throw Error('駁船排汽沒有跟上船身');
       }
       p.seek(42.3);
     }""")
     save(page, 'deck')
     link = page.evaluate('p.study.link()')
     assert parse_qs(urlsplit(link).fragment.partition('?')[2]) == dict(t=['42.3'], tab=['study'], quality=['high'], hide=['glass']), link
-    print('升降架和飛艇原生旗手頂點', counts, '逐值倒拖通過', flush=True)
+    print('升降架和飛艇原生旗手頂點', counts, '旗面與魚骨帆逐值倒拖及駁船排汽定位通過', flush=True)
     page.evaluate('window.nativeSignal = p.env.signal;void 0')
     select_mode(page, 'lite')
     assert details(page) == [0, 0]

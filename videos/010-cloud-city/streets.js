@@ -1,7 +1,7 @@
 // 山城的窄面街舖、後院和懸街。開間隨地塊改變，樓板高度仍維持在約三公尺半。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { Shop, colors as C, rail, lantern, roof } from './architecture.js?v=56b5e6153531';
+import { Shop, colors as C, rail, lantern, roof } from './architecture.js?v=cf48d3437245';
 
 const fabric=[0x9e4326,0x28585c,0xddb27a,0x8a3426,0x344e61,0xc6803d];
 const walls=[0xa36b4b,0xc58f64,0x815237,0xcbab87,0x934634,0x9b7961];

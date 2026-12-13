@@ -103,21 +103,86 @@ export function checkLane(field,pours,lane,pad=6){
   return {hits,water,fall};
 }
 
-export function riverCheck(field,pours,moving) {
-  const lanes=traffic;
-  // 驗證每條模型的外廓。橫搖最多 .031 弧度，俯仰最多 .019，沿用動畫的 YXZ 旋轉順序。
-  for(const [i,lane] of lanes.entries()){
-    const deck=moving.getObjectByName('河船 '+i);
-    const pos=deck.geometry.attributes.position;
-    const {w,d,low,high}=envelope(lane,26),scale=deck.scale.x;
-    for(let j=0;j<pos.count;j++){
-      const x=Math.abs(pos.getX(j))*scale,y=pos.getY(j)*scale,z=Math.abs(pos.getZ(j))*scale;
-      const dy=.031*x+.019*z+.00067*Math.abs(y)+.108;
-      if(x+.031*Math.abs(y)>w||z+.019*(Math.abs(y)+.031*x)>d||tide+y+dy>high||tide+y-dy<low){
-        throw Error('河船 '+i+' 超出預留的船身與桅頂範圍');
-      }
+// 連同最上端的桅桁和隨風鼓起的布面量測。橫搖不超過 .031，俯仰不超過 .019 弧度。
+// 船艙、索具和帆面共用船的局部座標，依 YXZ 旋轉順序取直立狀態的最大偏移量。
+function hullLimits(i) {
+  const lane=traffic[i],k=lane[4]/30;
+  const {w,d,low,high}=envelope(lane,26);
+  return (p,j)=>{
+    const x=Math.abs(p.getX(j))*k,y=p.getY(j)*k,z=Math.abs(p.getZ(j))*k;
+    const dy=.031*x+.019*z+.00067*Math.abs(y)+.108;
+    if(!(x+.031*Math.abs(y)<=w&&z+.019*(Math.abs(y)+.031*x)<=d&&tide+y+dy<=high&&tide+y-dy>=low)){
+      throw Error('河船 '+i+' 超出預留的船身與桅頂範圍 '+[x,y,z]);
     }
+  };
+}
+
+export function sailCheck(moving){
+  const testers=[],stats={panels:0,travel:0,speed:0,min:1,max:1};
+  const p=new T.Vector3(),q=new T.Vector3();
+  for(const [number,lane] of traffic.entries()){
+    const deck=moving.getObjectByName('河船 '+number);
+    const inspect=hullLimits(number);
+    deck.traverse(m=>{
+      if(!m.isMesh||m.material.transparent)return;
+      if(m!==deck&&!m.matrix.equals(new T.Matrix4()))throw Error('檢查河船索具的參考座標');
+      const pos=m.geometry.attributes.position;
+      if(!(pos.usage===T.DynamicDrawUsage)){
+        for(let i=0;i<pos.count;i++)inspect(pos,i);
+        return;
+      }
+      const width=pos.count===12*39*8?39:17;
+      const height=width===39?8:4;
+      if(!lane[5]||pos.count!==12*width*height||m.name!=='雙桅魚骨帆')throw Error('檢查帆船的十二幅帆布');
+      const rest=pos.clone(),previous=pos.array.slice(),edges=[],pins=[];
+      // 兩端的支點由橫桁決定，沿每條經線內插兩端高度，取得未受風時的裁片。
+      for(let base=0;base<pos.count;base+=width*height){
+        stats.panels++;
+        for(let x=0;x<width;x++){
+          const a=base+x,b=a+(height-1)*width;
+          pins.push(a,b);
+          for(let y=1;y<height-1;y++){
+            p.fromBufferAttribute(pos,a).lerp(q.fromBufferAttribute(pos,b),y/(height-1));
+            rest.setXYZ(a+y*width,p.x,p.y,p.z);
+          }
+        }
+        for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+          const a=base+j*width+i;
+          function add(b){edges.push(a,b,1/p.fromBufferAttribute(rest,a).distanceToSquared(q.fromBufferAttribute(rest,b)))}
+          if(i+1<width)add(a+1);
+          if(j+1<height)add(a+width);
+          if(i+1<width&&j+1<height)add(a+width+1);
+        }
+      }
+      const list=new Float64Array(edges);
+      testers.push(frame=>{
+        for(const i of pins)if(!p.fromBufferAttribute(pos,i).equals(q.fromBufferAttribute(rest,i))){
+          throw Error('河船 '+number+' 的帆面脫離橫桁');
+        }
+        for(let i=0;i<pos.count;i++){
+          inspect(pos,i);
+          p.fromBufferAttribute(pos,i);
+          if(!m.geometry.boundingSphere.containsPoint(p))throw Error('帆面超出繪製範圍');
+          stats.travel=Math.max(stats.travel,p.distanceToSquared(q.fromBufferAttribute(rest,i)));
+          if(frame)stats.speed=Math.max(stats.speed,p.distanceToSquared(q.fromArray(previous,3*i)));
+        }
+        previous.set(pos.array);
+        for(let j=0;j<list.length;j+=3){
+          const ratio=p.fromBufferAttribute(pos,list[j]).distanceToSquared(q.fromBufferAttribute(pos,list[j+1]))*list[j+2];
+          stats.min=Math.min(stats.min,ratio);
+          stats.max=Math.max(stats.max,ratio);
+        }
+      });
+    });
   }
+  const sample=frame=>{for(const test of testers)test(frame)};
+  const result=()=>({panels:stats.panels,travel:Math.sqrt(stats.travel),speed:60*Math.sqrt(stats.speed),
+    min:Math.sqrt(stats.min),max:Math.sqrt(stats.max)});
+  return {sample,result};
+}
+
+export function riverCheck(field,pours) {
+  const lanes=traffic;
   let distance=Infinity,pair=[],time=0;
   const checks=lanes.map(r=>checkLane(field,pours,r));
   for(let i=0;i<=length*60;i++){
