@@ -227,6 +227,7 @@ async def verify(gl):
     if any(rotors):
         raise ValueError(f"檢查水輪機坑 {rotors}")
     print(f"{len(rotors)} 座水輪掃掠體和山體、樹木及建築無交集")
+    print(f"{wheels['pumps']} 部往復泵旋轉一周的行程完整，連桿兩端最大偏差 {wheels['error']*1000:.4f} mm")
     if any(lanes):
         raise ValueError(f"檢查飛艇航道 {lanes}")
     print(f"{len(lanes)} 條航道掃掠盒和山體、樹木及建築無交集，飛艇間距通過")

@@ -1,17 +1,97 @@
 // 天河渡槽。兩側石拱承重，內弧另有木楔、箍條與銅管。中間的拱口就是航線穿越的位置。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { viaduct, tide } from './layout.js?v=238aebfb186c';
-import { Shop, colors as C, roof, lantern, pavilion, rail, pinnacle } from './architecture.js?v=238aebfb186c';
-import { value } from './masonry.js?v=238aebfb186c';
-import { worker } from './trade.js?v=238aebfb186c';
-import { air } from './daylight.js?v=238aebfb186c';
+import { viaduct, tide } from './layout.js?v=a89ac6589bcc';
+import { Shop, colors as C, roof, lantern, pavilion, rail, pinnacle } from './architecture.js?v=a89ac6589bcc';
+import { value } from './masonry.js?v=a89ac6589bcc';
+import { worker } from './trade.js?v=a89ac6589bcc';
+import { air } from './daylight.js?v=a89ac6589bcc';
 
 const pi=Math.PI,tau=pi*2;
 const {span,cap,rise,base}=viaduct;
 const half=(span-16)*.5;
 
+// 迎水面的巡檢迴廊。每一層包住石墩，兩側鐵爬梯可直達水尺與底層閥室。
+function gauge(b,x,detail){
+  const z=16.6;
+  for(let k=0;k<4;k++){
+    const y=base-16.4-25.97*k;
+    const w=17.77+1.113*k,reach=z+8.741+k*.587;
+    b.block(1,x,y+.78,reach-3.187,w,.637,7.459,C.cypress);
+    b.block(2,x,y+.516,reach+.491,w+.242,.289,.42,C.copper);
+    rail(b,x,y+1.106,reach+.354,w-.346,1.241,detail?2:1);
+    for(const s of [-1,1]){
+      const u=x+s*(w*.5-.842);
+      b.place(u,y,reach-2.851,pi*s*.5,()=>rail(b,0,1.106,0,6.47,1.241));
+      b.beamOf(1,[u,y+.364,reach],[x+s*5.183,y-5.88,z-.71],.724,C.red);
+      b.beamOf(2,[x+s*3.76,y+.36,reach],[x+s*2.44,y-4.23,z+2.74],.391,C.bronze);
+      b.block(1,u,y-.047,reach-3.236,.654,.843,8.155,C.red);
+      b.block(2,u,y-.047,reach+.822,.786,.662,.268,C.copper);
+      if(k%2===0){
+        b.block(3,u,y-.837,reach,.132,1.483,.138,C.iron);
+        lantern(b,u,y-2.435,reach,1.69,detail);
+      }
+      if(detail){
+        for(let j=0;j<4;j++){
+          const h=y-5.858-5.982*j;
+          b.block(3,x+s*6.847,h,z+2.619,1.958,.448,5.72,C.iron);
+          b.block(2,x+s*6.847,h,z+5.414,1.716,.734,.364,C.bronze);
+        }
+      }
+    }
+    if(k%2===1){
+      b.block(11,x,y+4.411,reach-3.814,13.079,6.548,3.44,k===3?0x76482c:0x906852);
+      b.block(1,x,y+7.72,reach-3.49,15.416,1.072,4.649,C.cypress);
+      roof(b,x,y+8.094,reach-3.291,18.164,7.811,3.22,C.black,detail?2:1,.612);
+      for(const s of [-1,1]){
+        b.block(1,x+6.603*s,y+4.436,reach-1.438,.468,6.766,.414,C.red);
+        b.block(2,x+6.599*s,y+6.983,reach-1.438,.83,.72,.881,C.bronze);
+      }
+    }
+    if(detail&&k<2)worker(b,x+5.197*(k===0?1:-1),y+1.097,reach-.612,.48,k?C.turquoise:C.chalk,k);
+  }
+  b.block(3,x,base+37.439,z+2.43,7.933,15.139,.919,C.iron);
+  for(let i=0;i<9;i++){
+    b.block(1,x,base+31.047+1.581*i,z+3.07,7.132,.688,.693,C.cypress);
+    b.block(2,x,base+31.176+1.581*i,z+3.521,7.099,.114,.831,C.bronze);
+  }
+  for(const s of [-1,1]){
+    const at=x+s*6.866;
+    b.column(3,at,0,z+4.807,[[.486,tide+4],[.486,base-12.177]],10,0x354341);
+    b.block(1,x+s*3.842,base+37.319,z+3.352,.48,15.549,.716,C.red);
+    b.beamOf(2,[x+s*3.766,base+31.066,z+3.816],[x,base+37.618,z+3.834],.415,C.copper);
+    b.beamOf(2,[x+s*3.766,base+43.872,z+3.816],[x,base+37.618,z+3.834],.415,C.copper);
+  }
+  if(detail)for(const p of [-1,1]){
+    const u=x+10.793*p;
+    for(const v of [-.598,.598])b.block(3,u+v,6.71,z,.163,105.38,.195,C.iron);
+    for(let step=0;step<121;step++)b.block(2,u,-43.61+step*.85,z,1.321,.144,.231,C.bronze);
+    for(let step=0;step<16;step++)b.block(3,u,-43.61+step*6.69,z-1.916,1.719,.53,4.018,C.iron);
+  }
+}
+
+// 銅格燈嵌在每四片拱券的橫梁裡。罩口依弧面轉向拱心，燈芯留在遮雨檐下。
+function soffit(b,x,y,z,angle){
+  const start=b.xyz.length;
+  b.block(3,0,.032,0,2.028,.731,2.224,C.iron);
+  b.block(2,0,-.303,0,2.162,.242,2.327,C.copper);
+  b.block(14,0,-.738,0,1.557,.739,1.543,C.lantern,1.823,1.814);
+  for(const s of [-1,1]){
+    b.block(3,s*.801,-1.089,0,.113,.196,1.807,C.iron);
+    b.block(3,0,-1.09,s*.799,1.73,.188,.142,C.iron);
+    b.block(2,s*.349,-1.142,0,.124,.102,1.595,C.bronze);
+    b.block(2,0,-1.142,s*.349,1.614,.102,.115,C.bronze);
+    for(const t of [-1,1])b.beamOf(3,[s*.891,-.309,t*.866],[s*.788,-1.108,t*.792],.146,C.iron);
+  }
+  const c=Math.cos(angle),s=Math.sin(angle);
+  for(let j=start;j<b.xyz.length;j+=3){
+    const u=b.xyz[j],v=b.xyz[j+1];
+    b.xyz[j]=x+u*c-v*s;b.xyz[j+1]=y+u*s+v*c;b.xyz[j+2]+=z;
+  }
+}
+
 function pier(b,x,central,fine) {
+  if(central)gauge(b,x,fine);
   const height=base-tide+6;
   const y=(base+tide-6)*.5;
   // 漲水線、破水尖端、抱柱與拱腳朝向前方的補強層。
@@ -126,12 +206,130 @@ function pier(b,x,central,fine) {
   }
 }
 
+// 承重石塊面向河谷磨出兩道斜角，拱頂的鎖石加厚。灰縫有實際深度。
+function voussoir(b,point,i,n,random){
+  const upper=i===n/2||i===n/2-1;
+  const z=upper?15.471:14.91+.26*random();
+  const tint=value(upper?0xa78a61:0x897f6d,.795+.39*random());
+  const edge=(gap,margin,depth)=>[
+    point((i+gap)/n,depth,.404+margin),point((i+gap)/n,depth,5.216-margin),
+    point((i+1-gap)/n,depth,5.216-margin),point((i+1-gap)/n,depth,.404+margin)
+  ];
+  const hidden=edge(.014,0,14.39),front=edge(.022,.019,z-.117),finish=edge(.071,.164,z);
+  b.mode=7;
+  b.quad(...finish,tint);
+  for(let j=0;j<4;j++){
+    const k=(j+1)%4;
+    b.quad(hidden[j],hidden[k],front[k],front[j],C.stone);
+    b.quad(front[j],front[k],finish[k],finish[j],tint);
+  }
+  if(i%3===1||upper){
+    const u=(i+.5)/n;
+    b.beamOf(2,point(u,z,1.116),point(u,z,4.691),.651,upper?C.brass:C.bronze,.439);
+    for(const shift of [1.649,4.087]){
+      const [x,y]=point(u,z,shift);
+      b.mode=3;
+      b.grid(8,3,(a,_,k,j)=>{
+        const r=[.463,.417,.393,.031][j],d=[.126,.376,.475,.475][j];
+        return [x+r*Math.cos(a*tau),y+r*Math.sin(a*tau),z+d];
+      },C.iron,false,true);
+    }
+  }
+}
+
+// 渠中壓力水經拱上兩道管線沿墩壁引入城內。巡檢台懸挑在主管的正下方。
+function outlets(b,x,q){
+  const r=createPRNG(71931+Math.floor(x)*11);
+  for(const s of [-1,1]){
+    const at=(u,v,w)=>[x+u*s,v,w];
+    const pipe=(radius,y,z,turn,metal)=>{
+      const start=5.259,first=turn-3.47;
+      const band=(a,b0,f,n=16)=>{
+        b.mode=f?2:3;
+        b.grid(n,a.length-1,(t,_,j,k)=>b0(a[k][0],a[k][1]*radius*Math.cos(t*tau),
+          a[k][1]*radius*Math.sin(t*tau)),f||metal,s<0,true);
+      };
+      const straight=(u,h,d)=>at(u,y+h,z+d);
+      const down=(v,h,d)=>at(turn+h,v,z+d);
+      const collar=[[-.615,1],[-.521,1.232],[-.261,1.267],[-.218,1.471],[.196,1.469],[.278,1.239],[.541,1.2],[.632,1]];
+      band([[start,1],[first,1]],straight);
+      b.mode=3;
+      b.grid(16,12,(u,v)=>{
+        const a=v*pi*.5,d=3.47+radius*Math.cos(tau*u);
+        return at(first+d*Math.sin(a),y-3.47+d*Math.cos(a),z+radius*Math.sin(tau*u));
+      },metal,s<0,true);
+      band([[y-3.47,1],[105.54,1]],down);
+      for(const u of [11.285,18.425,26.616,33.489,39.53]){
+        if(u>first-1)continue;
+        band(collar,(a,h,d)=>straight(a+u,h,d),u<13?C.copper:C.bronze);
+      }
+      for(const level of [107.016,114.271,120.757]){
+        if(level>y-4.136)continue;
+        band(collar,(a,h,d)=>down(a+level,h,d),C.copper);
+      }
+      // 末端用回彎入牆，免去空中截斷的管口。
+      b.mode=3;
+      b.grid(16,12,(u,v)=>{
+        const a=v*pi*.5,d=z-13.24+radius*Math.sin(tau*u);
+        return at(turn+radius*Math.cos(tau*u),105.54-d*Math.sin(a),13.24+d*Math.cos(a));
+      },metal,s<0,true);
+    };
+    pipe(1.05,124.03,17.692,44.167,0x31504e);
+    pipe(.588,126.886,17.94,47.373,0x69402b);
+    for(const u of [12.612,21.833,31.139,40.428]){
+      b.block(1,...at(u,122.176,16.163),1.14,.676,6.021,C.cedar);
+      b.beamOf(3,at(u,125.962,14.127),at(u,122.149,19.174),.427,C.iron);
+      b.block(2,...at(u,124.666,19.049),.462,5.807,.349,C.bronze);
+    }
+    b.block(1,...at(33.672,118.174,20.518),32.731,.65,3.202,C.cypress);
+    b.block(2,...at(33.67,117.874,22.143),32.762,.462,.237,C.bronze);
+    rail(b,...at(33.67,118.517,21.923),32.64,1.387,q);
+    for(let j=0;j<7;j++){
+      const u=18.681+4.951*j;
+      if(j===5)continue;
+      b.block(1,...at(u,117.456,17.421),.693,.967,10.246,C.red);
+      b.beamOf(3,at(u,114.015,13.672),at(u,117.391,21.413),.447,C.iron);
+      b.block(2,...at(u,117.492,22.551),.441,.617,.266,C.copper);
+      if(q===2&&j%3===1){
+        b.block(3,...at(u,116.884,21.611),.116,1.251,.112,C.iron);
+        lantern(b,...at(u,115.578,21.634),1.462,true);
+      }
+    }
+    // 減壓閥前的閥桿與可供兩人操作的手輪。銅柱上留出轉動餘量。
+    for(const u of [24.886,36.387]){
+      b.column(3,...at(u,121.29,17.72),[[1.24,-2.843],[1.031,-2.277],[.94,-.413],
+        [1.378,-.202],[1.46,.329],[1.239,2.729]],13,C.iron);
+      const y=120.282,z=19.369;
+      b.block(2,...at(u,y,z-1),.432,.431,2.197,C.copper);
+      b.mode=2;
+      b.grid(24,5,(v,_,i,j)=>{
+        const [a,w]=[[1.055,-.117],[1.245,-.106],[1.263,.111],[1.076,.156],[1.044,.03],[1.055,-.117]][j];
+        return at(u+a*Math.cos(v*tau),y+a*Math.sin(v*tau),z+w);
+      },C.copper,s<0,true);
+      for(let j=0;j<5;j++)b.beamOf(2,at(u,y,z),at(u+1.211*Math.cos(tau*j/5),y+1.211*Math.sin(tau*j/5),z),.146,C.brass);
+      b.block(3,...at(u,y,z+.041),.571,.544,.455,C.iron);
+      if(q===2){
+        worker(b,...at(u-1.994,118.505,20.452),s*1.812,r()>.49?C.chalk:C.turquoise,1);
+        for(let k=0;k<8;k++)b.block(2,...at(u-1.17+.334*k,118.526,20.102),.116,.078,2.663,C.bronze);
+      }
+    }
+    if(q===2){
+      for(let n=0;n<24;n++){
+        b.block(1,...at(48.926,119.13+n*.822,20.369),1.751,.159,.219,C.cedar);
+      }
+      for(const h of [-.813,.813])b.block(3,...at(48.926+h,129.112,20.33),.17,21.264,.219,C.iron);
+    }
+  }
+}
+
 function arch(b,x,q,id){
   const n=q===2?44:24,thick=13.4;
   const point=(f,z,dr=0)=>[x+(half+dr)*Math.cos(f*pi),base+(rise+dr)*Math.sin(f*pi),z];
-  const r=createPRNG(741+id*393);
+  const r=createPRNG(741+id*393),stone=createPRNG(117+id*7);
+  if(q)outlets(b,x,q);
   for(let i=0;i<n;i++){
     const u=i/n,v=(i+1)/n;
+    if(q)voussoir(b,point,i,n,stone);
     b.mode=7;
     b.quad(point(v,-thick),point(u,-thick),point(u,thick),point(v,thick),value(0x584e40,.84+r()*.21));
     for(const s of [-1,1]){
@@ -165,8 +363,7 @@ function arch(b,x,q,id){
         if(q===2){
           for(const z of [-9.92,0,9.92]){
             const [ux,y]=point(u,z,-1.2);
-            b.block(2,ux,y-.46,z,2.26,.72,2.36,C.copper);
-            b.block(5,ux,y-1.03,z,1.34,.61,1.46,C.lantern);
+            soffit(b,ux,y,z,u*pi-pi*.5);
           }
         }
       }
@@ -204,14 +401,40 @@ export function dial(b,x,y,z,r,q) {
   ring([[.88,.1],[1.06,.09],[1.041,.23],[.98,.271],[.91,.19],[.86,.12]],2,C.brass);
   ring([[.58,.12],[.63,.18],[.7,.19],[.71,.12]],2,C.copper);
   ring([[.2,.13],[.31,.18],[.39,.31],[.27,.48],[.12,.56],[.05,.57]],2,C.brass);
-  ring([[.21,.48],[.14,.61],[0,.64]],5,0xffcd64);
+  ring([[.21,.48],[.14,.61],[0,.64]],q===2?14:5,q?0xe8a253:0xb98249);
   for(let i=0;i<24;i++){
     const u=tau*i/24;
     const p=(d,a,h)=>[x+r*d*Math.cos(a),y+r*d*Math.sin(a),z+r*h];
     if(i%2===0)b.beamOf(2,p(.31,u,.21),p(.89,u+.23,.18),r*.080,C.copper,r*.104);
-    b.beamOf(i%3?2:5,p(.81,u,.14),p(.95,u,.19),r*.032,C.brass,r*.085);
+    b.beamOf(i%3||q===2?2:5,p(.81,u,.14),p(.95,u,.19),r*.032,C.brass,r*.085);
     if(q&&i%3===0)b.beamOf(2,p(.96,u,.15),p(1.29,u,.171),r*.085,C.brass,r*.091);
   }
+}
+
+// 主跨的鎖石嵌一面日晷，旁跨保留銅色的導水輪。弧形刻度按十二時辰分組。
+function gnomon(b,x,y,z,q){
+  const point=(a,r,h)=>[x+Math.cos(a)*r,y+Math.sin(a)*r,z+h];
+  const ring=(profile,c)=>{
+    b.mode=2;
+    b.grid(q===2?96:48,profile.length-1,(u,v,k,j)=>point(u*tau,...profile[j]),c,false,true);
+  };
+  ring([[1.43,-1.47],[8.66,-1.47],[9.71,-.872],[9.328,.042],[8.84,.497],[7.33,.323]],0x374542);
+  ring([[8.97,.291],[9.18,.631],[9.453,.541],[9.614,.225]],C.bronze);
+  for(let k=0;k<12;k++){
+    const a=k*tau/12;
+    b.beamOf(2,point(a,8.369,.323),point(a,10.162,.293),k%3?.68:1.476,C.bronze,.921);
+    b.beamOf(2,point(a,8.634,.792),point(a,9.613,.813),.313,C.brass,.147);
+    const outward=k%3===0?11.163:10.128;
+    for(const side of [-1,1]){
+      b.beamOf(2,point(a+side*.164,8.653,.203),point(a,outward,.131),.382,C.copper);
+      if(q===2)for(let j=1;j<=3;j++){
+        const f=a+side*j*tau/84;
+        b.beamOf(2,point(f,8.481,.377),point(f,8.99,.464),.13,C.copper,.176);
+      }
+    }
+  }
+  b.beamOf(2,point(0,0,3.29),point(.767,6.63,5.832),.427,C.brass,.677);
+  b.beamOf(2,point(.767,3.721,1.384),point(.767,6.63,5.832),.279,C.bronze);
 }
 
 function channel(b,x,q) {
@@ -237,8 +460,12 @@ function channel(b,x,q) {
       b.block(1,u,cap+4,s*18,.42,7.1,.43,C.red);
       b.block(1,u+.55,cap+7,s*18,2.83,.36,.38,C.soot);
       b.block(2,u,cap+7.7,s*18,.62,.55,.62,C.brass);
-      lantern(b,u+1.45,cap+5.61,s*18,1.6);
-      if(q===2)lantern(b,u,cap-3.78,s*19.7,1.45);
+      b.block(3,u+1.45,cap+6.726,s*18,.124,.641,.122,C.iron);
+      lantern(b,u+1.45,cap+5.61,s*18,1.6,q===2);
+      if(q===2){
+        b.block(3,u,cap-2.866,s*19.7,.136,.533,.143,C.iron);
+        lantern(b,u,cap-3.78,s*19.7,1.45,true);
+      }
     }
   }
   // 日輪背後的交叉抱箍和兩道穿牆梁，承托離牆的輪軸。
@@ -249,7 +476,9 @@ function channel(b,x,q) {
     b.beamOf(2,[x-5.71,y-side*4.83,16.13],[x+5.73,y+side*4.83,16.13],1.48,C.bronze,1.25);
   }
   b.block(2,x,y,15.07,4.17,4.17,4.66,C.copper);
-  dial(b,x,y,17.82,7.85,q);
+  const principal=x===viaduct.x;
+  if(principal)gnomon(b,x,y,17.82,q);
+  dial(b,x,y,17.82,principal?7.85:6.592,principal?q:false);
 }
 
 function gate(b,x,main,fine) {

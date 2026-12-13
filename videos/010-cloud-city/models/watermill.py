@@ -27,13 +27,20 @@ def gear(b, large, fine):
         b.rim(r-1, r+.47, z, depth*.64, 'bronze', 0, n)
     if not large:
         b.rim(2, 4.1, z, 3.1, 'bronze', cut, seg)
-        b.rod(-Z*6.3, Z*4.9, 2.07, 'iron', 12)
+        # 軸頭止於小齒輪背面，讓主輪的木輻條在後方通過。
+        b.rod(-Z*1.58, Z*4.9, 2.07, 'iron', 18 if fine else 12)
         b.rod(Z*4.7, Z*5.25, 2.48, 'gold', 12)
         for i in range(8):
             v = radial(i*tau/8)
             b.beam(v*3.1, v*(r-2.5), 1.8, 1.5, 'jade', cut)
             if fine:
                 b.rod(v*8.6+Z*.75, v*8.6+Z*1.1, .45, 'gold', 6)
+                b.rod(v*3.31+Z*1.51, v*3.31+Z*1.99, .34, 'steel', 6)
+                b.beam(v*5.27+Z*.78, v*7.74+Z*.78, .27, .32, 'bronze', .056)
+                b.beam(v*6.46, radial((i+.44)*tau/8)*9.68, .39, .62, 'iron', .06)
+        if fine:
+            b.rim(8.86, 9.61, z+.16, 1.77, 'lacquer', .091, 64)
+            b.rim(2.42, 2.95, z+1.51, .378, 'gold', .07, 32)
 
 
 def hub(b, fine):
