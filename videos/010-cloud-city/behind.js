@@ -1,10 +1,10 @@
 // 預覽沿用同一個 WebGL context。航跡、取景框和速度圖都讀取正片的絕對時間。
 import { THREE as T, disposeObject3D } from '../../engine/three.js';
-import { flight, length, pilot } from './flight.js?v=7a79ea053040';
-import { tide, ridges, mills, viaduct, wards, voyage, isles } from './layout.js?v=7a79ea053040';
-import { capitals } from './highlands.js?v=7a79ea053040';
-import { chapters } from './shots.js?v=7a79ea053040';
-import { makeBoard } from './storyboard.js?v=7a79ea053040';
+import { flight, length, pilot } from './flight.js?v=ea090eb9bfa3';
+import { tide, ridges, mills, viaduct, wards, voyage, isles } from './layout.js?v=ea090eb9bfa3';
+import { capitals } from './highlands.js?v=ea090eb9bfa3';
+import { chapters } from './shots.js?v=ea090eb9bfa3';
+import { makeBoard } from './storyboard.js?v=ea090eb9bfa3';
 
 export const study={
   modes:{film:'成片',board:'分鏡',split:'左右比對',wire:'線框',clay:'素模',camera:'航線與速度'},
@@ -271,7 +271,7 @@ export function showStudy(ctx,t,env,stage,paint) {
   };
   const {clay,lightOn,mistOn}=light.uniforms;
   try{
-    omit('town',town.city,town.clock.moving,stage.islands.rings);
+    omit('town',town.city,town.clock.moving,stage.islands.rings,stage.line.moving);
     omit('wheels',mills.wheels);
     omit('ships',ships.fleetRoot,ships.trails);
     omit('birds',birds.flock);

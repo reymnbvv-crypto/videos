@@ -1,11 +1,11 @@
 // 天河渡槽。兩側石拱承重，內弧另有木楔、箍條與銅管。中間的拱口就是航線穿越的位置。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { viaduct, tide } from './layout.js?v=7a79ea053040';
-import { Shop, colors as C, roof, lantern, pavilion, rail, pinnacle } from './architecture.js?v=7a79ea053040';
-import { value } from './masonry.js?v=7a79ea053040';
-import { worker } from './trade.js?v=7a79ea053040';
-import { air } from './daylight.js?v=7a79ea053040';
+import { viaduct, tide } from './layout.js?v=ea090eb9bfa3';
+import { Shop, colors as C, roof, lantern, pavilion, rail, pinnacle } from './architecture.js?v=ea090eb9bfa3';
+import { value } from './masonry.js?v=ea090eb9bfa3';
+import { worker } from './trade.js?v=ea090eb9bfa3';
+import { air } from './daylight.js?v=ea090eb9bfa3';
 
 const pi=Math.PI,tau=pi*2;
 const {span,cap,rise,base}=viaduct;
@@ -492,7 +492,7 @@ export function aqueduct(world,light,fine) {
 // 裝卸軌道和水面平行。車架是剛體，車輪的角度直接用實際行程除以半徑。
 export function freight(water,light) {
   const b=new Shop(),train=new T.Group(),emitter=new T.Group();
-  const wheels=[];
+  const wheels=[],rods=[];
   const wheel=new Shop();
   wheel.mode=3;
   wheel.grid(16,5,(u,v,i,j)=>{
@@ -511,12 +511,24 @@ export function freight(water,light) {
     b.block(1,x,1.59,0,len,.39,3.83,C.red);
     b.block(2,x,1.39,0,len,.13,3.89,C.brass);
     if(i>0)b.block(3,x-6.38,.93,0,2.71,.26,.88,C.iron);
-    for(const side of [-1,1])for(const sign of [-1,1]){
+    for(const side of [-1,1])for(const sign of i?[-1,1]:[-1,-1/3,1/3,1]){
       const m=new T.Mesh(geometry,light.solid);
       m.position.set(x+sign*(len*.336),.795,side*1.577);
       m.name='行走輪';m.scale.z=side;train.add(m);wheels.push(m);
     }
     if(!i){
+      // 曲柄銷接到兩側的聯動杆，帶著汽缸和四組動輪一起跑。
+      for(const s of [-1,1]){
+        const g=new Shop();
+        g.block(2,0,0,0,len*.679,.177,.145,C.copper);
+        for(const k of [-1,-1/3,1/3,1])g.block(3,k*len*.336,0,0,.324,.336,.237,C.iron);
+        const rod=g.mesh(light.solid);
+        rod.name='驅動連杆';rod.position.z=s*1.937;
+        rods.push(rod);train.add(rod);
+        b.block(2,-6.724,1.176,1.786*s,1.904,.807,.507,C.bronze,1.71,.29);
+        b.block(1,0,1.79,1.869*s,len,.136,.105,C.scarlet);
+        b.beamOf(2,[-6.452,2.97,1.56*s],[2.17,2.971,1.56*s],.087,C.bronze);
+      }
       b.mode=3;
       b.grid(16,6,(u,v,k,j)=>{
         const [r,x]=[[0,-7.7],[1.18,-7.69],[1.54,-7.26],[1.57,1.8],[1.21,2.66],[.5,2.94],[0,3.21]][j];
@@ -527,15 +539,17 @@ export function freight(water,light) {
         b.grid(16,1,(u,v)=>[-7+i*1.99+v*.33,3.08+1.65*Math.sin(u*tau),1.65*Math.cos(u*tau)],C.brass,false,true);
       }
       b.column(2,-5.71,4.1,0,[[.62,0],[.46,1.11],[.79,1.49],[.84,1.66],[.52,1.72]],10,C.copper);
+      b.column(2,-2.19,4.34,0,[[.74,0],[.673,.617],[.68,.79],[.431,.948],[0,1.12]],12,C.bronze);
+      for(let j=0;j<3;j++)b.column(2,1.291,4.213,(j-1)*.31,[[.124,0],[.138,.81+j*.15],[.207,.95+j*.15]],9,C.copper);
       b.block(5,-7.73,3.09,0,.42,1.17,1.1,C.lantern);
       b.block(1,4.46,3.2,0,5.14,3.45,3.33,C.red);
       b.block(5,4.2,3.81,0,3.79,.96,3.42,0xffcc67);
-      b.block(4,4.32,4.97,0,6.49,.414,4.31,C.black,5.94,3.18);
+      roof(b,4.32,4.914,0,6.57,4.35,.961,C.tile,1,.63);
       for(let j=0;j<4;j++)b.block(1,2.7+j,3.84,0,.18,1.41,3.46,C.cypress);
     }else if(i%3===1){
       b.block(1,x,2.71,0,11.33,2.27,3.54,C.cypress);
       b.block(5,x,3.46,0,10.52,1.05,3.59,0xffca89);
-      b.block(4,x,4.18,0,11.71,.81,4.12,C.black,11.08,2.91);
+      roof(b,x,4.154,0,11.91,4.22,1.14,C.black,1,.674);
       for(let j=0;j<8;j++)b.block(1,x-5.14+j*1.47,3.45,0,.41,1.33,3.64,C.red);
     }else{
       for(let j=0;j<4;j++){
@@ -548,13 +562,14 @@ export function freight(water,light) {
   const cars=b.mesh(light.solid);cars.name='山線貨車';
   train.add(cars);light.moving.add(train);
   water.all.add(emitter);
-  water.vent(emitter,-5.71,5.84,0,5.62,16,8,-1,24,.44);
-  water.vent(emitter,3.17,9.72,0,11.47,26,11,-1,18,.28);
+  water.exhaust(emitter);
   return t=>{
     const travel=(t-17)*13.76;
     train.position.set(86-travel,cap+.954,viaduct.z+12.05);
     train.visible=emitter.visible=t>=3.1&&t<36;
     emitter.position.copy(train.position);
-    for(const w of wheels)w.rotation.z=travel/.815;
+    const a=travel/.815;
+    for(const w of wheels)w.rotation.z=a;
+    for(const rod of rods){rod.position.x=.407*Math.cos(a);rod.position.y=.795+.407*Math.sin(a);}
   };
 }

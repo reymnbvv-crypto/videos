@@ -1,9 +1,9 @@
 // 上游的山城由連續的山脊與梯街承托。相同的 3.4 公尺樓高一路從渡口延伸到遠山。
 import { createPRNG } from '../../engine/core.js';
-import { Shop, colors as C, roof, pavilion, pagoda, pinnacle } from './architecture.js?v=7a79ea053040';
-import { value } from './masonry.js?v=7a79ea053040';
-import { noise, fbm } from './erosion.js?v=7a79ea053040';
-import { tide } from './layout.js?v=7a79ea053040';
+import { Shop, colors as C, roof, pavilion, pagoda, pinnacle } from './architecture.js?v=ea090eb9bfa3';
+import { value } from './masonry.js?v=ea090eb9bfa3';
+import { noise, fbm } from './erosion.js?v=ea090eb9bfa3';
+import { tide } from './layout.js?v=ea090eb9bfa3';
 
 // 上街中心、臨谷方向、沿山長度、進深、街數、高差、配色、最高閣樓。
 // 水府的三座高街在內谷，北方兩側的城臺把峰間空隙讓給懸泉和晨曦。

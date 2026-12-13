@@ -1,8 +1,8 @@
 // 從水源到浪花的同一拋物線。v 是水離開邊緣後經過的秒數比例，等時條紋會隨落差加速。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { air } from './daylight.js?v=7a79ea053040';
-import { tide, mills, isles, spring, cataracts } from './layout.js?v=7a79ea053040';
+import { air } from './daylight.js?v=ea090eb9bfa3';
+import { tide, mills, isles, spring, cataracts } from './layout.js?v=ea090eb9bfa3';
 
 // 不透明幾何先在主緩衝區寫入 1。透明層各自將剩餘能看見牆面的比例乘到 A。
 // 這樣最後的接觸陰影才不會隔著厚實的水簾勾出背後的窗戶和欄杆。
@@ -232,6 +232,59 @@ void main() {
   gl_FragColor=vec4(mix(c,film(scatter(vec3(1.),land)),.45),a);
 }
 `;
+
+
+// 車輪每轉排汽兩次。蒸氣離開煙囪後在當時的位置上升，橋樓下則從兩側洩出。
+// 兩次短汽笛與 audio/foley.py 的開閥時間相同，由聲音端另計傳播所需時間。
+const engineVert=/* glsl */`
+uniform float clock;
+attribute vec4 seed;
+varying vec3 land;
+varying vec2 st;
+varying float opacity;
+varying float shift;
+void main(){
+  const float beat=3.14159265*.815/13.76;
+  float u=fract((clock-16.6)/(beat*22.)+seed.x);
+  float age=beat*22.*u;
+  float stamp=clock-age;
+  float valve=smoothstep(18.448,18.506,stamp)*(1.-smoothstep(19.03,19.159,stamp))+
+              smoothstep(19.478,19.59,stamp)*(1.-smoothstep(20.82,21.064,stamp));
+  float horn=step(.5,seed.w);
+  float cork=-5.71+horn*7.04;
+  float gate=abs(mod(86.-13.76*(stamp-17.)+cork-27.+57.,114.)-57.);
+  float cover=1.-smoothstep(8.,11.,gate);
+  float rise=(1.-exp(-.736*age))*(15.+seed.z*5.+horn*6.)+age*2.;
+  float spread=(1.-exp(-.446*age))*(3.24+seed.y*1.71);
+  vec3 drift=vec3(13.76*age-1.92*age+spread*sin(5.16*stamp),rise,spread*seed.z);
+  drift.z+=cover*12.*smoothstep(.0,.55,age);
+  drift.y*=1.-cover*(1.-smoothstep(.37,1.41,age));
+  vec3 center=vec3(cork,mix(5.89,5.34,horn),0.)+drift;
+  center.y+=sin(11.87*stamp)*.74*spread;
+  float size=(1.79+spread*1.73+5.81*age)*(.95+.33*seed.z)*mix(1.,.73,horn);
+  vec2 q=position.xy*size;
+  vec3 side=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
+  vec3 up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
+  land=(modelMatrix*vec4(center,1.)).xyz+side*q.x+up*q.y;
+  opacity=mix(.297,.54*valve,horn)*(1.-.452*cover)*smoothstep(.0,.025,u)*(1.-smoothstep(.16,.99,u));
+  st=uv;
+  shift=seed.y+.095*age;
+  gl_Position=projectionMatrix*viewMatrix*vec4(land,1.);
+}
+`;
+function steamJet(parent,light) {
+  const g=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
+  const r=createPRNG(719),seed=[];
+  for(let j=0;j<22;j++)for(let k=0;k<5;k++){
+    seed.push((j+.164*(r()-.5))/22,r(),2*r()-1,k===4?1:0);
+  }
+  g.instanceCount=seed.length/4;
+  g.setAttribute('seed',new T.InstancedBufferAttribute(new Float32Array(seed),4));
+  g.boundingSphere=new T.Sphere(new T.Vector3(21,17,0),68);
+  const puff=new T.Mesh(g,light.build(engineVert,puffFrag,{...waterBlend}));
+  puff.name='汽笛與排汽';puff.renderOrder=8;
+  parent.add(puff);
+}
 
 // 每個煙囪與飛沫帶各自成批。固定世界座標的發射點供任一格直接回算。
 export function spray(light,seed=191) {
@@ -792,5 +845,5 @@ export function river(env,scene,light,fine) {
   shower(all,light,fine,[-519,280,164,22,1.3,9],93,true);
   sprayWest(all,-518,279,166,37,14,15,6,18,.32);
   sprayWest(all,-515,268,170,47,9,-43,5,15,.196);
-  return {all,vent,pour,pours,reflect(t,layer){mirror.update(t,layer.renderer,scene,layer.camera,all);}};
+  return {all,vent,pour,pours,exhaust:parent=>steamJet(parent,light),reflect(t,layer){mirror.update(t,layer.renderer,scene,layer.camera,all);}};
 }

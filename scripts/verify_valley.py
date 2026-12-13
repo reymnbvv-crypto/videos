@@ -180,6 +180,10 @@ async def verify(gl):
             const {world,grove,light,water}=window.valley;
             return riverCheck(obstacles([world,grove.trees]),water.pours,light.moving);
         }""")
+        trams = await page.evaluate("""async () => {
+            const {ropeCheck}=await import('./scripts/rope_clearance.js');
+            return ropeCheck(window.valley);
+        }""")
         report = await page.evaluate(CHECK)
         await page.evaluate('window.dispose()')
     print(f"實景檢查 {report['groups']} 組不透明幾何，超過 32 公尺不記距離")
@@ -198,6 +202,11 @@ async def verify(gl):
         raise ValueError(f"檢查河船航道 {barges}")
     print(f"{len(barges['checks'])} 條河道的外廓兩側和首尾各多留 6 m 後仍未碰到岸邊或橋墩，"
           f"離主水流範圍最少 {space:.2f} m，船間最少 {barges['distance']:.2f} m 在 {barges['time']:.3f} s")
+    if (trams['hits'] or trams['gap'] < 8 or min(trams['visible']) < 150 or
+            min(trams['speeds']) < 7.9 or max(trams['speeds']) > 8.2):
+        raise ValueError(f"檢查索道 {trams}")
+    print(f"雙線索道 {trams['sections']} 段掃掠盒無交集，交會吊點距離 {trams['gap']:.2f} m，"
+          f"第 19 至 24 秒東西向車廂中心入鏡 {trams['visible'][1]} / {trams['visible'][0]} 格")
     flags = report['flags']
     if not .96 < flags['min'] <= 1 <= flags['max'] < 1.04:
         raise ValueError(f"檢查垂幡的布面伸縮 {flags}")
