@@ -1,8 +1,8 @@
 // 隨船、貨架與港台移動的工人，足底為各自的局部原點。身高約 1.7 公尺。
 import { smoothstep } from '../../engine/core.js';
 import { THREE as T } from '../../engine/three.js';
-import { value } from './masonry.js?v=82c28db78a79';
-import { Shop, colors as C } from './architecture.js?v=82c28db78a79';
+import { value } from './masonry.js?v=aa02f4a548d6';
+import { Shop, colors as C } from './architecture.js?v=aa02f4a548d6';
 
 export function worker(b,x,y,z,yaw,coat=C.scarlet,job=0) {
   const skin=0xb16c42,cloth=0x32333b;
@@ -199,6 +199,11 @@ export function pennants(parent,light,list) {
     attr.needsUpdate=true;
     geom.computeVertexNormals();geom.computeBoundingSphere();
   }
+  // 離線音效取迎風面末端的實際位移，避免另設一個布料時鐘。
+  flutter.tip=(k,p)=>{
+    const {first,rows,n}=boards[k];
+    return p.fromBufferAttribute(attr,first+rows/2*(n+1)+n);
+  };
   flutter(0);return flutter;
 }
 

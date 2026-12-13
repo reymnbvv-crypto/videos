@@ -1,10 +1,10 @@
 // 預覽沿用同一個 WebGL context。航跡、取景框和速度圖都讀取正片的絕對時間。
 import { THREE as T, disposeObject3D } from '../../engine/three.js';
-import { flight, length, pilot } from './flight.js?v=82c28db78a79';
-import { tide, ridges, mills, viaduct, wards, voyage, isles } from './layout.js?v=82c28db78a79';
-import { capitals } from './highlands.js?v=82c28db78a79';
-import { chapters } from './shots.js?v=82c28db78a79';
-import { makeBoard } from './storyboard.js?v=82c28db78a79';
+import { flight, length, pilot } from './flight.js?v=aa02f4a548d6';
+import { tide, ridges, mills, viaduct, wards, voyage, isles } from './layout.js?v=aa02f4a548d6';
+import { capitals } from './highlands.js?v=aa02f4a548d6';
+import { chapters } from './shots.js?v=aa02f4a548d6';
+import { makeBoard } from './storyboard.js?v=aa02f4a548d6';
 
 export const study={
   modes:{film:'成片',board:'分鏡',split:'左右比對',wire:'線框',clay:'素模',camera:'航線與速度'},

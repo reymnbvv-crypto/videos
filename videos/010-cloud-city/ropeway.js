@@ -1,9 +1,9 @@
 // 兩線往復索道。取懸鏈線的弧長作車程，兩部車共用一根牽引索，第一輪出發後只跑一趟。
 // 座標以輪緣和承重索的接觸點為基準，支架跟著坡度走，客艙繞吊點擺動。
 import { THREE as T } from '../../engine/three.js';
-import { Shop, colors as C, roof, rail, lantern } from './architecture.js?v=82c28db78a79';
-import { worker, crate } from './trade.js?v=82c28db78a79';
-import { tide } from './layout.js?v=82c28db78a79';
+import { Shop, colors as C, roof, rail, lantern } from './architecture.js?v=aa02f4a548d6';
+import { worker, crate } from './trade.js?v=aa02f4a548d6';
+import { tide } from './layout.js?v=aa02f4a548d6';
 
 const pi=Math.PI, tau=2*pi;
 const west=-56, east=232, z0=-398, track=4.64;
@@ -28,7 +28,7 @@ export function carriage(side,t) {
   const {x,y,angle}=at((stop+start)*.5+s);
   const r=acc*Math.sign(meet-t)*side;
   const breeze=Math.sin(t*2.157+side);
-  return {x,y,z:z0+track*side,angle,s,
+  return {x,y,z:z0+track*side,angle,s,turn:-s/(.327*.96),
     rock:.014*Math.sin(.63*t+side)+.007*breeze,
     pitch:-.09*r*Math.cos(angle)+.012*Math.sin(1.17*t+side)};
 }
@@ -295,12 +295,12 @@ function rig(side,light,fine){
     wheels.push(wheel);trolley.add(wheel);
   }
   return {trolley,pod,update(t){
-    const {x,y,z,angle,s,pitch,rock}=carriage(side,t);
+    const {x,y,z,angle,turn,pitch,rock}=carriage(side,t);
     trolley.position.set(x,y,z);
     trolley.rotation.z=angle;
     pod.position.set(x+.883*Math.sin(angle),y-.883*Math.cos(angle),z);
     pod.rotation.set(rock,0,pitch);
-    for(const wheel of wheels)wheel.rotation.z=-s/(.327*.96);
+    for(const wheel of wheels)wheel.rotation.z=turn;
   }};
 }
 

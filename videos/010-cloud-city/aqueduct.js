@@ -1,11 +1,11 @@
 // 天河渡槽。兩側石拱承重，內弧另有木楔、箍條與銅管。中間的拱口就是航線穿越的位置。
 import { THREE as T } from '../../engine/three.js';
 import { createPRNG } from '../../engine/core.js';
-import { viaduct, tide } from './layout.js?v=82c28db78a79';
-import { Shop, colors as C, roof, lantern, pavilion, rail, pinnacle } from './architecture.js?v=82c28db78a79';
-import { value } from './masonry.js?v=82c28db78a79';
-import { worker } from './trade.js?v=82c28db78a79';
-import { air } from './daylight.js?v=82c28db78a79';
+import { viaduct, tide } from './layout.js?v=aa02f4a548d6';
+import { Shop, colors as C, roof, lantern, pavilion, rail, pinnacle } from './architecture.js?v=aa02f4a548d6';
+import { value } from './masonry.js?v=aa02f4a548d6';
+import { worker } from './trade.js?v=aa02f4a548d6';
+import { air } from './daylight.js?v=aa02f4a548d6';
 
 const pi=Math.PI,tau=pi*2;
 const {span,cap,rise,base}=viaduct;

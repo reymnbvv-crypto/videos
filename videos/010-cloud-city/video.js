@@ -1,36 +1,36 @@
 import { THREE as T, createThreeLayer } from '../../engine/three.js?v=20261213-2';
-import { showStudy } from './behind.js?v=82c28db78a79';
-export { study } from './behind.js?v=82c28db78a79';
-import { atmosphere } from './atmosphere.js?v=82c28db78a79';
-import { forest } from './pines.js?v=82c28db78a79';
-import { sanctuaries } from './islands.js?v=82c28db78a79';
-import { skeins } from './cranes.js?v=82c28db78a79';
-import { pilot } from './flight.js?v=82c28db78a79';
-import { sunlight } from './daylight.js?v=82c28db78a79';
-import { stoneForest } from './karst.js?v=82c28db78a79';
-import { harbour } from './harbour.js?v=82c28db78a79';
-import { airships } from './fleet.js?v=82c28db78a79';
-import { shipping } from './shipping.js?v=82c28db78a79';
-import { aqueduct, freight, standards } from './aqueduct.js?v=82c28db78a79';
-import { workshops, skyroads } from './workshops.js?v=82c28db78a79';
-import { ropeway } from './ropeway.js?v=82c28db78a79';
-import { metropolis } from './city.js?v=82c28db78a79';
-import { waterworks } from './mill.js?v=82c28db78a79';
-import { river } from './cascade.js?v=82c28db78a79';
-export { chapters } from './shots.js?v=82c28db78a79';
+import { showStudy } from './behind.js?v=aa02f4a548d6';
+export { study } from './behind.js?v=aa02f4a548d6';
+import { atmosphere } from './atmosphere.js?v=aa02f4a548d6';
+import { forest } from './pines.js?v=aa02f4a548d6';
+import { sanctuaries } from './islands.js?v=aa02f4a548d6';
+import { skeins } from './cranes.js?v=aa02f4a548d6';
+import { pilot } from './flight.js?v=aa02f4a548d6';
+import { sunlight } from './daylight.js?v=aa02f4a548d6';
+import { stoneForest } from './karst.js?v=aa02f4a548d6';
+import { harbour } from './harbour.js?v=aa02f4a548d6';
+import { airships } from './fleet.js?v=aa02f4a548d6';
+import { shipping } from './shipping.js?v=aa02f4a548d6';
+import { aqueduct, freight, standards } from './aqueduct.js?v=aa02f4a548d6';
+import { workshops, skyroads } from './workshops.js?v=aa02f4a548d6';
+import { ropeway } from './ropeway.js?v=aa02f4a548d6';
+import { metropolis } from './city.js?v=aa02f4a548d6';
+import { waterworks } from './mill.js?v=aa02f4a548d6';
+import { river } from './cascade.js?v=aa02f4a548d6';
+export { chapters } from './shots.js?v=aa02f4a548d6';
 // 極近的棘爪、窗鈴和水珠另留給播放器。距離、長尾與都卜勒聲已隨三條分軌輸出。
 export const audioCues=[
   {at:9.968,sfx:'pop',gain:.024,pitch:1.41},
-  {at:13.229,sfx:'pop',gain:.032,pitch:1.78},
-  {at:13.448,sfx:'tick',gain:.039,pitch:.52},
-  {at:14.036,sfx:'tick',gain:.03,pitch:.46},
-  {at:26.454,sfx:'tick',gain:.051,pitch:.64},
-  {at:26.957,sfx:'tick',gain:.05,pitch:.49},
-  {at:27.932,sfx:'chime',gain:.03,pitch:.56123},
-  {at:30.868,sfx:'tick',gain:.057,pitch:.59},
-  {at:31.608,sfx:'tick',gain:.044,pitch:.43},
-  {at:32.848,sfx:'tick',gain:.042,pitch:.82},
-  {at:34.962,sfx:'tick',gain:.052,pitch:.67},
+  {at:13.353,sfx:'tick',gain:.039,pitch:.52},
+  {at:13.634,sfx:'pop',gain:.032,pitch:1.78},
+  {at:13.972,sfx:'tick',gain:.03,pitch:.46},
+  {at:26.475,sfx:'tick',gain:.051,pitch:.64},
+  {at:27.032,sfx:'tick',gain:.05,pitch:.49},
+  {at:28.012,sfx:'chime',gain:.03,pitch:.56123},
+  {at:30.725,sfx:'tick',gain:.057,pitch:.59},
+  {at:31.467,sfx:'tick',gain:.044,pitch:.43},
+  {at:32.861,sfx:'tick',gain:.042,pitch:.82},
+  {at:34.939,sfx:'tick',gain:.052,pitch:.67},
   {at:51.899,sfx:'chime',gain:.024,pitch:1.12246},
 ];
 

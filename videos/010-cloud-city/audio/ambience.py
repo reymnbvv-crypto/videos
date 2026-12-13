@@ -177,6 +177,7 @@ def arch_echo(track,v):
     first,last = 26.46,29.49
     t = clock(last-first)+first
     target = slice(round(first*SR),round(last*SR))
+    source = np.mean(track,axis=0)
     for side in [-1,1]:
         path = deck['x'] + (deck['span']*.5-9)*side
         x = v.at(t,v.pos[0])
@@ -185,7 +186,6 @@ def arch_echo(track,v):
         depth = 2*radius/SPEED_OF_SOUND
         samples = (t-depth)*SR
         strength = np.exp(-.000109*dz**2) * envelope(t-first,.31,.52)
-        source = np.mean(track,axis=0)
         wet = band(np.interp(samples,np.arange(source.size),source),87,1778)
         track[int(side>0),target] += wet*strength*.427
     return track

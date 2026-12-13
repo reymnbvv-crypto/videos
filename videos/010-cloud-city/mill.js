@@ -1,8 +1,8 @@
 import { THREE as T } from '../../engine/three.js';
-import { mills, tide, millFlow } from './layout.js?v=82c28db78a79';
-import { foundry } from './model.js?v=82c28db78a79';
-import { Shop, colors as C, roof, lantern, pavilion, rail, intake } from './architecture.js?v=82c28db78a79';
-import { worker, crate } from './trade.js?v=82c28db78a79';
+import { mills, tide, millFlow } from './layout.js?v=aa02f4a548d6';
+import { foundry } from './model.js?v=aa02f4a548d6';
+import { Shop, colors as C, roof, lantern, pavilion, rail, intake } from './architecture.js?v=aa02f4a548d6';
+import { worker, crate } from './trade.js?v=aa02f4a548d6';
 
 const tau=2*Math.PI;
 // 橫軸的車削件，剖面為半徑與軸向深度。壓圈、飛輪和連桿軸瓦用同一個輪廓規則。
@@ -17,10 +17,20 @@ function cap(b,x,y,z,r,c){
   lathe(b,x,y,z,[[r,0],[r,r*.69],[r*.84,r*.84],[0,r*.84]],2,c,6);
 }
 
+// 讓離線的閥聲和畫面共用十字頭行程，連桿角度從同一組分量求出。
+const linkLength=14.38;
+export const eccentric=[4.52,3.74,0,0,3.98,4.15,3.66,0];
+export const pinionAngle=angle=>Math.PI/24-3*angle;
+export function stroke(i,theta){
+  const dx=eccentric[i]*Math.cos(theta),dy=eccentric[i]*Math.sin(theta);
+  const down=Math.sqrt(linkLength*linkLength-dx*dx);
+  return {dx,dy,down};
+}
+
 // 輪緣 72 齒帶動 24 齒副輪，伸出軸承的部分帶動曲柄和往復泵。連桿不拉伸。
 function pump(i,bottom,root,pinion,b,light,fine){
   const {x,y}=pinion.position;
-  const z=26.65,linkLength=14.38,throwR=[4.52,3.74,0,0,3.98,4.15,3.66,0][i];
+  const z=26.65,throwR=eccentric[i];
   const jade=[0x275653,0x813a24,0,0,0x2a4948,0x884626,0x295759][i];
   const disc=new Shop(),rod=new Shop(),cross=new Shop();
   const axle=(pr,m,c,n)=>lathe(disc,0,0,0,pr,m,c,n);
@@ -158,9 +168,7 @@ function pump(i,bottom,root,pinion,b,light,fine){
   b.beamOf(1,[31.34,-78.281,17.968],[31.34,-72.48,26.41],1.74,C.red);
   for(const u of [-69.66,-66.17,-61.773])b.block(2,31.359,u,23.441,5.343,.359,6.818,C.bronze);
   return ()=>{
-    const theta=pinion.rotation.z;
-    const dx=throwR*Math.cos(theta),dy=throwR*Math.sin(theta);
-    const down=Math.sqrt(linkLength*linkLength-dx*dx);
+    const {dx,dy,down}=stroke(i,pinion.rotation.z);
     arm.position.set(x+dx,y+dy,z);
     arm.rotation.z=-Math.atan2(dx,down);
     piston.position.set(x,y+dy-down,z);
@@ -254,7 +262,7 @@ function millHouse(b,i,fine){
 
 // 主軸穿過兩道牌架。前架用較瘦的鐵肋，以免遮住正面的副齒輪。
 function buildFrame(world,root,pinion,light,i,omega,bottom,fine) {
-  const pumping=[0,1,4,5,6].includes(i);
+  const pumping=eccentric[i]>0;
   const b=new Shop(),side=Math.sign(omega);
   const stone=0x756e61,iron=0x414849,brass=0xc78240,bronze=0x926143,
         red=0x873520,cedar=0x663b25,slate=0x27373b,jade=0x49726a;
@@ -517,7 +525,7 @@ export async function waterworks(env,world,scene,light,fine) {
       rigs.forEach(({drum,pinion,omega,drive},i)=>{
         const angle=t*omega+i*.43;
         drum.rotation.z=angle;
-        pinion.rotation.z=Math.PI/24-3*angle;
+        pinion.rotation.z=pinionAngle(angle);
         drive?.();
       });
     }

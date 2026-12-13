@@ -1,9 +1,9 @@
 // 向上運貨，向下配重。上游輪機沿山壁帶動兩部絞索，底層面向渡槽，頂層通往艇庫。
 import { THREE as T } from '../../engine/three.js';
-import { crate, worker, pennants, signalman, porters } from './trade.js?v=82c28db78a79';
-import { Shop, colors as C, lantern, rail, pavilion, roof, pinnacle } from './architecture.js?v=82c28db78a79';
-import { dial } from './aqueduct.js?v=82c28db78a79';
-import { lift, cageHeight, tide } from './layout.js?v=82c28db78a79';
+import { crate, worker, pennants, signalman, porters } from './trade.js?v=aa02f4a548d6';
+import { Shop, colors as C, lantern, rail, pavilion, roof, pinnacle } from './architecture.js?v=aa02f4a548d6';
+import { dial } from './aqueduct.js?v=aa02f4a548d6';
+import { lift, cageHeight, tide } from './layout.js?v=aa02f4a548d6';
 import { createPRNG } from '../../engine/core.js';
 
 const sides=[-1,1], pi=Math.PI;
@@ -413,6 +413,16 @@ const taper=u=>{
   u=T.MathUtils.clamp(u,0,1);
   return u*u*u*(10+u*(6*u-15));
 };
+// 音效沿同一條索求捲筒轉速、台車輪位與落盤時刻。
+export function berth(k){
+  return {z:-1246-48*k,x:334,floor:282,h:[35,43,0,33,45,32][k]};
+}
+export function transfer(k,t){
+  const high=k===0?taper((t-31.823)/8.294):1.-taper((t-35.334)/8.263);
+  const change=(k===0?29.23:31.43)*high;
+  const travel=k===0?14.144*taper((t-36.715)/6.536):-89.412*(1.-taper((t-13.26)/26.508));
+  return {change,travel,turn:-change/1.24};
+}
 function gantry(parent,light,k,x,z,floor,height,fine){
   const group=new T.Group();
   group.name='泊位吊運 '+k;
@@ -494,12 +504,11 @@ function gantry(parent,light,k,x,z,floor,height,fine){
   rope.position.y=height+13.22;
   group.add(load,rope,cart,drum);
   return t=>{
-    const high=k===0?taper((t-31.823)/8.294):1.-taper((t-35.334)/8.263);
-    const change=(k===0?29.23:31.43)*high;
+    const {change,travel,turn}=transfer(k,t);
     load.position.y=dock+change;
     rope.scale.y=rope.position.y-(load.position.y+hook);
-    drum.rotation.z=-change/1.24;
-    cart.position.z=k===0?14.144*taper((t-36.715)/6.536):-89.412*(1.-taper((t-13.26)/26.508));
+    drum.rotation.z=turn;
+    cart.position.z=travel;
     wheel.rotation.x=twin.rotation.x=cart.position.z/.708;
   };
 }
@@ -575,8 +584,7 @@ function wharf(world,water,light,fine) {
   const streamers=[],jobs=[];
   const r=createPRNG(6204432);
   for(let k=0;k<6;k++){
-    const z=-1246-48*k,x=334,floor=282;
-    const h=[35,43,0,33,45,32][k],active=k<2;
+    const {z,x,floor,h}=berth(k),active=k<2;
     const b=new Shop();
     b.block(7,0,-9.41,0,49.622,14.477,49.301,C.stone,62.82,48);
     b.block(1,0,-1.804,0,63.136,3.775,47.989,C.cedar);

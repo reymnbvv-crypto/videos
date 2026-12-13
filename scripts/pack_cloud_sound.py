@@ -1,6 +1,7 @@
 """重製《雲山巨城》的同步 WAV，核對原始混音與放映版並打包。"""
 
 import argparse
+import asyncio
 import csv
 import io
 import json
@@ -14,12 +15,14 @@ import numpy as np
 from scipy.io import wavfile
 
 from pack_cloud_stills import ROOT, OUTPUT, navigation
+from render_mp4 import SETUP, make_job, original_mix, render_page, transfer, write_mix
 from screening_mp4 import webvtt
-from verify_cloud_audio import SR, decode, reference
+from verify_cloud_audio import SR, compare as compare_audio, decode, reference
 
 STEMS = OUTPUT / "010-sound"
 TRACK = OUTPUT / "010-soundtrack.wav"
 MIX = OUTPUT / "010-cloud-city.mix.wav"
+LISTEN = OUTPUT / "010-cloud-city-audition.wav"
 MOVIE = OUTPUT / "010-cloud-city.mp4"
 DURATION = 54
 
@@ -127,32 +130,62 @@ def schedule(data):
     return lines.getvalue().encode("utf-8-sig")
 
 
-def package():
+async def audition(gl):
+    """只跑匯出引擎的聲音通道，保留片頭與片尾，測試聲音無須逐格算圖。"""
+    job, seconds = make_job(argparse.Namespace(
+        video=ROOT.name, fixture=False, start=0, duration=None, scale=.25, no_subtitles=True,
+    ))
+    if seconds != DURATION:
+        raise ValueError("片長已改動，請同步檢查時間表")
+    count = round(seconds * SR)
+    settings = {"offset": 0, "samples": count, "bgmWav": original_mix(job, TRACK)}
+    with TemporaryDirectory(dir=OUTPUT) as tmp:
+        raw, wav = Path(tmp, "audio.f32le"), Path(tmp, LISTEN.name)
+        async with render_page(gl_egl=gl) as (page, server):
+            await page.evaluate(SETUP, {**job, "sink": server.sink})
+            with raw.open("wb") as sound:
+                await transfer(page, server, "audio", sound, count * 8, SR * 8, settings)
+        write_mix(raw, wav, count)
+        compare_audio(decode(TRACK, seconds, exact=True), samples(wav, 32), 0)
+        wav.replace(LISTEN)
+    print("已核對劇院試聽混音", LISTEN)
+
+
+def package(preview=False):
     compare(STEMS)
-    samples(MIX, 32)
-    reference(MIX, decode(MOVIE, DURATION), DURATION, 0)
+    if not preview:
+        samples(MIX, 32)
+        reference(MIX, decode(MOVIE, DURATION), DURATION, 0)
     data = navigation()
     captions = json.loads((ROOT / "subtitles.json").read_text(encoding="utf-8"))
     if len(captions) != 21:
         raise ValueError("字幕數量改變，請同步修訂分軌說明")
     files = {name: STEMS / name for name in names()}
-    files["05-放映混音.wav"] = MIX
+    files["05-放映混音.wav"] = LISTEN if preview else MIX
     files["分軌說明.txt"] = ROOT / "audio/分軌說明.txt"
+    titles = {}
     for name, src, rows, key in [
         ("章節.vtt", "chapters.vtt", data["chapters"], "title"),
         ("聲音字幕.vtt", "zh-Hant.vtt", captions, "text"),
     ]:
         source = ROOT / "media" / src
-        if source.read_text(encoding="utf-8") != webvtt(rows, DURATION, key):
+        text = webvtt(rows, DURATION, key)
+        if preview:
+            titles[name] = text
+            continue
+        if source.read_text(encoding="utf-8") != text:
             raise ValueError(f"放映版 {src} 與時間表不符")
         files[name] = source
-    dest = OUTPUT / "010-cloud-city-sound.zip"
+    dest = OUTPUT / ("010-cloud-city-audition.zip" if preview else "010-cloud-city-sound.zip")
     prefix = "010-雲山巨城-聲音/"
     with TemporaryDirectory(dir=OUTPUT) as tmp:
         path = Path(tmp, dest.name)
         table = Path(tmp, "航拍時間表.csv")
         table.write_bytes(schedule(data))
         files[table.name] = table
+        for name, text in titles.items():
+            files[name] = Path(tmp, name)
+            files[name].write_text(text, encoding="utf-8", newline="\n")
         with ZipFile(path, "w", ZIP_DEFLATED, compresslevel=4) as out:
             for name, source in sorted(files.items()):
                 out.write(source, prefix + name)
@@ -169,18 +202,23 @@ def package():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stems", action="store_true", help="重製 24 位元分軌，不改動影片或網站的聲音檔")
-    parser.add_argument(
+    parser.add_argument("--gl-egl", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--audition", action="store_true", help="僅跑劇院混音，製作獨立試聽 WAV 和分軌壓縮檔")
+    mode.add_argument(
         "--archive", action="store_true", help="使用已重製的分軌、完整母帶混音和放映字幕打包"
     )
     args = parser.parse_args()
-    if not args.stems and not args.archive:
-        parser.error("請選擇 --stems 或 --archive，或兩者並用")
+    if not (args.stems or args.archive or args.audition):
+        parser.error("請選擇 --stems、--archive 或 --audition")
     if not TRACK.is_file():
         raise FileNotFoundError(f"{TRACK} 不存在，請先重製本片的原始混音")
     if args.stems:
         render()
-    if args.archive:
-        package()
+    if args.audition:
+        asyncio.run(audition(args.gl_egl))
+    if args.archive or args.audition:
+        package(args.audition)
 
 
 if __name__ == "__main__":

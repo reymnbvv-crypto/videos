@@ -1,5 +1,7 @@
 """解碼《雲山巨城》混音與分軌。可指定 MP4 逐段量測電影音軌相對於原始混音的延遲。"""
 import argparse
+import asyncio
+import sys
 import json
 import re
 import subprocess
@@ -125,6 +127,78 @@ def reference(path, take, seconds, start):
     check_sides(original, take, 0, 0)
 
 
+async def space(gl):
+    """重放機械和旗面，抽查兩段聲路是否仍然貼著山谷實景。"""
+    from cloud_frames import SETUP, render_page
+    sys.path.insert(0,str(ROOT/'audio'))
+    from acoustics import Valley, CONTROL, SPEED_OF_SOUND, Source, ECHOES
+    from foley import valves, winding, snaps
+
+    v = Valley()
+    assert len(v.t)==54*CONTROL+1
+    assert np.allclose(v.cars[0,3],-v.cars[1,3])
+    assert np.max(abs(v.cars[:,3]+v.cars[:,4]*(.327*.96)))<1.e-6
+    near = [v.project(c[:3]).nearest() for c in v.cars]
+    assert near[0][2]<-.85 and near[1][2]>.1
+    print('索輪最近距離與聲像','、'.join(f'{m:.2f} m ({pan:+.2f}) @ {t:.3f} s' for t,m,pan in near))
+    for k in range(2):
+        y,z,angle = v.hoists[k]
+        assert np.max(abs(y+1.24*angle))<1.e-6
+        assert np.max(abs(z[y<.01]))<.001
+        start,end = winding(v,k)
+        print(f'泊位 {k+1}，捲筒工作於 {start:.3f} 至 {end:.3f} 秒，行程 {np.ptp(y):.2f} m')
+    assert len(v.plungers)==5
+    events = 0
+    for k in v.plungers:
+        p = v.project(v.pump(k))
+        for t,bottom in valves(v,k):
+            assert p.at_ear(t)>t
+            y = v.plungers[k]
+            assert abs(v.at(t,y)-(min(y) if bottom else max(y)))<.0001
+            events += 1
+    assert events>=31
+    tail = v.project(v.vessel(0,*v.cloth))
+    closest,d,pan = tail.nearest()
+    flaps = [tail.at_ear(t) for t,_ in snaps(v)]
+    assert min(abs(t-closest) for t in flaps)<.34 and pan>.6
+    print(f'泵閥折返 {events} 次，{len(flaps)} 次旗面彈動，旗尖聲源在 {closest:.3f} 秒距鏡頭 {d:.2f} m')
+
+    times = {'viaduct':[18.448,19.159,19.478,19.9,20.61,21.064],
+             'port':[36.39,36.71,37.2,37.782,38.5], 'pier':[42.36,42.66,43,43.34,44.23],
+             'hull':[39.873,40.3,40.72,41.029,41.72,41.99,42.35,42.97,43.34],
+             'isles':[46.98,47.5,48.01,49.439,49.87,50.71,51.05]}
+    def at(t,pos):
+        return np.array([v.at(t,x) for x in pos])
+    paths = []
+    timing = []
+    for name,points in ECHOES.items():
+        direct = v.project(v.call(name))
+        for via,level in points:
+            path = Source(v,direct.path,via)
+            assert 0<level<1
+            rays = []
+            for t in times[name]:
+                arrival = path.at_ear(t)
+                assert arrival>direct.at_ear(t)
+                if arrival>=v.t[-1]:
+                    continue
+                a,b = at(t,direct.path),at(arrival,v.pos)
+                expected = (np.linalg.norm(via-a)+np.linalg.norm(b-via))/SPEED_OF_SOUND
+                timing.append(abs(arrival-t-expected))
+                rays.extend([a.tolist(),b.tolist()])
+            assert rays
+            paths.append(dict(name=name,via=via,rays=rays))
+    assert max(timing)<1/SR
+    meta = json.loads((ROOT/'meta.json').read_text())
+    async with render_page(gl_egl=gl) as (page, _):
+        setup = SETUP.replace('window.dispose=', 'window.valley=session.state;window.dispose=')
+        await page.evaluate(setup, dict(meta=meta,width=720,board=False,mode='',sampleGrid=4))
+        result = await page.evaluate((REPO_ROOT/'scripts/echo_clearance.js').read_text(),paths)
+        await page.evaluate('window.dispose()')
+    print(f"{result['count']} 個聲音反射點與實景相距至多 {result['far']:.3f} m，"
+          f"{result['tests']} 段聲路無遮擋，最大時差 {max(timing)*1.e6:.2f} 微秒")
+
+
 def verify(path=None,start=0,duration=None,lossless=None):
     meta = json.loads((ROOT/'meta.json').read_text())
     captions = json.loads((ROOT/'subtitles.json').read_text())
@@ -162,7 +236,11 @@ if __name__=='__main__':
     parser.add_argument('--start',type=float,default=0)
     parser.add_argument('--duration',type=float)
     parser.add_argument('--lossless', type=Path, help='另與劇院完整無損混音比對，應已含音效及母帶保護')
+    parser.add_argument('--space',action='store_true',help='以 Three.js 實景檢查機械時序與反射路徑')
+    parser.add_argument('--gl-egl',action='store_true')
     args = parser.parse_args()
     if args.lossless and not args.file:
         parser.error('請指定要核對的電影檔案')
+    if args.space:
+        asyncio.run(space(args.gl_egl))
     verify(args.file,args.start,args.duration,args.lossless)

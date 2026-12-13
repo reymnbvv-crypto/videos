@@ -245,19 +245,25 @@ python3 scripts/verify_cloud_audio.py renders/010-cloud-city.mp4 --lossless rend
 
 `acoustics.py` 從航線和場景資料每秒取 120 組位置，回推聲音發出時的位置與左右耳的到達時間。水輪、水閘、鋼索、飛艇的位置或速率改動後，要重製混音。幾個近距離的接觸聲另由 `video.js` 的 `audioCues` 疊入。總輸出經過 Web Audio 母帶保護器，可能有數毫秒固定前視延遲。`verify_cloud_audio.py` 會比對解碼後的聲道、取樣數和峰值，並沿時間軸取多個視窗交叉比對波形，分辨固定差值和音訊逐漸漂移。檢查全片時，去掉選段參數。
 
+客車的輪軸角度和吊點弧長、吊臂捲筒的收繩量、往復泵的十字頭行程都由畫面提供。艇槳按船身的俯仰與側傾定位，布料短音取引風旗外端相對船身的加速度。列車與飛艇的汽笛、港鐘和島上遠鐘另有 12 處早期反射。聲音先從發聲時的位置到反射點，再由反射點傳到移動中的鏡頭。其餘尾音由立體聲殘響補上。反射點來自山谷的固定實景，強度按混音選定，沒有模擬整座城的聲波繞射。
+
+調整山壁、橋面、碼頭或聲源後可執行 `python3 scripts/verify_cloud_audio.py --space --gl-egl`。檢查行程和旗面時序，於發聲前後抽查通往反射點的兩段聲程與最近的實景，並把距離除以每秒 343 公尺，核對傳聲時間。幾何檢查忽略樹葉、霧和活動物體。如反射面已搬移，需於 `audio/acoustics.py` 的 `ECHOES` 更新該組世界座標，重製混音並回聽。
+
 每秒另核對左右兩條波形及左右差，避免只比對中央聲道時漏掉聲像錯置。以 `--lossless` 指定全長電影混音，可比較 AAC 編碼前後的全頻與高頻誤差。合併單聲道時採左右等量相加取半，在 0.4 秒的視窗內分別計算全頻、30–140 Hz 和 240–7000 Hz 的能量變化。這些是數位訊號量測，無法代表特定喇叭上的聽感。
 
 ### 下載用的立體聲分軌
 
-想在剪輯軟體裡拆開樂曲、風瀑和飛行聲，可以從相同的樂譜與定位程式重製三軌。先依上節產生 `renders/010-soundtrack.wav`，再執行第一行。第二行須等全長無損混音、母帶 MP4 和[網站播放檔](#同時提供-720p-與-1080p)都完成。
+想在剪輯軟體裡拆開樂曲、風瀑和飛行聲，可以從相同的樂譜與定位程式重製三軌。先依上節產生 `renders/010-soundtrack.wav`，再執行第一行。第二行先做試聽。第三行須等全長無損混音、母帶 MP4 和[網站播放檔](#同時提供-720p-與-1080p)都完成。
 
 ```bash
 python3 scripts/pack_cloud_sound.py --stems
+python3 scripts/pack_cloud_sound.py --audition --gl-egl
 python3 scripts/pack_cloud_sound.py --archive
 ```
 
 - `--stems` 產生 `renders/010-sound/` 下三條 24 位元 WAV 和一條合奏。重製過程不會寫入網站的 MP3。程式會把合奏逐樣本對照原始混音，再驗證三軌的和。
-- `--archive` 加入 `renders/010-cloud-city.mix.wav`，核對這條送入 AAC 前的 32 位元浮點混音與母帶的時間對齊，並查驗兩份 WebVTT 和航段。完成後在 `renders/010-cloud-city-sound.zip` 保留五份 WAV、[分軌說明](../videos/010-cloud-city/audio/分軌說明.txt)、章節、聲音字幕和逐段航拍時間表。兩個選項可以合用。
+- `--audition` 用劇院離線混音，直接得到 `renders/010-cloud-city-audition.wav` 和 `renders/010-cloud-city-audition.zip`。預先檢查左右聲道、合奏和 12 個額外打點。章節與聲音字幕由當下的航段與字幕檔生成，無須先算出 MP4。可以和 `--stems` 合用。
+- `--archive` 加入 `renders/010-cloud-city.mix.wav`，核對這條送入 AAC 前的 32 位元浮點混音與母帶的時間對齊，並查驗兩份 WebVTT 和航段。完成後在 `renders/010-cloud-city-sound.zip` 保留五份 WAV、[分軌說明](../videos/010-cloud-city/audio/分軌說明.txt)、章節、聲音字幕和逐段航拍時間表。可以和 `--stems` 合用。
 - 所有聲音檔都和第 0 秒對齊。要重新調整平衡，請只開 01、02、03。要搭配成片畫面並保留放映引擎的 12 個聲音打點，只開 05。
 
 ### 逐格檢視編碼損失
