@@ -6,6 +6,8 @@
 
 ## 原創動畫與無配音敘事
 
+規劃大尺度場景或一鏡到底的航拍時，參考[《雲山巨城》十段航線](../videos/010-cloud-city/README.md)與[互動技術手記](https://reymnbvv-crypto.github.io/videos/docs/examples/cloud-city/)。看同一機位的兩版街區、速度積分、視線提前量，以及如何從機械動作決定聲音時刻。
+
 製作有連續劇情、3D 運鏡或多場景的影片時，搭配[程式動畫導演手冊](CINEMATIC.md)。從[《紙鯨》30 鏡的實際程式和時間](examples/PAPER-WHALE.md)查看動態分鏡、立體模型、聲音分軌和入水設計。劇院「幕後」可將案例定位到相應函式，並複製該鏡的提示詞。
 
 [網站製作指南](https://reymnbvv-crypto.github.io/videos/#/guide)提供十組可拖曳的圖版、原創短片企劃表，以及可下載的五秒摺紙案例。若已有使用者企劃，優先採用其片長、主題和節奏。多檔案影片修改後，用 `python3 scripts/version_video.py <影片 ID>` 同步靜態模組相依，再做[驗證](cinematics/QA.md)。

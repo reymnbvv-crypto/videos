@@ -1,4 +1,4 @@
-/** 《紙鯨》製作指南。靜態圖版與本文可在沒有 WebGL 的裝置上獨立使用。 */
+/** 原創動畫製作指南。靜態圖版與本文可在沒有 WebGL 的裝置上獨立使用。 */
 import { ASPECT_PRESETS, formatTimecode } from '../engine/core.js';
 import { THEME_LIST } from '../engine/themes.js';
 import { fetchWithRetry } from '../engine/assets.js?v=20261212-3';
@@ -50,6 +50,13 @@ function home(app, host) {
         <span>${time(book.cover.t)}</span>　${esc(book.cover.label)}　↗
       </a>
     </header>
+    <a class="guide-feature" href="./docs/examples/cloud-city/">
+      <img src="./videos/010-cloud-city/stills/t0965.webp" alt="" width="384" height="216">
+      <div><div class="guide-kicker">航拍技術手記　/　Three.js</div>
+        <h2>《雲山巨城》怎麼把一萬戶人家藏進山裡？</h2>
+        <p>拖曳比較兩版山城，沿著 54 秒的航速曲線，聽水輪、纜車和飛艇接力。</p></div>
+      <span aria-hidden="true">→</span>
+    </a>
     <section aria-labelledby="guide-chapters">
       <div class="guide-row guide-section-title">
         <div><h2 id="guide-chapters">從分鏡到成片</h2>

@@ -8,6 +8,7 @@
 
 ## 選一個入口
 
+- **想拍連續航拍**　讀[《雲山巨城》技術手記](https://reymnbvv-crypto.github.io/videos/docs/examples/cloud-city/)。比較同一機位下兩版山城的輪廓，再從第 1,736 格觀察攝影機如何先抬頭、後爬升。[十段航線](../videos/010-cloud-city/README.md)可直達劇院的相應畫格。
 - **離線翻閱**　下載[三十鏡製作手記 PDF](cinematics/Paper-Whale.pdf)。橫式 16 頁，第 3 到 12 頁對照同一刻的動態分鏡與正片。第 13 頁可讀穿海波形，第 14 頁看紙鯨展開，第 15 頁可列印畫分鏡。連網時點圖可開啟同一刻的畫面。
 - **想先看懂手法**　打開[製作指南](https://reymnbvv-crypto.github.io/videos/#/guide)，先試第六章的水面開關。再進劇院按「幕後」，切換左右比對，拖動分隔線。按「從鏡首播放」看動作，暫停後用左右方向鍵檢查接觸。
 - **想自己做一支**　用[企劃表](https://reymnbvv-crypto.github.io/videos/#/guide/plan)寫下五段動作、畫幅和聲音記號。複製提示詞或下載 `PLAN.md`。表單只暫存在目前瀏覽器分頁，不會代為建立專案。

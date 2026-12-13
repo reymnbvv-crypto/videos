@@ -1,4 +1,4 @@
-"""驗證十章製作指南、靜態圖版、幕後連結、試聽及短片企劃。"""
+"""驗證十章製作指南、圖版、幕後連結、分軌試聽、短片企劃與航拍手記。"""
 
 import hashlib
 import json
@@ -244,6 +244,52 @@ def check_fold_movie(page, base):
     print("停用 WebGL 仍可播放兩種摺角，按需載入、同格對照、字幕與收起暫停通過",flush=True)
 
 
+def check_cloud_story(browser, base):
+    page, errors = setup(browser, True)
+    page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
+    # 不替換真實播放器，記下實際解碼後交給 Web Audio 的區間。
+    page.add_init_script("""{
+        window.cues = [];
+        const proto = AudioBufferSourceNode.prototype, start = proto.start;
+        proto.start = function(when, offset, duration) {
+            start.apply(this, arguments);
+            window.cues.push([offset, duration, Math.round(this.buffer.duration)]);
+        };
+    }""")
+    page.goto(base + "#/guide")
+    page.tap('.guide-feature')
+    page.wait_for_selector('#speed:not(:empty)')
+    assert page.inner_text('#speed') == '82.79 m/s'
+    assert page.inner_text('#grade') == '-1.44°' and page.inner_text('#pitch') == '+4.98°'
+    page.tap('[data-frame="965"]')
+    assert page.inner_text('#speed') == '26.67 m/s'
+    page.locator('#frame').press('ArrowRight')
+    assert 't=16.100000&mode=camera' in page.get_attribute('#inspect', 'href')
+    assert not page.evaluate("performance.getEntriesByType('resource').some(r=>r.name.includes('.mp3'))")
+    for width in [320, 390, 700, 844, 1380]:
+        page.set_viewport_size(dict(width=width, height=800))
+        assert page.evaluate("document.documentElement.scrollWidth") == width
+    page.set_viewport_size(dict(width=390, height=844))
+    page.evaluate("""Promise.all(Array.from(document.images, img=>{
+        img.loading = 'eager'; return img.decode();
+    }))""")
+    figures = page.locator('.wipe input')
+    assert figures.count() == 3
+    for slider in figures.all():
+        slider.tap(position={'x': 86, 'y': 55})
+        assert 19 < int(slider.input_value()) < 26
+    for i, interval in enumerate([[19, 6], [28, 4], [40, 6], [13, 6]]):
+        page.locator('[data-stem]').nth(i).tap()
+        page.wait_for_function("n => cues.length === n", arg=i+1, timeout=5000)
+        assert page.evaluate('cues.at(-1)') == [*interval, 54]
+        assert page.locator('[data-stem][aria-pressed=true]').count() == 1
+    page.tap('[data-stem="score"]')
+    assert not page.locator('[data-stem][aria-pressed=true]').count()
+    assert not errors, errors
+    page.close()
+    print("《雲山巨城》航拍手記的三組比較、逐格讀數、分軌區間與觸控版面通過", flush=True)
+
+
 def check_mobile(browser, base):
     page, errors = setup(browser, True)
     page.goto(base + "#/guide", wait_until="domcontentloaded")
@@ -295,6 +341,7 @@ if __name__ == "__main__":
             browser = p.chromium.launch(executable_path=CHROME_PATH, args=['--disable-webgl'])
             check_poster(browser, base, True)
             check_mobile(browser, base)
+            check_cloud_story(browser, base)
             browser.close()
     finally:
         server.shutdown()

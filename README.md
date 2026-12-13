@@ -6,6 +6,14 @@ CodeReel Studio 以時間軸驅動 Canvas 2D、選用的 Three.js / WebGL 2 圖�
 
 ---
 
+## 《雲山巨城》如何把一萬戶人家藏進山裡？
+
+[互動航拍手記](https://reymnbvv-crypto.github.io/videos/docs/examples/cloud-city/)　·　[即時劇院](https://reymnbvv-crypto.github.io/videos/#/video/010-cloud-city)　·　[4K 航拍圖錄](https://reymnbvv-crypto.github.io/videos/videos/010-cloud-city/stills/index.html?t=16.0833)　·　[作品介紹與十段航線](videos/010-cloud-city/README.md)
+
+[![雲山巨城，船艉旗手回旗時的飛艇和山城](docs/examples/cloud-city/2538-now.webp)](https://reymnbvv-crypto.github.io/videos/docs/examples/cloud-city/)
+
+這段 54 秒的 Three.js 長鏡頭飛過 2.26 公里。拖動分隔線比較山城、渡槽和飛艇的兩版實景。在[第 1,736 格](https://reymnbvv-crypto.github.io/videos/docs/examples/cloud-city/#flight)看飛行方向和鏡頭朝向為何分開，或[單聽飛艇的笛聲](https://reymnbvv-crypto.github.io/videos/docs/examples/cloud-city/#water)。文末記錄了如何用五組對照找出 [MP4 黑閃的解法](https://reymnbvv-crypto.github.io/videos/docs/examples/cloud-city/#mp4)。
+
 ## 跟著《紙鯨》做一部無配音短片
 
 [流暢播放《紙鯨》](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale?watch=1)　·　[即時劇院](https://reymnbvv-crypto.github.io/videos/#/video/009-paper-whale)　·　[十章製作指南](https://reymnbvv-crypto.github.io/videos/#/guide)　·　[同規格新片提示詞](docs/CINEMATIC.md#沿用紙鯨規格委託新片)　·　[五段企劃表](https://reymnbvv-crypto.github.io/videos/#/guide/plan)　·　[三十鏡製作手記 PDF](docs/cinematics/Paper-Whale.pdf)
@@ -161,7 +169,7 @@ videos/
 │   ├── DIRECTOR.md             # AI 導演與高質感程式碼影片創作手冊
 │   ├── CINEMATIC.md            # 程式動畫導演手冊與幕後介面
 │   ├── cinematics/             # 十章技術說明、指南資料與影片圖版
-│   ├── examples/               # 紙鯨案例、五秒摺紙模組
+│   ├── examples/               # 雲山巨城航拍手記、MP4 自測、紙鯨案例與五秒摺紙模組
 │   ├── RENDERING.md            # 3D 製作、品質切換與離線算圖
 │   ├── VOICEOVER.md            # 人聲配音工作流、2 階段協作檢查點與對拍規範
 │   └── BGM.md                  # 自製固定旋律 BGM 作曲引擎、曲庫管理與試配規範

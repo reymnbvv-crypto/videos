@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="一鏡飛過 2.26 公里。拖曳比較《雲山巨城》兩版實景，逐格看 Three.js 航速與視線，分軌聽山谷，再拆解超採樣與 MP4 黑閃。">
+  <title>把一萬戶人家藏進山裡 · 《雲山巨城》航拍技術手記</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="story.css">
+  <script type="module" src="story.js"></script>
+</head>
+<body id="top">
+  <header>
+    <nav aria-label="CodeReel Studio">
+      <a href="../../../#/guide">← 製作指南</a>
+      <span>CODE<strong>REEL</strong>　 /　010</span>
+      <a href="../../../#/video/010-cloud-city">進入劇院 ↗</a>
+    </nav>
+    <div class="cover">
+      <img src="2538-now.webp" alt="紅帆飛艇掠過谷口，後方還有一座隱在山霧裡的城" width="1920" height="1080" fetchpriority="high">
+      <div>
+        <p class="label">雲山巨城　／　航拍技術手記</p>
+        <h1>把一萬戶人家<br>藏進山裡</h1>
+        <p>一條航線，兩次俯衝。<br>跟著水往下飛，再跟著貨物上山。</p>
+      </div>
+    </div>
+    <nav class="contents" aria-label="文章章節">
+      <a href="#city">01　尺度</a><a href="#flight">02　航速</a><a href="#water">03　水與聲音</a>
+      <a href="#signal">04　回旗</a><a href="#sampling">05　取樣</a><a href="#mp4">06　黑閃</a>
+    </nav>
+  </header>
+
+  <main>
+    <p class="lead">山城第一次擴建時，我們往主殿後方加了幾千戶人家。飛到第 16 秒，整座城看起來像一根柱子。</p>
+    <p>樓愈蓋愈高，山和房子卻擠成同一塊輪廓。要讓觀眾感到這座城有多深，得讓他們看見兩條街之間隔著什麼。於是我們在屋頂最密的地方，切開了一道峽谷。</p>
+    <p>《雲山巨城》是一段 54 秒的 Three.js 第一視角長鏡頭。從松林、渡槽到飛艇，全程沒有旁白。以下三組對照都沿用初版的攝影機與時間，讓你看清改建的部分。航速曲線則使用定稿機位，和劇院一樣從第 0 格開始計數。</p>
+
+    <section id="city">
+      <h2><small>01　／　16.08 秒</small>先讓山城有背面</h2>
+      <figure class="wide">
+        <div class="wipe">
+          <img src="965-lock.webp" alt="山谷裡的高架水渠、水輪和遠近兩道山城" width="1920" height="1080">
+          <img src="965-before.webp" alt="初版主殿後方的山壁與樓群" width="1920" height="1080">
+          <span aria-hidden="true"></span>
+          <input type="range" min="0" max="100" value="43" aria-label="山城對照，向左看更多改建後的畫面">
+        </div>
+        <figcaption><b>左為初版，右為改建後</b>　左右拖曳，或用方向鍵移動分隔線。從飛艇船尾往右看，找出渾儀後方那一層屋脊。</figcaption>
+      </figure>
+      <p>第一層是近處的輪緣。第二層有渡槽、窗戶和穿過去的船。第三層才是主殿和上城。鏡頭向前走，輪輻像扇子一樣掃過畫面，後面的房子只緩緩挪動。這個位移差讓眼睛量得到距離。</p>
+      <p>我們把北側三座遠峰往後移，在原有的 21 個街坊以外，再往山腰掛上五處上城，用六道長橋跨過街區間的空隙。全谷民居從 3,747 棟增到 10,772 棟。上城沿用渡口約 3.4 公尺的樓高，遠方的窗格因此小得有道理。再把霧留在兩道山脊之間，觀眾就能順著橋，讀出人從哪裡來、要走多遠。</p>
+      <h3>一萬棟房子，哪些要做出窗格？</h3>
+      <p>航線固定，建城時就能估出每棟房子在鏡頭前最近有多遠。高畫質版依這個距離分四級。近處做出瓦當、窗格與布簾，遠處留下簷線。等級在建造時就決定，飛到半路，屋簷不會突然多出一排瓦片。</p>
+      <p>沿街的地塊依寬度分成一到三間店，夠深才往後排第二列。程式把款式、細節等級和所在區域相同的房屋編成一組，用 Three.js 的 <code>InstancedMesh</code> 共用一份幾何。每戶各有位置、朝向和長寬，木料顏色則隨地點緩慢改變。這樣一條巷子看起來像是一起蓋的，到了街口又有不同的日曬痕跡。</p>
+      <aside>
+        <b>換一個檢查方法</b>
+        <p>在<a href="../../../#/video/010-cloud-city?tab=study&amp;t=16.0833&amp;mode=clay">第 965 格的素模</a>暫時拿掉建築色彩，看看哪一道山稜會和屋頂黏在一起。若輪廓已經重合，先改山的位置，再調霧的濃度。</p>
+      </aside>
+      <p class="source">對照程式　<a href="https://github.com/reymnbvv-crypto/videos/blob/main/videos/010-cloud-city/highlands.js">山脊與上城</a>　<a href="https://github.com/reymnbvv-crypto/videos/blob/main/videos/010-cloud-city/streets.js">地塊與懸街</a>　<a href="https://github.com/reymnbvv-crypto/videos/blob/main/videos/010-cloud-city/architecture.js">住宅實例化</a></p>
+    </section>
+
+    <section id="flight">
+      <h2><small>02　／　28.93 秒</small>飛行還在下降，視線已經抬高</h2>
+      <p>第一次俯衝在 9.57 秒左右達到每秒 68.73 公尺。掠過水輪，速度已經在往下收。等到 16.08 秒山城完全露出來，還有每秒 26.67 公尺的前進速度。遠景本來就移得慢，再慢下去，城市出場時就像按了暫停。</p>
+      <p>穿橋要處理另一個問題。相機必須繼續下降，才能沿水道穿出石拱。眼睛卻需要先看見天空，才知道下一步要往哪裡飛。把下面的時間移到第 1,736 格，看「飛行坡度」和「鏡頭仰角」何時分居零度兩側。</p>
+      <figure class="wide chart" aria-label="定稿航線逐格讀數">
+        <div class="chart-head"><b>定稿航速　<span>m/s</span></b><output id="moment" for="frame"></output></div>
+        <div class="plot">
+          <span class="axis" aria-hidden="true"><span>90</span><span>60</span><span>30</span><span>0</span></span>
+          <svg viewBox="0 0 1000 180" preserveAspectRatio="none" aria-hidden="true">
+            <path class="grid" d="M0 0H1000M0 60H1000M0 120H1000M0 180H1000"/>
+            <path id="area"/><path id="line" vector-effect="non-scaling-stroke"/>
+          </svg>
+          <i aria-hidden="true"></i>
+          <input type="range" id="frame" min="0" max="3239" value="1736" aria-label="沿航速曲線逐格移動">
+        </div>
+        <div class="times" aria-hidden="true"><span>0</span><span>9</span><span>18</span><span>27</span><span>36</span><span>45</span><span>54 秒</span></div>
+        <dl>
+          <div><dt>航速</dt><dd id="speed"></dd></div>
+          <div><dt>累計航程</dt><dd id="distance"></dd></div>
+          <div><dt>飛行坡度</dt><dd id="grade"></dd></div>
+          <div><dt>鏡頭仰角</dt><dd id="pitch"></dd></div>
+        </dl>
+        <div class="stops">
+          <button data-frame="574">循瀑</button><button data-frame="965">見城</button>
+          <button data-frame="1736">出拱</button><button data-frame="1985">爬升</button>
+          <button data-frame="2538">並飛</button>
+        </div>
+        <figcaption>拖曳曲線或按左右鍵。兩個角度都以水平為零，向上為正。<a id="inspect" href="../../../#/video/010-cloud-city?tab=study&amp;t=28.9333&amp;mode=camera">看這一格的機位 ↗</a></figcaption>
+      </figure>
+      <p>直接拉長某段時間，常會把頓挫推到它的兩端。有一次試剪，速度的變化看似平順，加速度的變化率峰值卻升到 20.21 m/s³。最後我們保留路線，重新畫速度曲線，把這個峰值降到 10.92 m/s³。</p>
+      <ol>
+        <li><b>先走一次路。</b>用航向、坡度和每一小段的長度，建立一張「累計距離 → 空間座標」的表。樹和房屋沿這條路布置。</li>
+        <li><b>再算何時走到哪裡。</b>每秒取 240 次速度，用每個小區間的中點速度乘上時間，累加成距離。把總距離校正到 2,258.66 公尺，確保第 54 秒仍抵達同一個終點。</li>
+        <li><b>用距離找回位置。</b>找到前後兩筆資料，以三次插值平滑取樣。把抬頭、轉向和側傾分開控制，讓眼睛能提前找出口。</li>
+      </ol>
+      <p>這張圖直接呼叫正片的 <code>flight(t)</code>。在專案根目錄執行以下指令，就能用 Node.js 重算出拱時的三個讀數。</p>
+      <pre aria-label="在專案根目錄用 Node.js 執行的範例"><code>node --input-type=module -e "
+import { flight } from './videos/010-cloud-city/flight.js'
+
+const { speed, grade, pitch } = flight(1736 / 60)
+console.table({ speed, grade, pitch })
+"</code></pre>
+      <p class="source">對照程式　<a href="https://github.com/reymnbvv-crypto/videos/blob/main/videos/010-cloud-city/flight.js">航線與速度積分</a>　<a href="https://github.com/reymnbvv-crypto/videos/blob/main/scripts/verify_flight.mjs">從相鄰機位回算速度</a></p>
+    </section>
+
+    <section id="water">
+      <h2><small>03　／　從輪軸到橋洞</small>水輪轉一圈，泵該響幾次？</h2>
+      <p>沿途八座水輪裡，有五座接著往復泵。大輪 72 齒，小輪 24 齒。大輪轉一圈，小輪得朝反方向轉三圈，連著它的活塞也走完三次往復。每次閥門何時發聲，就有了可以對照的動作。</p>
+      <pre><code>export const pinionAngle = angle =&gt; Math.PI / 24 - 3 * angle</code></pre>
+      <p>前面的常數讓一邊的齒尖在開始時對準另一邊的齒槽。程式以小輪轉角求出曲柄銷的位置，再用固定的連桿長度算出活塞行程。製作音效時，Python 每秒向場景取 120 組位置，直接讀同一組機件的動作。改了輪速，就能按新行程重做聲音。</p>
+      <figure class="wide">
+        <div class="wipe">
+          <img loading="lazy" src="1578-lock.webp" alt="改建後的拱橋、銅燈、垂幡和帆船倒影" width="1920" height="1080">
+          <img loading="lazy" src="1578-before.webp" alt="初版水門和河面" width="1920" height="1080">
+          <span aria-hidden="true"></span>
+          <input type="range" min="0" max="100" value="43" aria-label="水門對照，向左看更多改建後的畫面">
+        </div>
+        <figcaption><b>26.30 秒　左為初版，右為改建後</b>　看拱頂兩側的燈、幡下的懸廊和船邊的水。穿進暗部時，亮的出口仍在畫面中央。</figcaption>
+      </figure>
+      <h3>水面曾經漏掉整道瀑布</h3>
+      <p>俯視河面時，水霧在水線上切出一條筆直的邊。把反射用的攝影機單獨打開，才看見它為了避開水面，連瀑布和蒸汽也一起藏掉了。修正後只隱藏接收倒影的河面，保留落水，讓霧在水線附近漸淡，再為波紋扭曲多留一圈取景空間。</p>
+      <h3>同一面石壁也決定回聲</h3>
+      <p>把山谷中固定的三角面拿來找反射點，兩段路都要通。聲源到石壁，石壁到正在移動的攝影機。其中一段被另一座山擋住，這條路就不能用。聲音每多走 34.3 公尺，約晚 0.1 秒到達。我們保留 12 個早期反射點，較長的尾音再交給殘響。</p>
+      <figure class="listening">
+        <div class="label">戴上耳機　／　分軌試聽</div>
+        <button data-stem="foley" data-start="19" data-end="25" aria-pressed="false"><time>19–25 秒</time>汽笛過後，兩部纜車交會</button>
+        <button data-stem="ambience" data-start="28" data-end="32" aria-pressed="false"><time>28–32 秒</time>水聲從左耳移向右耳</button>
+        <button data-stem="foley" data-start="40" data-end="46" aria-pressed="false"><time>40–46 秒</time>艇笛從港區、遠山傳回來</button>
+        <button data-stem="score" data-start="13" data-end="19" aria-pressed="false"><time>13–19 秒</time>城初現，圓號接過旋律</button>
+        <figcaption>選一段開始，再按一次停止。前三段只放動作或環境軌，最後一段是配樂《引水入雲》。<span role="status"></span></figcaption>
+      </figure>
+      <p class="source">對照程式　<a href="https://github.com/reymnbvv-crypto/videos/blob/main/videos/010-cloud-city/mill.js">水輪與連桿</a>　<a href="https://github.com/reymnbvv-crypto/videos/blob/main/videos/010-cloud-city/audio/acoustics.py">聲程與反射</a>　<a href="https://github.com/reymnbvv-crypto/videos/blob/main/videos/010-cloud-city/audio/foley.py">動作聲</a></p>
+    </section>
+
+    <section id="signal">
+      <h2><small>04　／　33.08 → 42.30 秒</small>一座萬戶山城，兩個人揮旗</h2>
+      <p>升降機追上來時，一名信號工站上腳凳，舉起一面燕尾旗。九秒後，巡雲艇船艉有人回旗。這是整條貨運線裡，少數能直接看見兩個人互相等候的時刻。</p>
+      <figure class="wide">
+        <div class="flags">
+          <a href="../../../videos/010-cloud-city/stills/index.html?t=33.0833">
+            <div><img loading="lazy" src="../../../videos/010-cloud-city/stills/d1985.webp" alt="貨廂欄杆裡側的旗手" style="transform:translate(-73.93%,-60.28%)"></div>
+            <b>33.08 秒　貨廂報信 ↗</b>
+          </a>
+          <a href="../../../videos/010-cloud-city/stills/index.html?t=42.3">
+            <div><img loading="lazy" src="../../../videos/010-cloud-city/stills/d2538.webp" alt="紅帆下方的甲板旗手" style="transform:translate(-57.81%,-82.31%)"></div>
+            <b>42.30 秒　船艉回旗 ↗</b>
+          </a>
+        </div>
+        <figcaption>兩幅皆取自關閉鏡頭效果的 4K 劇照局部。點圖進入圖錄，按「找旗手」，切換鏡頭效果，看看動態模糊帶走了什麼。</figcaption>
+      </figure>
+      <p>第一次檢查只量旗心有沒有入鏡。結果旗心在畫面裡，整面旗卻可能只剩 7 像素寬。於是把旗面投影到 1080p 畫布上，要求外框超過 10 × 7 像素，再從攝影機往日輪和四個靠近旗角的點發射射線，檢查繫索或欄杆會不會擋住它。</p>
+      <p>調過站台位置、角度和高度後，貨廂有連續 61 格通過，船艉有 125 格。換成觀看時間，分別約一秒和兩秒。這項檢查說明旗子有機會被看見。至於觀眾一眼會先看到哪裡，還是要把鏡頭效果打開，按原速看一次。</p>
+      <figure class="wide">
+        <div class="wipe">
+          <img loading="lazy" src="2700-lock.webp" alt="改建後的巡雲艇氣囊、壓條和機艙" width="1920" height="1080">
+          <img loading="lazy" src="2700-before.webp" alt="初版巡雲艇與身後的山脊" width="1920" height="1080">
+          <span aria-hidden="true"></span>
+          <input type="range" min="0" max="100" value="66" aria-label="飛艇對照，向左看更多改建後的畫面">
+        </div>
+        <figcaption><b>45.00 秒　左為初版，右為改建後</b>　把分隔線移過氣囊，看看束帶底下的陰影。兩幅都鎖在初版機位，<a href="../../../videos/010-cloud-city/stills/index.html?t=45">定稿機位另見圖錄</a>。</figcaption>
+      </figure>
+      <h3>哪些光能先算，哪些光必須跟著走？</h3>
+      <p>山谷很少改變。離線時，把約 1,353 萬個固定三角面放進場景，從 7,077,888 個格點各看 384 個方向，記錄天光、四面的亮度差和一次反射。這樣同一棟房子面向谷口的一面，會比背靠岩壁的一面亮。移動山峰之後，這批資料也得重算。</p>
+      <p>飛艇會轉彎。若把束帶壓住氣囊的暗痕留在山谷座標裡，船開走，陰影就會滑掉。於是改在零件自己的座標裡，從頂點正反兩側各取 160 個方向，記下近處與遠處有多少光能進來。四個值只占每個頂點四個位元組，隨模型一起轉。太陽照在哪一側，仍由當下的姿態決定。</p>
+      <p class="source">對照程式　<a href="https://github.com/reymnbvv-crypto/videos/blob/main/videos/010-cloud-city/models/airship.py">Blender 飛艇</a>　<a href="https://github.com/reymnbvv-crypto/videos/blob/main/scripts/cloud_skylight.py">山谷天光</a>　<a href="https://github.com/reymnbvv-crypto/videos/blob/main/scripts/cloud_contacts.cpp">物件遮光</a></p>
+    </section>
+
+    <section id="sampling">
+      <h2><small>05　／　每格 1⁄160 秒的曝光</small>細索閃爍，要看它動起來</h2>
+      <p>一條比像素還細的繫索，這一格正好穿過取樣點，下一格就落在兩點之間。兩張單獨看可能都夠銳利，連起來卻像繩子忽明忽暗。這裡有兩個分開處理的問題。</p>
+      <h3>在空間裡，一條線占了多少面積？</h3>
+      <p>輸出 1080p，選 2 × 2，Three.js 先把主場景畫到 3840 × 2160。選 3 × 3 或 4 × 4，主場景就有輸出像素數的 9 或 16 倍。霧、倒影和投影各用自己的尺寸，最後交給編碼器的仍是 1920 × 1080。</p>
+      <p>縮圖時向四邊各多看一枚紋素，讓細索逐漸把亮度交給隔壁像素。以 2 × 2 為例，橫向和縱向都採用下面的權重。顏色先平方，近似轉回線性光，做完加權平均才開平方。這樣一小盞窗燈混進深色屋簷時，亮度比較能保留下來。</p>
+      <pre><code>// 2 × 2 取樣的 GLSL 節錄
+const float kernel[4] = float[4](.061, .439, .439, .061);
+// 在迴圈中累計紋素 s 的顏色與遮蔽比例
+rgba += kernel[i] * kernel[j] * vec4(s.rgb * s.rgb, s.a);
+// 累計完畢後只對顏色開平方
+rgba.rgb = sqrt(rgba.rgb);</code></pre>
+      <p>開發時固定兩段各 12 格的 1024 × 576 畫面，同用 2 × 2 取樣。追蹤局部移動，再量相鄰畫格的亮度差。換用新濾波後，22.58 秒附近的均方根差從 5.94 降至 4.99 階，42.21 秒附近從 6.47 降至 5.30 階。代價是局部對比稍低。兩段都有物件移動和遮擋，這組數字只用來輔助同段比較。</p>
+      <h3>在時間裡，這條線掃過了多遠？</h3>
+      <p>高畫質的快門角是 135°。在 60 fps 下，每格曝光相當於 <code>135 ÷ 360 ÷ 60 = 1/160 秒</code>。超採樣時，先算 <code>t − 1/60</code> 的攝影機和活動零件，再回到 <code>t</code>，按兩個時刻的螢幕位移估算拖影。這讓近處的槳葉可以掠過，後方山稜仍然穩定。跳到任意一格重算，也不用猜上一次播放停在哪裡。</p>
+      <aside>
+        <b>試一段就知道差別</b>
+        <p>從劇院取第 10 至 15 秒，固定輸出尺寸、60 fps 和位元率，只換超採樣。先按原速看斜撐有沒有閃，再停在 12.08 秒看輪緣是否糊成一片。把視窗維持同一大小，避免播放器縮放干擾判斷。</p>
+        <a href="../../cinematics/frames/cloud-sampling.webp">看開發時的原生與 4 × 4 局部對照 ↗</a>
+      </aside>
+      <p class="source">對照程式　<a href="https://github.com/reymnbvv-crypto/videos/blob/main/videos/010-cloud-city/atmosphere.js">縮圖與合成</a>　<a href="https://github.com/reymnbvv-crypto/videos/blob/main/videos/010-cloud-city/shutter.js">活動物件的速度</a></p>
+    </section>
+
+    <section id="mp4">
+      <h2><small>06　／　匯出後的第 165 格</small>黑塊蓋住了字幕</h2>
+      <p>有一台筆電把這支片匯出成 MP4，畫面左邊反覆閃出黑塊。最有用的線索出現在一段五秒的測試檔。第 165 格，也就是 2.750 秒，連最後才畫上去的白字幕都被蓋住了。</p>
+      <p>用 FFmpeg 關閉硬體解碼，黑塊仍在。抽出 H.264 影像串流單獨解碼，再試著只改等級標記。兩次的 300 格亮度雜湊都和原檔一致。既然連字幕也受影響，繼續調山霧著色器已經很難解釋現象。下一步是拿掉整座山城。</p>
+      <h3>換成一張絕不會有黑色的測試圖</h3>
+      <p>在同一台裝置上，以固定的測試圖案輸出 1080p、60 fps、2 × 2、20 Mbps 的 H.264。改變交給編碼器的資料，以及瀏覽器選擇編碼器的偏好。每一組都重新解碼，數出現近黑區塊的畫格。</p>
+      <table>
+        <caption>兩輪獨立測試，數字為異常格數</caption>
+        <thead><tr><th scope="col">送幀方式</th><th scope="col">編碼偏好</th><th scope="col">48 格</th><th scope="col">120 格</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">A　直送畫布</th><td>自動</td><td>4</td><td>13</td></tr>
+          <tr><th scope="row">B　獨立像素</th><td>自動</td><td>0</td><td>0</td></tr>
+          <tr><th scope="row">C　直送畫布</th><td>偏好軟體</td><td>0</td><td>0</td></tr>
+          <tr><th scope="row">D　獨立像素</th><td>偏好軟體</td><td>0</td><td>0</td></tr>
+          <tr><th scope="row">E　相容模式</th><td>偏好軟體</td><td>0</td><td>0</td></tr>
+        </tbody>
+      </table>
+      <p class="note">A 至 D 每批八格。E 同樣讀回獨立像素，另啟用頻繁讀取提示，每批兩格。表中為測試圖結果，和原片的 300 格分開計算。</p>
+      <p>在 120 格的 A 組，1,388 個近黑區塊全落在左側三成，其中 1,386 個位於格號為八的倍數的畫格。這和送幀批次的邊界高度重合。不過 B 組保留每批八格，改成讀回獨立像素，就沒有檢出黑塊。單憑週期，還無法判定是哪一步出錯。</p>
+      <h3>保留自動編碼，改變交出去的那一格</h3>
+      <p>劇院的 3D 逐格匯出採用 B。等畫面和字幕合成完，先讀出一份 RGBA 像素，交給 <code>VideoFrame</code>。1080p 每格約 7.9 MiB，依 64 MiB 的讀回預算限制批量。這一步增加記憶體傳輸，也讓編碼器收到一份獨立的畫格。已經用舊路徑算好的片段也要分開，免得續算時把舊問題接回來。</p>
+      <p>原機重匯實片後，黑塊消失。<strong>能確認的是這部裝置上有效的做法。</strong>自動編碼仍由瀏覽器選擇。GPU 同時在畫 3D 場景，看總使用率無法證實硬體編碼有沒有啟用，也無從單獨歸責於瀏覽器、驅動或晶片。</p>
+      <p class="source"><a href="../mp4-check.html">開啟本機 MP4 自測</a>　<a href="https://github.com/reymnbvv-crypto/videos/blob/main/engine/export-mp4.js">讀回畫格與編碼</a>　<a href="https://github.com/reymnbvv-crypto/videos/blob/main/engine/export-settings.js">續算識別</a></p>
+    </section>
+
+    <footer>
+      <p>最後一次飛離山城，近處的飛艇讓出畫面，雲海另一端又有屋脊冒出來。第一次看，視線多半跟著船。第二次，試著沿山腰那座很細的橋往遠處走。</p>
+      <a href="../../../videos/010-cloud-city/stills/index.html?t=53.5667">看最後一張 4K 劇照 ↗</a>
+      <hr>
+      <p class="note">《雲山巨城》　CodeReel Studio　／　2026 年 12 月<br>比較圖取自兩輪 Three.js 實景，均使用<a href="https://github.com/reymnbvv-crypto/videos/blob/7f38978/videos/010-cloud-city/flight.js">初版航線</a>。封面、旗手與航速使用定稿航線。分軌來自本片的 48 kHz 立體聲原創混音。</p>
+      <nav aria-label="延伸閱讀"><a href="https://github.com/reymnbvv-crypto/videos/tree/main/videos/010-cloud-city">作品與原始碼 ↗</a><a href="https://github.com/reymnbvv-crypto/videos/blob/main/docs/RENDERING.md">算圖指南 ↗</a><a href="#top">回頁首 ↑</a></nav>
+    </footer>
+  </main>
+</body>
+</html>
