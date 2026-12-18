@@ -1,0 +1,40 @@
+{
+  "id": "011-grid-and-light",
+  "moduleVersion": "d97c1865f16a",
+  "title": "格律與光",
+  "subtitle": "純 2D 動態版面、彈性微互動與光暗斜切美學 15 秒 Showreel",
+  "description": "零外部圖片依賴的 60fps 純 Canvas 2D 前端審美展示片：串連 12 欄瑞士座標與印刷套色排版、彈性便當格微互動、三組數學貝茲切線軌跡、斜切亮暗雙世界光學掃描（棉紙印刷 ⇄ 暗場磨砂玻璃），以及雕塑感幾何徽記落款。搭配純 Python 合成之 120 BPM 精準對拍原創配樂，全 900 格皆可決定性倒拖與逐格檢視。",
+  "status": "published",
+  "featured": true,
+  "category": "視覺美學",
+  "tags": [
+    "2D美學",
+    "動態排版",
+    "微互動",
+    "光暗對映",
+    "Showreel",
+    "無配音"
+  ],
+  "aspectRatio": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "duration": 15,
+  "posterTime": 10.75,
+  "posterSrc": "media/poster.webp",
+  "theme": "monochrome-ink",
+  "hasVoiceover": false,
+  "audio": {
+    "bgm": {
+      "src": "audio/grid-and-light.mp3",
+      "volume": 0.34
+    },
+    "voiceover": null
+  },
+  "createdAt": "2026-12-18",
+  "generation": {
+    "model": "Antigravity Agent",
+    "prompt": "製作一部約 15 秒的影片展示純 2D 前端審美能力，風格自訂並發揮全部實力，完成後直接發布加上結案。",
+    "notes": "全 5 幕 15.00 秒（120 BPM · 30 拍 · 900 格）：離屏 PRNG 棉紙／陽極碳黑紋理、遮罩裁切印刷套色主標、動態 12 欄瑞士網格重排、模擬游標三連點擊微互動、即時 Cubic Bézier 切線與頻閃殘影軌、斜切 50/50 亮暗雙世界磨砂光學掃描、雕塑感幾何徽記，以及 audio/compose.py 純 Python 合成之 -16.4 LUFS 120 BPM 精準卡拍原創配樂與 20 組微互動 SFX。"
+  }
+}
