@@ -1,11 +1,11 @@
 // 斜剖面同時供建模、粒子起點、斬線與回燃取樣。長度以公尺計，時間以秒計。
-import { Cuts, slope, transform, moved } from './fracture.js?v=859300eb053e';
-import { M } from './materials.js?v=859300eb053e';
-import { skylineSet, beacon } from './city.js?v=859300eb053e';
-import { shelter,roof } from './street.js?v=859300eb053e';
-import { office } from './facade.js?v=859300eb053e';
-import { hits } from './shots.js?v=859300eb053e';
-import { S, ramp } from './ink.js?v=859300eb053e';
+import { Cuts, slope, transform, moved } from './fracture.js?v=7951cd6ad301';
+import { M } from './materials.js?v=7951cd6ad301';
+import { skylineSet, beacon } from './city.js?v=7951cd6ad301';
+import { shelter,roof } from './street.js?v=7951cd6ad301';
+import { office } from './facade.js?v=7951cd6ad301';
+import { hits } from './shots.js?v=7951cd6ad301';
+import { S, ramp } from './ink.js?v=7951cd6ad301';
 const {sin,cos,min,max,abs}=Math;
 
 export const awning=[1.8,.251,.065];
@@ -21,7 +21,7 @@ export function seam([height,dx,dz],x,z) {
   return [x,height+x*dx+z*dz,z];
 }
 export const splitShelter=m=>shelter(m,()=>new Cuts([slope(...awning,1,0xc9f6ff,M.steel,.3)]));
-export const splitRoof=m=>roof(m,()=>new Cuts([slope(...drum,1,0x9accdb,M.alloy,1)]));
+export const splitRoof=m=>roof(m,()=>new Cuts([slope(...drum,1,0xe6fbff,M.steel,.39)]));
 export const splitFacade=m=>office(m,()=>new Cuts(grid.map((p,i)=>slope(...p,(i+1)/12,0xcddeee,M.slab,1.3))));
 export const splitCity=m=>skylineSet(m,()=>new Cuts([slope(...horizon,.56,0xccd8e2,M.slab,6)]));
 
@@ -58,7 +58,7 @@ export function bridge({island,rail},t) {
 }
 
 // 各道切口在敲落立面之前先鬆開一線，之後才下墜。返照時只保留火面經過的一瞬。
-export function facadeAt(t) {return t>40?22.95+(t-42.25)*.36:t;}
+export function facadeAt(t) {return t>40?22.56+(t-42.25)*.63:t;}
 export function tumble({pieces},time) {
   const t=facadeAt(time);
   for(const piece of pieces.children){

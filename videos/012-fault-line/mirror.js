@@ -1,10 +1,11 @@
 // 凸面鏡與飄落的玻璃都反射同一座實景塔樓。鏡面徑向採樣只做一次，
 // 街燈反光、滑動的雨珠和分離後的兩片玻璃各自使用局部座標。
-import { W,H,TAU,paper,grad,stops,halo,fill,dot,poly,line,draw,clamp,S,frac,lamp,weather,lerp } from './ink.js?v=859300eb053e';
-import { skylineLens,skylineSet,beacon } from './city.js?v=859300eb053e';
-import { screen } from './model.js?v=859300eb053e';
-import { figure } from './figure.js?v=859300eb053e';
-const { sin,cos,PI,round,abs,sqrt,min,max }=Math;
+import { W, H, TAU, paper, grad, stops, halo, fill, dot, poly, line, draw, clamp, S, frac, lamp, weather } from './ink.js?v=7951cd6ad301';
+import { skylineLens,skylineSet,beacon } from './city.js?v=7951cd6ad301';
+import { screen } from './model.js?v=7951cd6ad301';
+import { figure } from './figure.js?v=7951cd6ad301';
+import { motes } from './afterglow.js?v=7951cd6ad301';
+const {sin,cos,PI,round}=Math;
 const radius=446, slit=-187;
 
 function reflection(state) {
@@ -32,7 +33,11 @@ function reflection(state) {
   optic.putImageData(image,0,0);
   const blur=paper(640,360);
   blur.filter='blur(6px)'; blur.drawImage(plate.canvas,-60,-60,760,480);
-  return {optic:optic.canvas,plate:plate.canvas,blur:blur.canvas,bx,by};
+  // 鏡背和螺栓不動。兩倍的定稿足夠覆蓋片尾推近，轉動時沿用同一筆邊線。
+  const frame=paper(2200,3020,true);
+  frame.setTransform(2,0,0,2,1100,1140);
+  hardware(frame);
+  return {optic:optic.canvas,plate:plate.canvas,blur:blur.canvas,frame:frame.canvas,bx,by};
 }
 
 export function raindrops(c,seeds,t,range=radius,heat=false) {
@@ -160,7 +165,11 @@ function surface(c,state,t,echo,lower,dx,dy,ang) {
 export function mirror(c,state,t,id) {
   const echo=id==='echo', u=S(1.5,5,t), v=S(48,52,t);
   state.reflection??=reflection(state);
+  const push=echo?S(50.11,51.20,t):0;
+  c.save();
+  if(push>0){c.translate(-442*push,-172*push);c.scale(1+.6*push,1+.6*push);}
   backdrop(c,state,t,echo);
+  c.restore();
   if(id==='shard') {
     const {plate,bx,by}=state.reflection;
     const k=S(24,25,t);
@@ -175,10 +184,11 @@ export function mirror(c,state,t,id) {
     c.restore();
     return;
   }
-  const x=echo?810-197*v:970-132*u, y=echo?510:452+64*u;
-  const scale=echo?.83-.24*v:1.29-.436*u;
+  const x=echo?810-197*v-151*push:970-132*u, y=echo?510+863*push:452+64*u;
+  const scale=echo?.83-.24*v+1.44*push:1.29-.436*u;
   c.save(); c.translate(x,y); c.rotate(-.037+.08*u); c.scale(scale*.96,scale);
-  hardware(c);
+  c.imageSmoothingQuality='medium';
+  c.drawImage(state.reflection.frame,-550,-570,1100,1510);
   surface(c,state,t,echo,false,0,0,0);
   if(!echo) {
     const slip=S(1.88,2.48,t), drop=clamp((t-2.98)/1.35)**2;
@@ -205,7 +215,108 @@ export function mirror(c,state,t,id) {
       halo(c,0,slit,1150,'195,243,255',light*.76,.007,-.216);
       halo(c,-211+age*4900,slit+46-age*1077,193,'130,228,255',light*.57,.32);
     }
+  }else cool(c,state.art,t);
+  c.restore();
+  if(echo){
+    const steps=t-48.35, pace=TAU*steps/.61;
+    const weight=S(48.11,48.43,t)*(1-push);
+    const x=1310+925*v+4.3*weight*sin(pace)+441*push;
+    const y=1508-361*v+15*weight*cos(pace);
+    const heat=1-S(48.24,50.61,t);
+    motes(c,state.art,t,1173,1136,2298,1579,-191,heat*.74,226);
+    figure(c,t,x,y,1.62-.51*v,{reflect:false,lean:(.061+.024*sin(pace*.5))*weight});
+    halo(c,x-182,y-760,635,'255,66,8',.58*heat);
+    motes(c,state.art,t,x-55,y-336,394,787,-121,heat,52,813);
+    halo(c,751,272,1250,'255,98,14',.81*(1-S(48,48.5,t)));
+  }
+}
+
+// 鏡框上殘留一粒火；先由景深裡的高光引導視線，再由雨滴擊中冷卻。
+function cool(c,art,t) {
+  const a=t-51.2, heat=(1-S(.012,.19,a))*(.56+.42*S(50.6,51.19,t));
+  c.save();c.translate(241,-440);
+  const r=.483;
+  c.save();c.rotate(r);c.globalAlpha=heat;
+  halo(c,0,3,287,'255,59,5',.91,.32);
+  halo(c,0,3,137,'255,86,9',.91,.13);
+  draw(c,'M-92 9 Q-34 -4 -15 2 L-4 -4 L8 1 L22 -1 L39 5 L89 12 L44 8 L11 9 L-7 6 L-26 8Z','#ff8225');
+  line(c,'#fff2a0',1.6,-18,5,0,2,19,4,28,3);
+  halo(c,0,0,56,'255,99,8',.91);
+  for(let j=0;j<38;j++){
+    const [u,b,f,q]=art.seeds[j+633];
+    const v=frac(b+t*(.54+q*1.15));
+    dot(c,(u-.5)*33+13*sin(4*v+q*7),-v*v*78,1.29*f,'#ff9751ab',1.89*f);
   }
   c.restore();
-  if(echo) figure(c,t,1310+925*v,1508-361*v,1.62-.51*v,{reflect:false});
+  if(a<0&&a>-.38) {
+    const u=a/.38+1, x=-a*148,y=460*(u*u-1);
+    c.save();c.translate(x,y);c.rotate(.125);
+    const l=11+32*u;
+    line(c,'#ffe2cc99',1.2,0,-l*6,0,0);
+    draw(c,'M-8 -12 Q-3 -27 0 -49 Q2 -27 8 -11 C17 8 -14 11 -8 -12Z',
+      grad(c,-7,0,9,0,'#cffaff','#31506d','#1c2432','#feafa0','#fcfbff'),'#f5ffffd2',1);
+    dot(c,-4.1,-9,1.84,'#fff',6.13,.16);dot(c,1.2,-.72,5.7,'#ffbc97',1.93,.02);
+    halo(c,0,-6,42,'143,217,255',.75);
+    c.restore();
+  }
+  if(a>=0){
+    halo(c,0,0,193,'255,188,92',1-S(.012,.137,a),.28,r);
+    const k=1-S(.02,.21,a);
+    // 水冠先向兩側綻開，再由熱氣捲起。
+    if(k>0){
+      c.save();c.globalAlpha=k;c.rotate(r);
+      const w=14+315*a;
+      dot(c,0,1,w,'#fff1d6',3.9);
+      for(const side of [-1,1]){
+        c.save();c.scale(side,1);c.scale(w/40,w/40);
+        draw(c,'M0 0 Q18 -7 28 -25 L27 -10 Q37 -11 51 -19 L42 -4 Q55 -4 63 3 L21 2Z','#e1f6ffd0');
+        c.restore();
+      }
+      c.restore();
+    }
+    for(let j=0;j<79;j++){
+      const [u,v,w,q]=art.seeds[1471+j];
+      const life=.094+.319*q;
+      if(a>life)continue;
+      const x=(u-.54)*2.7*(9+a*371),y=-(4+a*(56+590*v))+1206*a*a+.35*x;
+      if(y>x*.53)continue;
+      c.save();c.globalAlpha=1-(a/life)**2;
+      dot(c,x,y,.37+w*1.72,'#ecfdff',.52+3.28*w,2*(u-.55));
+      c.restore();
+    }
+    c.save(); c.globalCompositeOperation='screen';
+    for(let j=0;j<64;j++){
+      const [v,b,w,u]=art.seeds[344+j];
+      const k=(a-b*.15)/(.41+w*.35);
+      if(k<=0||k>=1)continue;
+      const x=(u-.5)*(20+k*111)-42*k+21*k*cos(13*k+v*3.6);
+      const y=-k*(77+170*v)+3;
+      const radius=(8+33*k)*(.58+w*.92);
+      c.globalAlpha=clamp(sin(k*PI)*.117);
+      const puff=stops(c.createRadialGradient(x,y,0,x,y,radius*1.66),['#f2fbff','#eedcf794','#f6faff00']);
+      dot(c,x,y,radius*1.66,puff);
+      if(j%4===1){
+        c.beginPath();c.arc(x,y,radius,3.5+k*3,4.12+k*4.7);
+        c.lineWidth=1.6;c.strokeStyle='#fffada';c.stroke();
+      }
+    }
+    for(let j=0;j<17;j++){
+      const [u,w,q,v]=art.seeds[1220+j];
+      const age=(a-u*.092)/(.454+v*.41);
+      if(age<=0||age>1)continue;
+      const left=[],right=[];
+      for(let i=0;i<=29;i++){
+        const s=i/29,k=age*(.02+.98*s);
+        const d=q*5+12*k-.61*a;
+        const x=(u-.5)*(9+51*k)+12*sin(d)+6*sin(d*1.75)-26*k;
+        const y=-k*(103+w*91)-3;
+        const r=(.77+6.2*k)*sin(PI*s);
+        left.push(x-r,y);right.unshift(x+r,y);
+      }
+      c.globalAlpha=sin(age*PI)*.21;
+      poly(c,'#f4f1ffbe',...left,...right);
+    }
+    c.restore();
+  }
+  c.restore();
 }

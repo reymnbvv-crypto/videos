@@ -1,11 +1,9 @@
 // 最後一刀只借兩格反相。把原景轉網點，按同一個世界平面裁開正負兩側。
-import { W,H,paper,grad,stops,fill,halo,poly,line,draw,dot,lamp,clamp,lerp,frac,S,TAU,bell,ramp } from './ink.js?v=859300eb053e';
-import { screen } from './model.js?v=859300eb053e';
-import { moved } from './fracture.js?v=859300eb053e';
-import { horizon,seam } from './damage.js?v=859300eb053e';
-import { projected,basis,rush } from './blades.js?v=859300eb053e';
-import { hits } from './shots.js?v=859300eb053e';
-const {PI,sin,cos,hypot,abs,floor,max,min,exp,sqrt}=Math;
+import { paper, grad, fill, halo, poly, line, draw, dot, lamp, clamp, frac, S, TAU } from './ink.js?v=7951cd6ad301';
+import { horizon } from './damage.js?v=7951cd6ad301';
+import { projected, basis } from './blades.js?v=7951cd6ad301';
+import { hits } from './shots.js?v=7951cd6ad301';
+const {PI,sin,cos,abs,max}=Math;
 const soot='#060510',snow='#fffeee';
 
 function plates(c,negative){

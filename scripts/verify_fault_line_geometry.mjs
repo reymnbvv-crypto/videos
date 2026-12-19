@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { THREE as T } from '../engine/three.js';
 import { Cuts,slope } from '../videos/012-fault-line/fracture.js';
-import { grid,bridge,splitFacade,splitCity,separate } from '../videos/012-fault-line/damage.js';
+import { grid,bridge,splitFacade,splitRoof,splitCity,separate } from '../videos/012-fault-line/damage.js';
 import { driving,viaduct } from '../videos/012-fault-line/viaduct.js';
 import { beacon } from '../videos/012-fault-line/city.js';
 import { hits } from '../videos/012-fault-line/shots.js';
@@ -43,6 +43,17 @@ inspect(pieces);
 const city=splitCity({});
 assert.ok(separate(city,31.98)[0]<-29);
 assert.deepEqual(separate(city,27.75),beacon);
+
+// 沿筒軸取樣，切口和補強圈都不能封住水塔的內部。
+const {parts}=splitRoof(new T.MeshBasicMaterial({side:T.DoubleSide}));
+parts.updateMatrixWorld(true);
+for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+  const test=new T.Raycaster(new T.Vector3(i*.75,7.53,j*.75),new T.Vector3(0,-1,0));
+  const first=test.intersectObject(parts,true)[0];
+  assert.ok(first&&first.point.y<3.83&&first.point.y>3.74,'筒內被斷面封住');
+}
+assert.ok(new T.Raycaster(new T.Vector3(0,6.1,0),new T.Vector3(0,0,-1))
+  .intersectObject(parts,true)[0]?.distance<2.8,'鋼殼未封閉');
 
 // 以橋面的局部座標檢查俯衝時的淨距。越過遠端切口後鏡頭要在樑下、橋墩側邊。
 const camera=new T.PerspectiveCamera(40,16/9,.075,1250);

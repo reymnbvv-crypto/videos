@@ -1,7 +1,7 @@
 // 人物採逐層描繪的背面原畫。足底為局部原點，身高 800 單位、頭長約 104。
 // 衣襬上的每一條折線固定在肩胛，風隨布料離肩的距離傳到末端。
-import { TAU, S, bell, draw, dot, line, grad, halo, poly, fill, clamp, lerp } from './ink.js?v=859300eb053e';
-const {sin,cos,abs,PI,max}=Math;
+import { bell, draw, dot, line, grad, halo, poly } from './ink.js?v=7951cd6ad301';
+const {sin,cos}=Math;
 const coal='#050811', wine='#661933',steel='#34475d', navy='#121a2c';
 function shoes(c,direction,swivel,edge){
   c.save(); c.scale(direction,1);
@@ -116,10 +116,13 @@ function actor(c,t,fire,wind,edge) {
 }
 
 export function figure(c,t,x,foot,scale,options={}){
-  const hot=t>43&&t<48,wind=options.wind??(.23+.17*sin(t*4)+.71*bell(44,45.8,48,51,t));
+  const hot=t>43&&t<48;
+  const wind=options.wind??(.23+.17*sin(t*4)+.67*bell(44,45.84,48,51,t)
+    +.32*bell(45.75,45.98,46.09,46.74,t)+.13*sin(16*t)*bell(45.73,46.27,47.84,48.51,t));
   const edge=hot?'#ffb853':'#88bfd4';
   c.save();
   c.translate(x,foot); c.scale(scale,scale);
+  if(options.lean)c.rotate(options.lean);
   c.lineJoin='round'; c.lineCap='round';
   if(options.reflect!==false) {
     c.save(); c.scale(1,-.69); c.globalAlpha=.45; actor(c,t,hot,wind,edge); c.restore();
@@ -128,8 +131,28 @@ export function figure(c,t,x,foot,scale,options={}){
   if(!hot) halo(c,0,-486,498,'71,158,224',.27);
   actor(c,t,hot,wind,edge);
   if(hot) {
-    halo(c,-57,-754,226,'239,62,7',.36);
+    const curl=.21+.19*sin(19*t+.41*sin(13*t));
+    halo(c,-70,-742,243,'241,68,8',.31+.31*curl);
+    halo(c,78,-667,192,'255,92,13',curl);
+    halo(c,-141,-542,241,'244,71,9',.39*curl);
     halo(c,163,-481,299,'205,48,18',.35);
   }
+  c.restore();
+}
+
+// 俯瞰時以兜帽頂點與兩肩構成輪廓，前臂和衣襬的長度隨俯角縮短。
+export function overhead(c,t,scale){
+  c.save();c.scale(scale,scale);
+  c.rotate(.09*sin(t*2));
+  const wind=.43+.32*sin(t*4.61);
+  dot(c,0,44,98,'#03041779',113);
+  draw(c,`M-27 -19 Q-100 -45 -145 24 L-95 54 L-151 118 L-103 108 L-85 159 L-26 134 L18 184 Q65 ${137+26*wind} ${157+wind*47} 117 L144 43 L120 -5 L53 -19Z`,grad(c,0,-23,0,125,navy,coal,'#291229'),'#9fbed4',3);
+  draw(c,'M-92 82 L-80 146 L-56 125 L12 139 L51 124 L19 161 L-54 127 L-86 156Z M70 56 L125 74 L182 117 L103 89Z','#b1092e');
+  draw(c,'M-45 -58 Q-92 -42 -131 6 L-114 68 L-63 35 L-21 84 L21 69 L46 72 L121 42 L96 -26 L38 -62Z',grad(c,-68,-50,-39,68,steel,navy,coal),'#92c3db',3.5);
+  draw(c,'M-39 -4 L-6 42 L55 13 L39 53 L-1 62 L-24 27Z',wine);
+  draw(c,'M-61 -27 Q-46 -88 7 -85 Q50 -76 59 -32 L48 15 L9 51 L-51 22Z',grad(c,-60,-62,51,32,'#a8d1d5','#34495e',navy,coal),coal,4);
+  draw(c,'M-47 -63 L-22 -31 L-34 -51 L12 -22 L-5 -52 L41 -65 L-1 -82Z','#467292');
+  line(c,'#f85853',4,63,19,94,32,131,78,172,93);
+  dot(c,75,17,7,'#f8dfb3');
   c.restore();
 }

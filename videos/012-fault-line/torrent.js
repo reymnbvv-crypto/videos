@@ -1,12 +1,13 @@
 // 水塔洩流。每個頂點依離開切口後的時間，沿圓柱法線拋射。
 // 孔洞、反光和水沫都以水粒發射時刻取樣，紋理會跟著水走。
 import { THREE as T } from '../../engine/three.js';
-import { screen } from './model.js?v=859300eb053e';
-import { paper,grainField,S,dot,clamp,frac,TAU,line,poly,halo,bell,grad,fill } from './ink.js?v=859300eb053e';
-import { drum,seam } from './damage.js?v=859300eb053e';
-import { hits } from './shots.js?v=859300eb053e';
-import { dust } from './fragments.js?v=859300eb053e';
-const {hypot,sin,cos,abs,exp,sqrt,min,max,atan2,PI}=Math;
+import { moved } from './fracture.js?v=7951cd6ad301';
+import { screen } from './model.js?v=7951cd6ad301';
+import { paper, grainField, S, dot, clamp, frac, TAU, line, poly, bell } from './ink.js?v=7951cd6ad301';
+import { drum,seam } from './damage.js?v=7951cd6ad301';
+import { hits } from './shots.js?v=7951cd6ad301';
+import { dust } from './fragments.js?v=7951cd6ad301';
+const {hypot,sin,cos,abs,min,max,atan2,PI}=Math;
 function froth(){
   const c=paper(512,512);
   const p=c.createImageData(512,512),noise=grainField(8551);
@@ -34,6 +35,7 @@ export function waterfall(){
       uniform float time; uniform vec3 slope;
       varying vec3 world;
       varying vec4 flow;
+      varying float level;
       void main(){
         float a=uv.x*6.2831853;
         vec2 outward=vec2(cos(a),sin(a));
@@ -45,6 +47,7 @@ export function waterfall(){
         float distance=2.829+speed*t;
         float xx=2.83*outward.x,zz=2.83*outward.y;
         float y=slope.x+xx*slope.y+zz*slope.z;
+        level=mix(7.24,5.035,smoothstep(.93,3.52,release))-y;
         float surge=1.75*head+.32*sin(a*7.+release*2.5)+shape;
         float fall=y+surge*t-4.905*t*t+.024*sin(27.*release+a*57.);
         world=vec3(distance*outward.x,max(.008,fall),distance*outward.y);
@@ -56,8 +59,9 @@ export function waterfall(){
       uniform sampler2D foam;
       varying vec3 world;
       varying vec4 flow;
+      varying float level;
       void main(){
-        if(world.y<.027)discard;
+        if(world.y<.027||level<-.18)discard;
         float t=flow.z,head=flow.w;
         vec2 uv=vec2(flow.x,flow.y);
         vec3 big=texture2D(foam,uv*vec2(1.,.111)).rgb;
@@ -79,15 +83,44 @@ export function waterfall(){
         float edge=1.-smoothstep(.004,.027,t);
         col+=vec3(.18,.2,.19)*edge;
         float alpha=smoothstep(-.11,-.042,rim)*(.69+.3*lace);
-        gl_FragColor=vec4(col,alpha);
+        gl_FragColor=vec4(col,alpha*smoothstep(-.18,.01,level+.17*(big.g-.5)));
       }
     `,
   });
   const sheet=new T.Mesh(new T.PlaneGeometry(1,1,228,45),mat);
   sheet.frustumCulled=false;
-  return {sheet,jet(t){
+  const pool=new T.Mesh(new T.CircleGeometry(2.747,84),new T.ShaderMaterial({
+    uniforms:{time,foam:mat.uniforms.foam},side:T.DoubleSide,
+    vertexShader:`
+      varying vec2 P;
+      void main(){
+        P=position.xy;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(P.x,0.,P.y,1.);
+      }
+    `,
+    fragmentShader:`
+      uniform sampler2D foam;
+      varying vec2 P;
+      uniform float time;
+      void main(){
+        float rim=length(P)/2.747;
+        vec3 n=texture2D(foam,P*vec2(.047,.192)+vec2(time*.047,-time*.009)).rgb;
+        float h=texture2D(foam,P*vec2(.11,.091)+vec2(-time*.018,time*.012)).g;
+        float wave=length(P+vec2(2.4,.21))+.32*n.g-.25*h-time*1.61;
+        float ripple=sin(21.*wave)*.5+.5;
+        vec3 col=mix(vec3(.014,.047,.108),vec3(.172,.403,.51),n.g*.52+h*.48);
+        col+=vec3(.058,.135,.17)*ripple;
+        col+=vec3(.42,.55,.64)*smoothstep(.72,.8,n.r*.34+.2*ripple+.33*h+.097*rim);
+        col+=vec3(.52,.66,.69)*smoothstep(.945,1.,rim+.086*n.g);
+        gl_FragColor=vec4(col,1.);
+      }
+    `
+  }));
+  return {sheet,pool,jet(t){
     time.value=max(0,t-hits.tank/60-.075);
     sheet.visible=time.value>0;
+    pool.visible=time.value>.06;
+    pool.position.y=5.15-.175*S(1.8,3.47,time.value);
   }};
 }
 
@@ -96,7 +129,7 @@ function splinter(c,x,y,w,h,theta,color) {
   poly(c,color,x+vx,y+vy,x+nx,y+ny,x-vx*.56,y-vy*.56,x-nx,y-ny);
 }
 
-export function waterSpray(c,art,cam,t){
+export function waterSpray(c,art,cam,t,upper){
   const age=t-hits.tank/60-.068;
   if(age<0)return;
   const alpha=S(0,.14,age)*(1-.3*S(2.16,3.5,age));
@@ -116,6 +149,7 @@ export function waterSpray(c,art,cam,t){
     const v=(2.27+w*3.3)*force;
     const speed=(u*4.5-.66)*force;
     const [X,Y,Z]=seam(drum,cos(f)*2.86,sin(f)*2.86);
+    if(Y>7.24-2.205*S(.93,3.52,born)+.32*u)continue;
     const x=X+cos(f)*k*v,y=Y+speed*k-4.905*k*k,z0=Z+sin(f)*k*v;
     if(y<0)continue;
     const [sx,sy,ok]=screen(cam,x,y,z0);
@@ -130,11 +164,25 @@ export function waterSpray(c,art,cam,t){
     if(i%3===1)line(c,'#e7fffe',radius*.48,sx,sy,tx,ty);
     if(i%3===0||q>.78)dot(c,sx-radius*.41,sy-radius*.29,radius*.51,'#d6f9ff',max(radius*.51,dy*.61),ang-1.57);
   }
+  // 上緣殘水跟隨移動中的鋼殼，水滴鬆脫後向下墜。
+  for(let i=0;i<160;i++){
+    const [u,b,r,v,w]=art.seeds[1200+i];
+    const k=frac(t*(.91+r*.88)+b);
+    if(age<.37||age<k)continue;
+    const angle=u*TAU;
+    const [x,y,z]=moved(upper,seam(drum,2.765*cos(angle),2.765*sin(angle)));
+    const h=k*k*2.67;
+    const [a1,b1,ok]=screen(cam,x,y-h,z);
+    if(!ok)continue;
+    const [a2,b2]=screen(cam,x+.03*k,y-h-.1*r-.27*k,z);
+    c.globalAlpha=.78*(1-S(1.5,3.6,age))*sin(PI*k);
+    line(c,'#b5eeff',1+v*1.6,a1,b1,a2,b2);
+  }
   // 屋頂水花翻起。不同半徑的落點有時間差。
   if(age>1.04)for(let i=0;i<614;i++){
     const [a,b,q,w,u,z]=art.seeds[i+1378];
     const k=frac(b+age*(1.24+z)),f=jet(a);
-    if(age<1.04+k*.48+u*.42)continue;
+    if(age<1.04+k*.48+u*.42||age>2.3&&cos(f)>.17&&age-2.33>z*.88)continue;
     const r=3.22+(2.73+w)*(.92-.25*S(2.23,3.6,age))+k*q*1.7;
     const x=cos(f)*r,y=.05+3.3*k*(1-k)*u*u,z0=sin(f)*r;
     const [sx,sy,ok]=screen(cam,x,y,z0);

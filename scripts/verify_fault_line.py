@@ -60,7 +60,7 @@ CHECK = """async ({width, stamps}) => {
         const brightness=(data[i]+data[i+1]+data[i+2])/3;
         bright=Math.max(bright,brightness); dark=Math.min(dark,brightness);
       }
-      if (bright-dark<15) throw Error('空白影格 '+t);
+      if (t<51.9 ? bright-dark<15 : bright>0) throw Error('空白影格或切黑點異常 '+t);
       return {data,ms,pose:JSON.stringify(coords)};
     }
     try {

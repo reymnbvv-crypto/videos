@@ -1,9 +1,9 @@
-import { swatch as p, Model, place, screen } from './model.js?v=859300eb053e';
-import { blocks, redGlass } from './city.js?v=859300eb053e';
-import { M } from './materials.js?v=859300eb053e';
-import { S,lerp,halo,TAU,dot,line,grad,fill,createPRNG } from './ink.js?v=859300eb053e';
+import { swatch as p, Model, place, screen } from './model.js?v=7951cd6ad301';
+import { blocks, redGlass } from './city.js?v=7951cd6ad301';
+import { M } from './materials.js?v=7951cd6ad301';
+import { S, lerp, halo, TAU } from './ink.js?v=7951cd6ad301';
 
-import { moved } from './fracture.js?v=859300eb053e';
+import { moved } from './fracture.js?v=7951cd6ad301';
 const {sin,cos,PI}=Math;
 const ink=0x111627, rim=0x32485e, concrete=p(0xa3b9c7,M.stone), patina=p(0x63788c,M.alloy);
 const bronze=p(0xe79461,M.steel), iron=p(0x829cb4,M.steel);
@@ -135,13 +135,23 @@ export function roof(material,model=()=>new Model()) {
   }
   b.post(0,3.39,0,3.19,.26,patina,32);
   b.post(0,3.64,0,3.08,.19,ink,32);
-  drum.post(0,3.75,0,2.8,4.12,p(0xc4d2d8,M.steel),56,2.8,6,1);
+  const inside=p(0x253951,M.stone), seam=p(0x536880,M.alloy);
+  drum.post(0,3.75,0,2.795,.078,inside,56);
+  drum.shell(3.75,2.8,4.17,.062,p(0xc4d2d8,M.steel),inside);
   for(let j=0;j<=8;j++){
     const y=3.76+.51*j;
-    drum.post(0,y,0,2.83,j===6?.18:.049,j===6?bronze:iron,56,2.83,8);
-    if(j===0||j===8) drum.post(0,y,0,2.89,.094,ink,56);
+    drum.shell(y,2.83,j===6?.18:.049,.036,j===6?bronze:iron,inside,56,8);
+    if(j===0||j===8)drum.shell(y,2.89,.094,.11,ink,inside);
+    if(j%2===1)drum.shell(y,2.748,.062,.066,seam,0x58778b);
   }
   drum.post(0,7.91,0,2.91,.69,iron,48,.64,6);
+  drum.post(0,7.86,0,2.742,.035,0x080e1c,56);
+  drum.post(0,7.74,0,.47,.136,seam,16);
+  for(let i=0;i<14;i++) {
+    const x=cos(TAU*i/14),z=sin(TAU*i/14);
+    drum.rod([.37*x,7.81,.37*z],[2.74*x,7.78,2.74*z],.063,seam,4);
+    drum.rod([2.727*x,3.84,2.727*z],[2.727*x,7.85,2.727*z],.044,seam,5);
+  }
   drum.post(0,8.59,0,.69,.24,patina,20);
   drum.post(0,8.82,0,.56,.033,redGlass,20);
   for(let j=0;j<28;j++){
@@ -176,7 +186,7 @@ export function streetCamera(id,t,cam,u) {
     u.light.value.set(.77,.26,.05);
   }else{
     const a=S(8.25,11.99,t);
-    place(cam,[-5.7+9.7*a,2.76+4*a,10.9+.8*a],[0,5.66-1.09*a,0],34+12*a,.14-.18*a);
+    place(cam,[-5.7+9.7*a,2.76+4*a+3.24*S(10.73,11.99,t),10.9+.8*a],[0,5.66-1.09*a,0],34+12*a,.14-.18*a);
     u.depth.value.set(8,64);u.source.value.set(2.8,5.1,1.7,3.9);u.light.value.set(.15,.34,.45);
   }
 }

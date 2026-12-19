@@ -1,9 +1,9 @@
 // 刀路從物件平面投影。近乎無形的第一刀只截斷雨絲，連斬才有飛白和收鋒。
-import { W,H,halo,grad,fill,line,poly,dot,draw,clamp,S,ramp,bell,TAU,easeOut,lerp } from './ink.js?v=859300eb053e';
-import { screen } from './model.js?v=859300eb053e';
-import { seam,awning,drum,grid,horizon } from './damage.js?v=859300eb053e';
-import { hits } from './shots.js?v=859300eb053e';
-const {sin,cos,hypot,atan2,abs,min,max,PI,exp,sqrt}=Math;
+import { halo, grad, fill, poly, draw, clamp, S, ramp, bell, TAU, easeOut } from './ink.js?v=7951cd6ad301';
+import { screen } from './model.js?v=7951cd6ad301';
+import { seam, awning, drum, grid } from './damage.js?v=7951cd6ad301';
+import { hits } from './shots.js?v=7951cd6ad301';
+const {sin,cos,hypot,atan2,abs,min,max}=Math;
 
 export function projected(camera,p,x0=-17.3,x1=17.3,z=.68) {
   return [screen(camera,...seam(p,x0,z)),screen(camera,...seam(p,x1,z))];
@@ -134,6 +134,7 @@ export function officeLines(c,art,cam,t) {
 }
 
 export function roadLines(c,art,cam,t){
+  if(t>41)return;
   const v=t-hits.rail/60, w=t-hits.pavement/60, d=t-hits.drop/60;
   const p=(x,y,z)=>screen(cam,x,y,z);
   if(v>=0&&v<.47) {

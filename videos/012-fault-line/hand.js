@@ -1,7 +1,7 @@
 // 手部特寫。指骨長度固定，沿各節的局部法線採樣指背、指腹與折線。
 // 擊環、撥指、翻掌和點火的座標供水滴與火種共用。
-import { TAU, S, bell, draw, dot, line, grad, halo, poly, fill, clamp, lerp, frac } from './ink.js?v=859300eb053e';
-const {sin,cos,abs,PI,hypot}=Math;
+import { S, bell, draw, dot, line, grad, halo, lerp, frac } from './ink.js?v=7951cd6ad301';
+const {sin,cos,hypot}=Math;
 const ink='#080e1c',night='#111526';
 const moon=['#1a213c','#474360','#72657a','#ac99a1','#dbc4bd','#c0f2ff'];
 const coal=['#1f172d','#61303c','#b04836','#f9874a','#ffd28b','#fffcdc'];
@@ -214,3 +214,113 @@ export function gesture(c,id,t) {
   c.restore();
   return pin;
 }
+
+// 前臂旋後。用縱軸上的旋轉分別投影四個掌指關節，翻到側面時食指遮住其餘三指。
+// 拇指繞過掌緣，按住瓷環的嵌珠。指尖和瓷環的螢幕座標供火種使用。
+function openingPalm(c,id,t){
+  const opening=id==='turn';
+  const spin=opening?S(32.08,33.2,t):1;
+  const flex=opening?S(32.43,33.42,t):1;
+  const press=opening?0:bell(38.01,38.63,38.82,39.66,t);
+  const lock=opening?0:S(38.42,38.83,t);
+  const pulse=opening?S(32.46,33.5,t)*.29:.28+.72*S(38.55,39.62,t);
+  const angle=spin*2.79, face=cos(angle), edge=sin(angle);
+  const col=tone(t,pulse);
+  const zoom=opening?1.16-.12*spin:1.185+.118*lock;
+  const X=opening?848+186*spin:640-56*lock, Y=opening?530+99*spin:460-42*lock;
+  const tilt=opening?-.44+.23*spin:-.11+.166*lock;
+  const toWorld=([x,y])=>[X+zoom*(x*cos(tilt)-y*sin(tilt)),Y+zoom*(x*sin(tilt)+y*cos(tilt))];
+  const joints3=(start,lengths,spread,bend)=>{
+    const out=[start];
+    let [x,y]=start;
+    for(let i=0;i<3;i++){
+      const k=bend[i],d=lengths[i];
+      x+=d*cos(k)*cos(spread[i]);
+      y+=d*(cos(k)*sin(spread[i])*face+sin(k)*edge);
+      out.push([x,y]);
+    }
+    return out;
+  };
+  c.save();c.translate(X,Y);c.rotate(tilt);c.scale(zoom,zoom);
+  c.lineJoin='round';c.lineCap='round';
+  const ks=[];
+  for(let i=0;i<4;i++){
+    const lengths=[[231,125,101],[247,151,105],[213,144,98],[173,103,79]][i];
+    const lean=i===0?-.099+.08*flex:i*.111+.032;
+    const curl=(.9-.78*flex)*(.32+i*.25)+.11*press;
+    const start=[[0,-12,-42,-107][i],(-119+88*i)*face-17*edge];
+    const q=joints3(start,lengths,[lean,lean-.081,lean+.025],[.49*curl,.92*curl,1.21*curl]);
+    ks.push(q);
+  }
+  const fingers=()=>{
+    for(let i=3;i>=0;i--)finger(c,ks[i],53-2.36*i,col,i,spin>.44);
+  };
+  const thumb=[
+    [-313,21-56*face],
+    [-205,-87*face+98*spin+24*edge],
+    [-84+69*press,-227*face+98*spin-39*press],
+    [24+96*press,-269*face+90*spin-169*press],
+  ];
+  if(face>.12)finger(c,thumb,63,col,0,true,true);
+  fingers();
+  const wide=hypot(172*face,83*edge), back=wide*.74+23;
+  const shape=draw(c,`M-595 -98 Q-449 -88 -352 ${-back*.73} Q-162 ${-wide-34} -85 ${-wide} L3 ${-wide+10} L36 ${-wide+49} L31 -23 L51 32 L14 ${wide-21} Q-31 ${wide+7} -131 ${wide} Q-224 ${wide+32} -398 ${back} L-586 158Z`,
+    grad(c,-246,-wide,-234,wide,col[4],col[3],col[2],col[1]));
+  draw(c,`M-595 -98 Q-449 -88 -352 ${-back*.73} Q-162 ${-wide-34} -85 ${-wide} M-81 ${wide} Q-224 ${wide+32} -398 ${back} L-586 158`,null,ink,4);
+  c.save();c.clip(shape);
+  draw(c,`M-587 -117 L-225 ${-wide} L-351 ${-back+43} L-456 16Z M-193 11 L-67 ${wide*.42} L2 ${wide} L-327 ${wide+15} L-289 ${back*.28}Z`,col[2]);
+  draw(c,`M-417 63 L-321 ${back-67} L-217 ${wide*.63} L-216 ${wide*1.4} L-457 ${back+55}Z`,col[1]);
+  draw(c,`M-470 ${-back*.91} Q-242 ${-wide-43} -22 ${-wide+6}`,null,col[5],16);
+  if(face<0){
+    draw(c,'M-333 -49 Q-222 -27 -178 48 L-143 104 L-163 63 L-127 107 L-152 40 Q-215 -40 -333 -49Z',col[2]);
+    draw(c,'M-116 -148 Q-168 -65 -129 -42 L-78 -11 L-87 -34 Q-145 -65 -116 -148 M-112 -46 L-110 -21 L-71 2Z',col[2]);
+    draw(c,'M-110 -96 Q-141 -19 -43 55 M-209 7 Q-161 33 -107 143 M-271 -93 Q-222 -86 -203 -78',null,col[1],2.6);
+    draw(c,'M-325 34 Q-247 18 -204 53 L-168 89 L-252 47 L-229 78Z',col[3]);
+    for(let j=0;j<8;j++)line(c,'#2d111966',1.36,-146-j*6,-59,-125-j*6,-29);
+  }else {
+    for(const [i,path] of ks.entries()){
+      const [x,y]=path[0];
+      draw(c,`M-326 ${y*.42} Q-219 ${y*.8} ${x} ${y-19} L${x+11} ${y-2}Z`,i<1?col[4]:col[3]);
+    }
+  }
+  c.restore();
+  // 把食指置於最前景，手指間的交界順著各自指腹弧度。
+  for(let i=3;i>=0;i--){
+    const [x,y]=ks[i][0];
+    c.save();c.translate(x,y);
+    const [px,py]=ks[i][1];
+    c.rotate(Math.atan2(py-y,px-x));
+    const shade=grad(c,-156,0,115,0,col[3]+'00',col[3],col[3],col[3]+'00');
+    draw(c,'M-136 -20 Q-33 -49 74 -41 L116 -11 Q82 14 67 27 L21 37 L-25 29 L-34 39 Q-86 18 -136 12Z',shade);
+    draw(c,'M-100 -21 Q-24 -49 72 -36 L119 -27 L101 -14 L68 -25 L43 -17 L21 -28 L-14 -22Z',grad(c,-48,0,95,0,col[4]+'00',col[4],col[4]+'00'));
+    draw(c,'M-73 12 Q-11 4 31 18 L92 9 L109 28 L77 34 L29 41 L12 35 L-18 41Z',
+      grad(c,-42,0,97,0,col[2]+'00',col[2],col[1]+'1a'));
+    if(face<-.23){
+      draw(c,'M8 -31 Q-6 -8 1 21 M-3 -26 Q-11 -17 -8 0 M-37 -9 Q-32 7 -33 19',null,col[1],2.36);
+      draw(c,'M-18 -19 L11 -32 L-8 -8 L-4 18 L-13 9Z',col[4]+'51');
+    }
+    c.restore();
+  }
+  const [I,J]=ks[0][0],[K,L]=ks[0][1];
+  const ring=[lerp(I,K,.473),lerp(J,L,.473)];
+  c.save();c.translate(...ring);c.rotate(Math.atan2(L-J,K-I));porcelain(c,t,lock,lock>.26);c.restore();
+  if(face<=.12){
+    finger(c,thumb,62,col,0,false,true);
+    const heel=S(.69,.97,spin);
+    c.save();c.translate(0,thumb[1][1]-177);
+    c.globalAlpha*=heel;
+    draw(c,'M-396 21 Q-304 -32 -234 38 Q-174 74 -137 160 L-154 164 L-178 197 L-201 213 Q-238 208 -286 173 L-363 125Z',grad(c,-282,13,-269,174,col[3],col[3],col[2]));
+    draw(c,'M-351 37 Q-257 14 -209 83 L-179 133 L-249 88 L-230 126 Q-274 66 -351 37Z',grad(c,-327,25,-208,83,col[3]+'00',col[4],col[3]));
+    draw(c,'M-347 27 Q-220 3 -165 139 M-287 50 Q-248 54 -234 76',null,col[1],2.32);
+    draw(c,'M-343 91 Q-295 149 -222 185 L-246 178 L-208 209 Q-280 177 -343 91Z',col[1]);
+    c.restore();
+  }
+  sleeve(c,t,col);
+  if(lock>0){
+    halo(c,...ring,119,'255,72,9',.68*lock);
+    line(c,'#ffdaa6',2.2,ring[0]-31,ring[1]+61,ring[0]+37,ring[1]+61);
+  }
+  c.restore();
+  return {tip:toWorld(ks[0][3]),ring:toWorld(ring)};
+}
+export { openingPalm };

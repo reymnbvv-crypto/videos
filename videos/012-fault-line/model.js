@@ -1,6 +1,6 @@
 // 場景單位為公尺。每一個封閉件由多個帶 UV 的凸面組成，可在合批以前切開。
 import { THREE as T } from '../../engine/three.js';
-import { TAU } from './ink.js?v=859300eb053e';
+import { TAU } from './ink.js?v=7951cd6ad301';
 export const V=T.Vector3;
 
 const { sin,cos,abs }=Math;
@@ -64,6 +64,24 @@ export class Model {
       return v.slice(0,count).map(([x,y,z],i)=>[x,y,z,.5+.5*cos(TAU*i/count),.5+.5*sin(TAU*i/count)]);
     }
     this.solid([...side,patch(cap(top),color,axis.toArray()),patch(cap(bot).reverse(),color,axis.negate().toArray())]);
+  }
+  // 空心圓筒拆為凸的弧段。每段各有雙層壁與端面，剖切時只封金屬的厚度。
+  shell(y,r,h,thickness,outer,inner,steps=56,repeat=6) {
+    const point=(a,d,H,u,v)=>[d*cos(a),H,d*sin(a),u,v];
+    for(let i=0;i<steps;i++){
+      const a=TAU*i/steps,b=TAU*(i+1)/steps;
+      const u=repeat*i/steps,v=repeat*(i+1)/steps;
+      const A=point(a,r,y,u,1),B=point(b,r,y,v,1);
+      const C=point(b,r,y+h,v,0),D=point(a,r,y+h,u,0);
+      const R=r-thickness;
+      const E=point(a,R,y,u,1),F=point(b,R,y,v,1);
+      const G=point(b,R,y+h,v,0),K=point(a,R,y+h,u,0);
+      this.solid([
+        patch([A,D,C,B],outer),patch([E,F,G,K],inner),
+        patch([A,B,F,E],outer),patch([D,K,G,C],outer),
+        patch([A,E,K,D],inner),patch([B,C,G,F],inner),
+      ]);
+    }
   }
   post(x,y,z,r,h,color,n=8,R=r,repeat=1,high=1) {
     this.rod([x,y,z],[x,y+h,z],r,color,n,R,repeat,high);

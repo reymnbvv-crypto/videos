@@ -1,7 +1,7 @@
 // 12 fps 色塊初剪。以紅燈位置、物體進出方向與留白排定鏡頭。
-import { createPRNG, smoothstep as ease, clamp } from '../../engine/core.js';
+import { createPRNG, smoothstep as ease } from '../../engine/core.js';
 import { drawThemeBackground, getTheme } from '../../engine/themes.js';
-import { hits, shots, shotAt } from './shots.js?v=859300eb053e';
+import { hits, shots, shotAt } from './shots.js?v=7951cd6ad301';
 
 export const chapters = shots;
 export function setup() {

@@ -1,6 +1,6 @@
 // 將街屋、辦公室、瀝青和金屬細節畫進同一張材質圖。各區塊不使用字型。
 import { THREE as T } from '../../engine/three.js';
-import { paper, grad, fill, line, poly, dot, halo, createPRNG, grainField } from './ink.js?v=859300eb053e';
+import { paper, grad, fill, line, poly, dot, createPRNG, grainField } from './ink.js?v=7951cd6ad301';
 const tile=512;
 const { floor, min, max }=Math;
 export const M={ paint:0, offices:1, louver:2, flats:3, stone:4, steel:5, road:6,
@@ -137,12 +137,15 @@ export function cityInk() {
   const uniforms={
     sheet:{value:atlas()}, fog:{value:new T.Vector3(.29,.45,.58)},
     depth:{value:new T.Vector2(20,155)}, time:{value:0}, red:{value:0}, heat:{value:0},
-    rift:{value:0}, flash:{value:0}, glowing:{value:-1}, ground:{value:0},
+    rift:{value:0},cutScene:{value:0},cutWave:{value:0},
+    planes:{value:new Float32Array(12*4)}, flash:{value:0}, glowing:{value:-1}, ground:{value:0},
     source:{value:new T.Vector4(0,1,0,0)}, light:{value:new T.Vector3(.22,.6,.74)},
   };
   const material=new T.ShaderMaterial({
     uniforms, side:T.DoubleSide, toneMapped:false,
     vertexShader:`
+      attribute vec3 rest;
+      varying vec3 start;
       attribute vec4 coat;
       attribute vec2 marks;
       varying vec2 tileUV;
@@ -155,7 +158,7 @@ export function cityInk() {
           world*=instanceMatrix;
         #endif
         vec4 pos=world*vec4(position,1.);
-        P=pos.xyz;
+        P=pos.xyz;start=rest;
         N=mat3(world)*normal;
         tint=coat;
         ink=marks;
@@ -164,6 +167,9 @@ export function cityInk() {
       }
     `,
     fragmentShader:`
+      varying vec3 start;
+      uniform float cutScene,cutWave;
+      uniform vec4 planes[12];
       uniform sampler2D sheet;
       uniform vec3 fog,light;
       uniform vec2 depth;
@@ -175,6 +181,7 @@ export function cityInk() {
       varying vec2 ink;
       float sat(float x){return clamp(x,0.,1.);}
       void main(){
+        if(ground>.5 && P.y<-.001)discard;
         vec3 eye=cameraPosition-P;
         float d=length(eye);
         vec3 view=eye/max(.001,d), n=normalize(N);
@@ -230,7 +237,17 @@ export function cityInk() {
         col+=albedo*(max(lamp-1.,0.))*(1.-mist*.47);
         if(red>0.){
           float v=dot(col,vec3(.24,.64,.12));
-          col=mix(col,vec3(v*1.21,v*.42,v*.59)+vec3(.055,.003,.017)*mist,red);
+          float spill=max(ink.x-1.,0.);
+          vec3 violet=vec3(v*1.1,v*.27,v*.42)+vec3(.039,.002,.013)*mist;
+          if(ground>.5){
+            float sheen=smoothstep(.38,.58,v)*paint.g;
+            violet*=.81+.27*sheen;
+            violet+=vec3(.006,.008,.042)+vec3(.23,.12,.031)*sheen;
+            violet+=vec3(.66,.077,.014)*spill;
+            violet+=vec3(.12,.011,.056)*edge*sat(n.y+.62);
+            if(mat==14. || mat==13.)violet+=vec3(.43,.076,.021)*pow(1.-facing,4.);
+          }
+          col=mix(col,violet,red);
         }
         if(rift>0.){
           float dist=P.y-.202*P.x-80.;
@@ -246,9 +263,55 @@ export function cityInk() {
         }
         col+=vec3(1.,.29,.052)*heat*(edge+.24*mist+.2*max(n.y,0.));
         col+=flash*vec3(.44,.72,.94)*max(0.,.26+.65*n.y+.48*n.z);
+        // 每個碎塊帶著變形前的座標，播回燃燒段時仍沿原本的斷面計算亮邊。
+        if(cutScene>0.){
+          float heatLine=0.,haze=0.,spread=0.;
+          if(cutScene<1.5 && abs(P.x)<7.4 && P.y>7.9 && P.y<11.65){
+            float gap=min(abs(P.z+6.),abs(P.z+40.));
+            float pass=(P.x+7.48)*.049+step(P.z,-9.)*.18;
+            spread=smoothstep(pass-.08,pass+.22,cutWave);
+            heatLine=spread*exp(-13.*gap);
+            haze=spread*exp(-gap*1.1);
+          }else if(cutScene>1.5 && cutScene<2.5 && start.y>28.){
+            for(int j=0;j<12;j++){
+              vec4 plane=planes[j];
+              float gap=abs(start.y-plane.x-start.x*plane.y-start.z*plane.z);
+              float pass=plane.w*.54+.29*sat((start.x*sign(plane.y)+17.)/34.);
+              float burn=smoothstep(pass-.11,pass+.07,cutWave);
+              heatLine=max(heatLine,burn*exp(-gap*3.81));
+              haze=max(haze,burn*exp(-gap*.87));
+            }
+          }else if(cutScene>2.5 && start.y>0.){
+            float gap=abs(start.y-80.-start.x*.202+start.z*.008);
+            float pass=abs(start.x)*.0042;
+            spread=smoothstep(pass-.13,pass+.15,cutWave);
+            heatLine=spread*exp(-gap*1.32);
+            haze=spread*exp(-gap*.15);
+          }
+          col+=vec3(.98,.112,.011)*haze+vec3(1.,.54,.036)*heatLine;
+          col+=vec3(1.,.53,.39)*heatLine*heatLine*1.68;
+        }
+        if(ink.x < -1.) {
+          vec3 R=reflect(-view,n);
+          float sun=pow(sat(dot(R,normalize(vec3(-.21,.24,-.89)))),9.);
+          float bright=exp(-abs(R.y-.23)*3.);
+          float shine=smoothstep(.12,.34,R.y-.11*sin(floor(R.x*33.)));
+          vec3 sky=vec3(.086,.021,.072)+vec3(.96,.17,.13)*bright;
+          vec3 mirror=sky*(.35+.54*shine)+vec3(1.,.74,.47)*sun;
+          vec2 u=(vec2(3.,1.)+.034+fract(vec2(R.x,R.y)*.74+tileUV*.55)*.93)*.25;
+          mirror+=texture2D(sheet,u).rgb*vec3(.65,.25,.3)*(1.-shine);
+          mirror+=vec3(1.,.63,.35)*pow(abs(R.x),19.);
+          col=mirror*(.52+.41*facing)+vec3(.13,.029,.08)*edge;
+          float band=sin(dot(R,vec3(13.,18.,.4))+.37*sin(R.x*40.));
+          col+=vec3(1.,.53,.026)*heat*(.21+sun+bright);
+          float reflection=smoothstep(.08,.16,band)*(.56+.44*sat(R.y+.57));
+          col+=vec3(1.24,.72,.23)*heat*reflection;
+          col+=vec3(1.5,.88,.56)*heat*(exp(-abs(band-.15)*30.)+.35*sun);
+        }
         gl_FragColor=vec4(col,1.);
       }
     `,
   });
+  material.defaultAttributeValues.rest=[0,0,0];
   return {material,uniforms};
 }

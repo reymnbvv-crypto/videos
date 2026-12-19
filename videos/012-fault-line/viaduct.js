@@ -1,16 +1,34 @@
-import { Model, swatch as p, place, screen } from './model.js?v=859300eb053e';
-import { M } from './materials.js?v=859300eb053e';
-import { block, blocks } from './city.js?v=859300eb053e';
-import { S, TAU, lerp, halo, lamp, line, dot, fill, grad, createPRNG } from './ink.js?v=859300eb053e';
+import { Model, swatch as p, place, screen } from './model.js?v=7951cd6ad301';
+import { M } from './materials.js?v=7951cd6ad301';
+import { block, blocks } from './city.js?v=7951cd6ad301';
+import { S, halo, createPRNG } from './ink.js?v=7951cd6ad301';
 
-const {sin,cos,abs,PI}=Math;
+const {sin,cos}=Math;
 const steel=p(0xbec6d4,M.steel),paint=p(0xb4cbd8,M.alloy), cement=p(0xb8cad6,M.stone);
 const ink=0x101928,lit=p(0x9ed8ff,0,1.68),gold=p(0xffb14c,0,1.74), stripe=p(0xcadce0,0,.63);
 
 export const deckY=10;
 function deck(b,a,z){
   const mid=(a+z)/2, d=z-a;
-  b.box(0,9.32,mid,14.5,1.36,d,cement,3,.3,cement,p(0xe2e9f3,M.road),d/7.8);
+  // 中空箱樑。斷口露出頂底板、腹板、預力束和鋼筋，火便能沿筋道分流。
+  b.box(0,9.84,mid,14.5,.32,d,cement,3,.3,cement,p(0xe2e9f3,M.road),d/7.8);
+  b.box(0,8.746,mid,14.48,.212,d,cement,3,.07);
+  for(let i=-4;i<=4;i++){
+    const x=i*1.781;
+    b.box(x,9.26,mid,.231,1,d,cement,.1,.41);
+    if(i===4)break;
+    for(const s of [-1,1]) {
+      b.box(x+.895+s*.61,9.13,mid,.065,.61,d,ink);
+      b.rod([x+.89+s*.34,9.055,a],[x+.89+s*.34,9.055,z],.068,paint,5);
+    }
+    if(a===-6||z===-40){
+      const Z=a===-6?a:z,dir=a===-6?-1:1;
+      for(let j=0;j<5;j++){
+        const X=x+(j+.6)*.33;
+        b.rod([X,9.734,Z],[X+.046,9.696+.07*sin(13*i+j*5.5),Z+dir*(.153+.117*cos(i+6.7*j))],.017,steel,4);
+      }
+    }
+  }
   for(let i=-2;i<=2;i++){
     b.box(3*i,8.44,mid,.44,.63,d,ink,.24,1);
     b.box(3*i,8.12,mid,.88,.16,d,paint,.12,.1);
@@ -111,15 +129,20 @@ export function viaduct(material,model=()=>new Model()) {
     for(let x of [-7.6,7.6]) b.post(x,0,z,.182,16.95,steel,8);
     for(let y of [15.74,16.73]) b.rod([-7.7,y,z],[7.7,y,z],.083,steel);
     for(let j=-7;j<7;j++) b.rod([j,15.74+(j&1),z],[j+1,16.73-(j&1),z],.042,ink,4);
-    b.box(-1.33,16.06,z+.23,3.48,1.5,.16,rimColor);
-    b.box(-1.33,16.06,z+.32,3.26,1.285,.04,p(0x33616c,M.alloy));
-    b.box(-1.33,16.54,z+.35,3.04,.088,.023,lit);
-    for(let k=0;k<5;k++) {
-      const X=-2.67+.56*k;
-      for(const d of [-1,1]) b.rod([X,15.91+d*.36,z+.35],[X+.31,15.91,z+.35],.068,lit,4);
+    // 桁架只有燈箱和燈罩，避免以車道文字或數字傳達方向。
+    for(const side of [-1,1]){
+      const x=side*3.26;
+      b.box(x,16.08,z+.23,2.71,1.14,.2,rimColor);
+      b.box(x,16.08,z+.34,2.59,1.03,.04,ink);
+      b.box(x,16.42,z+.49,2.78,.072,.53,steel);
+      b.box(x,16.36,z+.51,2.48,.052,.47,lit);
+      for(let k=-1;k<=1;k++){
+        const X=x+k*.783;
+        b.rod([X,15.98,z+.34],[X,15.98,z+.56],.286,paint,12);
+        b.rod([X,15.98,z+.56],[X,15.98,z+.59],.257,ink,12);
+        b.rod([X,15.98,z+.59],[X,15.98,z+.617],.192,k===0?gold:p(0x684128,M.alloy),12);
+      }
     }
-    b.box(3.92,15.93,z+.25,1.06,.76,.19,ink);
-    for(let i of [-1,0,1]) b.box(3.92+i*.28,15.93,z+.36,.095,.41,.08,gold);
   }
   return {city,background,fixed:b.finish(material),island:island.finish(material),rail:rail.finish(material)};
 }
@@ -128,7 +151,7 @@ const rimColor=0x697c86;
 export function driving(t,cam,u){
   if(t>40){
     const k=S(41.5,42.38,t);
-    place(cam,[-16+6*k,21-k*4,13-k*8],[0,8.1,-6-k*7],39,-.23);
+    place(cam,[-8.63+5.24*k,17-k*6.15,-22+k*4.8],[0,9.3,-6],47,-.27-.04*k);
   }else{
     const z=79-30*(t-12), dive=S(14.48,16.18,t);
     const lift=S(12.2,13.25,t);
