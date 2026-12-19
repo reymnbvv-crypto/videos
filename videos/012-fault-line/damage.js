@@ -1,11 +1,11 @@
 // 斜剖面同時供建模、粒子起點、斬線與回燃取樣。長度以公尺計，時間以秒計。
-import { Cuts, slope, transform, moved } from './fracture.js?v=7951cd6ad301';
-import { M } from './materials.js?v=7951cd6ad301';
-import { skylineSet, beacon } from './city.js?v=7951cd6ad301';
-import { shelter,roof } from './street.js?v=7951cd6ad301';
-import { office } from './facade.js?v=7951cd6ad301';
-import { hits } from './shots.js?v=7951cd6ad301';
-import { S, ramp } from './ink.js?v=7951cd6ad301';
+import { Cuts, slope, transform, moved } from './fracture.js?v=4b36f9546f4d';
+import { M } from './materials.js?v=4b36f9546f4d';
+import { skylineSet, beacon } from './city.js?v=4b36f9546f4d';
+import { shelter,roof } from './street.js?v=4b36f9546f4d';
+import { office } from './facade.js?v=4b36f9546f4d';
+import { hits } from './shots.js?v=4b36f9546f4d';
+import { S, ramp } from './ink.js?v=4b36f9546f4d';
 const {sin,cos,min,max,abs}=Math;
 
 export const awning=[1.8,.251,.065];

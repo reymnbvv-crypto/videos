@@ -5,7 +5,7 @@
   "videos": [
     {
       "id": "012-fault-line",
-      "moduleVersion": "7951cd6ad301",
+      "moduleVersion": "4b36f9546f4d",
       "title": "錯層",
       "subtitle": "一聲輕響，鏡中的塔燈分成了兩半。",
       "description": "雨夜，一名身披短斗篷的過客敲響瓷環。第一道切口藏在路旁的凸面鏡裡，最後一道直達天際。當倒懸的城市越過頭頂，只有一點火還在往下落。",
@@ -24,14 +24,19 @@
       "theme": "cinema-dark",
       "hasVoiceover": false,
       "audio": {
-        "bgm": { "preset": "none" },
+        "bgm": { "src": "audio/fault-line.mp3", "volume": 2.4 },
+        "stems": {
+          "score": "audio/score.mp3",
+          "ambience": "audio/ambience.mp3",
+          "foley": "audio/foley.mp3"
+        },
         "voiceover": null
       },
       "createdAt": "2026-12-19",
       "generation": {
         "model": "Codex",
         "prompt": "無字、無配音。以一位原創施術者的手指與剪影，帶出從無形到切開畫幅的斬擊。鏡像都市和黑石祭壇展開時，火種從指尖落下，沿舊有切痕引燃城市。",
-        "notes": "已完成 22 鏡畫面。立體場景結合手繪人物和兩格黑白網點，水面以鏡射攝影機取景。幕後可比對分鏡、關閉近景雨滴或觀看漫畫格下的切面。聲音製作中。"
+        "notes": "全片 22 鏡。立體場景結合手繪人物和兩格黑白網點，水面以鏡射攝影機取景。原創配樂《逆雨》採用 VSCO 2 CE 的 CC0 樂器取樣。在「幕後」可單獨試聽配樂、環境和動作聲，比對分鏡，或關掉漫畫格看下方的切面。"
       }
     },
     {

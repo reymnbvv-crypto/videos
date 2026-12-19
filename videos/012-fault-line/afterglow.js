@@ -1,9 +1,9 @@
 // 引火。三處舊傷以切割當時的座標計算發光，最外層為積塵和火星。
-import { S, TAU, clamp, ramp, frac, lerp, grad, fill, poly, line, halo } from './ink.js?v=7951cd6ad301';
-import { screen } from './model.js?v=7951cd6ad301';
-import { seam,grid,horizon } from './damage.js?v=7951cd6ad301';
-import { hits } from './shots.js?v=7951cd6ad301';
-import { projected, basis } from './blades.js?v=7951cd6ad301';
+import { S, TAU, clamp, ramp, frac, lerp, grad, fill, poly, line, halo } from './ink.js?v=4b36f9546f4d';
+import { screen } from './model.js?v=4b36f9546f4d';
+import { seam,grid,horizon } from './damage.js?v=4b36f9546f4d';
+import { hits } from './shots.js?v=4b36f9546f4d';
+import { projected, basis } from './blades.js?v=4b36f9546f4d';
 const {sin,PI}=Math;
 const times=hits.ignite.map(f=>f/60);
 

@@ -1,10 +1,10 @@
 // 小碎片也在三維場景中，落至水面和橋面時先彈一下。火星和碎霧另在合成層畫。
 import { THREE as T } from '../../engine/three.js';
-import { Model, screen, swatch as p } from './model.js?v=7951cd6ad301';
-import { M } from './materials.js?v=7951cd6ad301';
-import { seam,drum,awning,horizon,grid,facadeAt } from './damage.js?v=7951cd6ad301';
-import { hits } from './shots.js?v=7951cd6ad301';
-import { paper, grainField, clamp, S, bell, TAU, halo, line, createPRNG } from './ink.js?v=7951cd6ad301';
+import { Model, screen, swatch as p } from './model.js?v=4b36f9546f4d';
+import { M } from './materials.js?v=4b36f9546f4d';
+import { seam,drum,awning,horizon,grid,facadeAt } from './damage.js?v=4b36f9546f4d';
+import { hits } from './shots.js?v=4b36f9546f4d';
+import { paper, grainField, clamp, S, bell, TAU, halo, line, createPRNG } from './ink.js?v=4b36f9546f4d';
 const {abs,sin,cos,sqrt,hypot,min,max}=Math;
 
 function chip(material,glass,count) {

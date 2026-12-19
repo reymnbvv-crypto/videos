@@ -1,8 +1,8 @@
 // 瓷環的光先爬過食指，最後縮成一顆火種。失重的雨珠往鏡頭後方移，火種下墜。
-import { TAU, frac, S, halo, draw, dot, ramp, lerp } from './ink.js?v=7951cd6ad301';
-import { hits } from './shots.js?v=7951cd6ad301';
-import { screen } from './model.js?v=7951cd6ad301';
-import { shock } from './blades.js?v=7951cd6ad301';
+import { TAU, frac, S, halo, draw, dot, ramp, lerp } from './ink.js?v=4b36f9546f4d';
+import { hits } from './shots.js?v=4b36f9546f4d';
+import { screen } from './model.js?v=4b36f9546f4d';
+import { shock } from './blades.js?v=4b36f9546f4d';
 const {PI,sin,cos,max}=Math;
 
 function coal(c,art,x,y,w,t,blown=0) {

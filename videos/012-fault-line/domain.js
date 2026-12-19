@@ -1,16 +1,16 @@
 // 裂縫內的倒城。下方是仍在落雨的城市，上方保留同一棟塔和它的紅燈。
 import { THREE as T } from '../../engine/three.js';
-import { V,Model,place,screen,swatch as p } from './model.js?v=7951cd6ad301';
-import { blocks, block, skylineSet } from './city.js?v=7951cd6ad301';
-import { altar,shrineZ } from './altar.js?v=7951cd6ad301';
-import { extent,fieldTexture,reservoir } from './water.js?v=7951cd6ad301';
-import { W, H, S, paper, clamp, ramp, frac, TAU, createPRNG, halo, draw } from './ink.js?v=7951cd6ad301';
-import { figure,overhead } from './figure.js?v=7951cd6ad301';
+import { V,Model,place,screen,swatch as p } from './model.js?v=4b36f9546f4d';
+import { blocks, block, skylineSet } from './city.js?v=4b36f9546f4d';
+import { altar,shrineZ } from './altar.js?v=4b36f9546f4d';
+import { extent,fieldTexture,reservoir } from './water.js?v=4b36f9546f4d';
+import { W, H, S, paper, clamp, ramp, frac, TAU, createPRNG, halo, draw } from './ink.js?v=4b36f9546f4d';
+import { figure,overhead } from './figure.js?v=4b36f9546f4d';
 
-import { conflagration,blast,wash } from './conflagration.js?v=7951cd6ad301';
-import { kindle,descend } from './ember.js?v=7951cd6ad301';
-import { openingPalm } from './hand.js?v=7951cd6ad301';
-import { heldRain,perimeter } from './stillness.js?v=7951cd6ad301';
+import { conflagration,blast,wash } from './conflagration.js?v=4b36f9546f4d';
+import { kindle,descend } from './ember.js?v=4b36f9546f4d';
+import { openingPalm } from './hand.js?v=4b36f9546f4d';
+import { heldRain,perimeter } from './stillness.js?v=4b36f9546f4d';
 const {abs,sin,cos,PI,max,exp}=Math;
 
 function firmament(uniforms){

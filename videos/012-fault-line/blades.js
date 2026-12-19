@@ -1,8 +1,8 @@
 // 刀路從物件平面投影。近乎無形的第一刀只截斷雨絲，連斬才有飛白和收鋒。
-import { halo, grad, fill, poly, draw, clamp, S, ramp, bell, TAU, easeOut } from './ink.js?v=7951cd6ad301';
-import { screen } from './model.js?v=7951cd6ad301';
-import { seam, awning, drum, grid } from './damage.js?v=7951cd6ad301';
-import { hits } from './shots.js?v=7951cd6ad301';
+import { halo, grad, fill, poly, draw, clamp, S, ramp, bell, TAU, easeOut } from './ink.js?v=4b36f9546f4d';
+import { screen } from './model.js?v=4b36f9546f4d';
+import { seam, awning, drum, grid } from './damage.js?v=4b36f9546f4d';
+import { hits } from './shots.js?v=4b36f9546f4d';
 const {sin,cos,hypot,atan2,abs,min,max}=Math;
 
 export function projected(camera,p,x0=-17.3,x1=17.3,z=.68) {

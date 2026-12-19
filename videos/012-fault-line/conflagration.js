@@ -1,11 +1,11 @@
 // 把火線置於祭壇前後三個深度，和城市共用深度測試及水中倒影。
 // 遠處兩面由中央往上下兩城推開，近處沿積水追上攝影機。
 import { THREE as T } from '../../engine/three.js';
-import { screen } from './model.js?v=7951cd6ad301';
-import { shrineZ } from './altar.js?v=7951cd6ad301';
-import { S, ramp, bell, frac, clamp, TAU, grad, fill, draw, line, dot, halo, poly } from './ink.js?v=7951cd6ad301';
-import { rush,shock } from './blades.js?v=7951cd6ad301';
-import { motes } from './afterglow.js?v=7951cd6ad301';
+import { screen } from './model.js?v=4b36f9546f4d';
+import { shrineZ } from './altar.js?v=4b36f9546f4d';
+import { S, ramp, bell, frac, clamp, TAU, grad, fill, draw, line, dot, halo, poly } from './ink.js?v=4b36f9546f4d';
+import { rush,shock } from './blades.js?v=4b36f9546f4d';
+import { motes } from './afterglow.js?v=4b36f9546f4d';
 const {sin,cos,abs,min,max,PI,exp}=Math;
 
 function billow(params,layer){

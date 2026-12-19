@@ -1,7 +1,7 @@
 // 漣漪經過前仍落雨，圈內的水珠折射上下顛倒的樓影。
-import { TAU, frac, S, fill, stops, draw, dot, paper, rain, clamp } from './ink.js?v=7951cd6ad301';
-import { screen } from './model.js?v=7951cd6ad301';
-import { extent } from './water.js?v=7951cd6ad301';
+import { TAU, frac, S, fill, stops, draw, dot, paper, rain, clamp } from './ink.js?v=4b36f9546f4d';
+import { screen } from './model.js?v=4b36f9546f4d';
+import { extent } from './water.js?v=4b36f9546f4d';
 const {sin,cos,abs,max,min}=Math;
 
 export function perimeter(c,art,cam,t){

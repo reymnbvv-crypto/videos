@@ -1,6 +1,6 @@
 // 手部特寫。指骨長度固定，沿各節的局部法線採樣指背、指腹與折線。
 // 擊環、撥指、翻掌和點火的座標供水滴與火種共用。
-import { S, bell, draw, dot, line, grad, halo, lerp, frac } from './ink.js?v=7951cd6ad301';
+import { S, bell, draw, dot, line, grad, halo, lerp, frac } from './ink.js?v=4b36f9546f4d';
 const {sin,cos,hypot}=Math;
 const ink='#080e1c',night='#111526';
 const moon=['#1a213c','#474360','#72657a','#ac99a1','#dbc4bd','#c0f2ff'];

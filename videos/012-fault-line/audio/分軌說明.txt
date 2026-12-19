@@ -1,0 +1,36 @@
+錯層　聲音分軌
+
+全片 52 秒，48 kHz 立體聲。每軌從第零格起算，每格 800 個取樣。
+在劇院的「幕後」可切換混音、配樂、環境與動作。全片無人聲。
+
+配樂　逆雨
+D、降 E、A 構成三音動機。由瓷環、撥弦、弦樂群和銅管輪流接手。
+祭壇升起時收掉配樂。火種落水後，高架橋、幕牆、塔樓各自接回一個音。
+
+環境　街谷與雨
+近處逐滴定位，遠雨與街谷的反射分開。鏡頭衝過高架橋時兩旁風聲後移。
+領域由近而遠吞掉雨聲，懸停的水珠留下泛音，尾鏡才聽見雨再度落地。
+
+動作　斬風與材質
+玻璃碎片、薄板回彈、空筒共鳴、噴流、混凝土落地、雨披與熱氣均以程式合成。
+格號來自 shots.js。辦公樓十二刀交錯移動，末刀與爆發之前各留一次寂靜。
+火浪的低頻在遠處亮光後約十格抵達。最後一滴水落在熱鏡框上。
+
+取樣與授權
+音樂為本片原創。樂器單音來自 VS Chamber Orchestra 2 Community Edition。
+錄音 Sam Gossner、Simon Dalzell。剪輯 Elan Hickler / Soundemote。
+https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
+CC0 1.0   https://creativecommons.org/publicdomain/zero/1.0/
+acoustics.py 選用 56 項。確切路徑和雜湊見 videos/009-paper-whale/audio/instruments.json。
+沿用同一資料夾的樂器取樣與空間處理程式。原始取樣只在重製時下載到 renders/instruments。
+
+在專案根目錄重製
+python3 videos/012-fault-line/audio/compose.py --compare
+python3 scripts/verify_fault_line_audio.py --compare --mix --gl-egl
+
+需要 Node.js、Python、NumPy、SciPy、FFmpeg，以及專案驗證環境的 Chromium 和 Playwright。
+第一行把網頁版 MP3 寫回此目錄，另在 renders/012 產生 24 位元 WAV。
+score.wav、ambience.wav、foley.wav 以原始增益相加可重現 fault-line.wav。
+blade.wav 和 music.wav 是兩種等響度試混。最終平衡另調整高架橋、連斬與火種的弦樂。
+第二行會取回劇院的實際混音，含 video.js 的輕微觸點與輸出保護。
+在九個位置核對固定延遲後，補償此延遲並另存為 Fault-Line.mix.wav，供成片編碼。

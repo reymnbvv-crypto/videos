@@ -1,10 +1,10 @@
 // 凸面鏡與飄落的玻璃都反射同一座實景塔樓。鏡面徑向採樣只做一次，
 // 街燈反光、滑動的雨珠和分離後的兩片玻璃各自使用局部座標。
-import { W, H, TAU, paper, grad, stops, halo, fill, dot, poly, line, draw, clamp, S, frac, lamp, weather } from './ink.js?v=7951cd6ad301';
-import { skylineLens,skylineSet,beacon } from './city.js?v=7951cd6ad301';
-import { screen } from './model.js?v=7951cd6ad301';
-import { figure } from './figure.js?v=7951cd6ad301';
-import { motes } from './afterglow.js?v=7951cd6ad301';
+import { W, H, TAU, paper, grad, stops, halo, fill, dot, poly, line, draw, clamp, S, frac, lamp, weather } from './ink.js?v=4b36f9546f4d';
+import { skylineLens,skylineSet,beacon } from './city.js?v=4b36f9546f4d';
+import { screen } from './model.js?v=4b36f9546f4d';
+import { figure } from './figure.js?v=4b36f9546f4d';
+import { motes } from './afterglow.js?v=4b36f9546f4d';
 const {sin,cos,PI,round}=Math;
 const radius=446, slit=-187;
 
