@@ -133,7 +133,15 @@ export function rain(c,art,t,amount=1,wind=-.22,speed=1) {
       const offset=t*(.83+j*.56+k*.31);
       const y=frac(v+offset)*1410-200, x=frac(u+offset*.62*wind+.018*sin(t*2+f*24))*2300-190;
       const h=length*(k+.44);
-      c.moveTo(x,y); c.lineTo(x+wind*h,y+h);
+      if(t>=1.8&&t<2.18){
+        const d=y+h*.5-211+(x-960)*.253;
+        const gap=40*bell(1.795,1.826,1.86,2.18,t);
+        if(abs(d)<gap)continue;
+        const lift=Math.sign(d)*gap*max(0,1-abs(d)*.005);
+        c.moveTo(x,y+lift);c.lineTo(x+wind*h,y+h+lift);
+      }else{
+        c.moveTo(x,y); c.lineTo(x+wind*h,y+h);
+      }
     }
     c.stroke();
   }

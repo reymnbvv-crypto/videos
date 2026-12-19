@@ -1,8 +1,9 @@
-import { swatch as p, Model, place, screen } from './model.js?v=184ad8dc1337';
-import { blocks, redGlass } from './city.js?v=184ad8dc1337';
-import { M } from './materials.js?v=184ad8dc1337';
-import { S,lerp,halo,TAU,dot,line,grad,fill,createPRNG } from './ink.js?v=184ad8dc1337';
+import { swatch as p, Model, place, screen } from './model.js?v=859300eb053e';
+import { blocks, redGlass } from './city.js?v=859300eb053e';
+import { M } from './materials.js?v=859300eb053e';
+import { S,lerp,halo,TAU,dot,line,grad,fill,createPRNG } from './ink.js?v=859300eb053e';
 
+import { moved } from './fracture.js?v=859300eb053e';
 const {sin,cos,PI}=Math;
 const ink=0x111627, rim=0x32485e, concrete=p(0xa3b9c7,M.stone), patina=p(0x63788c,M.alloy);
 const bronze=p(0xe79461,M.steel), iron=p(0x829cb4,M.steel);
@@ -180,10 +181,10 @@ export function streetCamera(id,t,cam,u) {
   }
 }
 
-export function streetLights(c,id,cam,t) {
+export function streetLights(c,id,cam,t,upper) {
   if(id==='awning'){
     for(let j=-3;j<=3;j++){
-      const [x,y]=screen(cam,j*1.53,2.974,.75);
+      const [x,y]=screen(cam,...moved(upper,[j*1.53,2.974,.75]));
       halo(c,x,y,195,'121,227,255',.24,.22);
       halo(c,x,y,194,'114,200,247',.085);
     }

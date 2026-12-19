@@ -1,11 +1,11 @@
-import * as film from './film.js?v=184ad8dc1337';
-import * as board from './storyboard.js?v=184ad8dc1337';
-import { shots } from './shots.js?v=184ad8dc1337';
+import * as film from './film.js?v=859300eb053e';
+import * as board from './storyboard.js?v=859300eb053e';
+import { shots } from './shots.js?v=859300eb053e';
 
 export const chapters=shots;
 export const audioCues=[];
 export const study={
-  modes:{film:'場景初剪',board:'分鏡',split:'左右比對'},
+  modes:{film:'斬擊初剪',board:'分鏡',split:'左右比對'},
   layers:{rain:'近景雨絲',post:'暈光與顆粒'},
   marks:[[1.25,'瓷環輕響'],[1.8,'凸面鏡'],[8.58,'水塔'],[14.32,'橋面'],[18.83,'撥指'],
     [24.75,'鏡中紅燈'],[27.5,'切開畫幅'],[38.8,'一點火'],[41,'落水'],[44,'火浪'],[51.2,'餘雨']],

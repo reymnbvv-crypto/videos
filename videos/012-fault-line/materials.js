@@ -1,6 +1,6 @@
 // 將街屋、辦公室、瀝青和金屬細節畫進同一張材質圖。各區塊不使用字型。
 import { THREE as T } from '../../engine/three.js';
-import { paper, grad, fill, line, poly, dot, halo, createPRNG, grainField } from './ink.js?v=184ad8dc1337';
+import { paper, grad, fill, line, poly, dot, halo, createPRNG, grainField } from './ink.js?v=859300eb053e';
 const tile=512;
 const { floor, min, max }=Math;
 export const M={ paint:0, offices:1, louver:2, flats:3, stone:4, steel:5, road:6,
@@ -137,7 +137,7 @@ export function cityInk() {
   const uniforms={
     sheet:{value:atlas()}, fog:{value:new T.Vector3(.29,.45,.58)},
     depth:{value:new T.Vector2(20,155)}, time:{value:0}, red:{value:0}, heat:{value:0},
-    flash:{value:0}, glowing:{value:-1}, ground:{value:0},
+    rift:{value:0}, flash:{value:0}, glowing:{value:-1}, ground:{value:0},
     source:{value:new T.Vector4(0,1,0,0)}, light:{value:new T.Vector3(.22,.6,.74)},
   };
   const material=new T.ShaderMaterial({
@@ -150,9 +150,13 @@ export function cityInk() {
       varying vec4 tint;
       varying vec2 ink;
       void main(){
-        vec4 pos=modelMatrix*vec4(position,1.);
+        mat4 world=modelMatrix;
+        #ifdef USE_INSTANCING
+          world*=instanceMatrix;
+        #endif
+        vec4 pos=world*vec4(position,1.);
         P=pos.xyz;
-        N=mat3(modelMatrix)*normal;
+        N=mat3(world)*normal;
         tint=coat;
         ink=marks;
         tileUV=uv;
@@ -163,7 +167,7 @@ export function cityInk() {
       uniform sampler2D sheet;
       uniform vec3 fog,light;
       uniform vec2 depth;
-      uniform float time,red,heat,flash,glowing,ground;
+      uniform float time,red,heat,flash,glowing,ground,rift;
       uniform vec4 source;
       varying vec2 tileUV;
       varying vec3 P,N;
@@ -227,6 +231,14 @@ export function cityInk() {
         if(red>0.){
           float v=dot(col,vec3(.24,.64,.12));
           col=mix(col,vec3(v*1.21,v*.42,v*.59)+vec3(.055,.003,.017)*mist,red);
+        }
+        if(rift>0.){
+          float dist=P.y-.202*P.x-80.;
+          float rim=exp(-abs(dist)*.046);
+          float light=pow(sat(.35-.65*sign(dist)*n.y+.36*edge+paint.g*.5),2.);
+          col=mix(col,col*vec3(1.,.72,.78),rift*.75);
+          col+=vec3(.96,.12,.06)*rift*rim*(light+.21);
+          col+=vec3(.47,.09,.1)*rift*rim*smoothstep(.48,.72,paint.b);
         }
         if(ink.y>0. && glowing>=0.){
           float burn=smoothstep(ink.y-.27,ink.y+.01,glowing);

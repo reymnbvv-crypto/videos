@@ -1,15 +1,15 @@
 // 凸面鏡與飄落的玻璃都反射同一座實景塔樓。鏡面徑向採樣只做一次，
 // 街燈反光、滑動的雨珠和分離後的兩片玻璃各自使用局部座標。
-import { W,H,TAU,paper,grad,stops,halo,fill,dot,poly,line,draw,clamp,S,frac,lamp,weather,lerp } from './ink.js?v=184ad8dc1337';
-import { skylineLens,skylineSet,beacon } from './city.js?v=184ad8dc1337';
-import { screen } from './model.js?v=184ad8dc1337';
-import { figure } from './figure.js?v=184ad8dc1337';
+import { W,H,TAU,paper,grad,stops,halo,fill,dot,poly,line,draw,clamp,S,frac,lamp,weather,lerp } from './ink.js?v=859300eb053e';
+import { skylineLens,skylineSet,beacon } from './city.js?v=859300eb053e';
+import { screen } from './model.js?v=859300eb053e';
+import { figure } from './figure.js?v=859300eb053e';
 const { sin,cos,PI,round,abs,sqrt,min,max }=Math;
 const radius=446, slit=-187;
 
 function reflection(state) {
   const {view,art,show}=state, {camera}=view;
-  show('sky',skylineSet);
+  show('mirrorSky',skylineSet);
   skylineLens(camera,1.5,'mirror');
   const plate=paper(W,H,true);
   weather(plate,art,1.5); view.draw(plate);
@@ -164,7 +164,7 @@ export function mirror(c,state,t,id) {
   if(id==='shard') {
     const {plate,bx,by}=state.reflection;
     const k=S(24,25,t);
-    c.save();c.translate(960,480);c.rotate(-1.12*(1-k));
+    c.save();c.translate(960,460);c.rotate(-1.12*(1-k));
     c.scale(.32+.94*k,.63+.59*k);
     const clip=draw(c,'M-751 -163 L-204 -471 L565 -342 L772 209 L-146 567 L-504 198Z','#102133','#d8fcff',10);
     c.clip(clip);c.translate(0,338*(1-k));
@@ -175,7 +175,7 @@ export function mirror(c,state,t,id) {
     c.restore();
     return;
   }
-  const x=echo?810-197*v:960-122*u, y=echo?510:492+24*u;
+  const x=echo?810-197*v:970-132*u, y=echo?510:452+64*u;
   const scale=echo?.83-.24*v:1.29-.436*u;
   c.save(); c.translate(x,y); c.rotate(-.037+.08*u); c.scale(scale*.96,scale);
   hardware(c);
@@ -183,6 +183,28 @@ export function mirror(c,state,t,id) {
   if(!echo) {
     const slip=S(1.88,2.48,t), drop=clamp((t-2.98)/1.35)**2;
     surface(c,state,t,false,true,slip*76+207*drop,slip*29+1120*drop,.042*slip+.75*drop);
+  }
+  if(!echo) {
+    const {seeds}=state.art;
+    const age=t-1.8;
+    for(let i=0;i<154;i++){
+      const [u,v,q,r,w,f]=seeds[i+430];
+      const k=age-(i<84?.06+q*.34:1.12+w*.37);
+      if(k<0||k>1.6)continue;
+      const edge=(i<84?u*2-1:i%2?1:-1)*387;
+      const dx=edge+k*(r-.18)*245,dy=slit-edge*.219+1251*k*k-(v-.2)*216*k;
+      const h=2+f**4*11;
+      c.save();c.translate(dx,dy);c.rotate(w*24+k*(q-.5)*26);
+      poly(c,i%3?'#9bd7edbe':'#193343',-h,-.8*h,.6*h,-h,h,1.23*h);
+      line(c,'#daf6fff7',1.36,-h,-.8*h,.6*h,-h);
+      if((i%11)===1&&k<.33)halo(c,0,0,h*6,'155,229,255',.62);
+      c.restore();
+    }
+    if(age>=0&&age<.14) {
+      const light=1-S(.012,.139,age);
+      halo(c,0,slit,1150,'195,243,255',light*.76,.007,-.216);
+      halo(c,-211+age*4900,slit+46-age*1077,193,'130,228,255',light*.57,.32);
+    }
   }
   c.restore();
   if(echo) figure(c,t,1310+925*v,1508-361*v,1.62-.51*v,{reflect:false});
