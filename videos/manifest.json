@@ -5,20 +5,22 @@
   "videos": [
     {
       "id": "012-fault-line",
-      "moduleVersion": "e5524faa4e9b",
+      "moduleVersion": "184ad8dc1337",
       "title": "錯層",
       "subtitle": "一聲輕響，鏡中的塔燈分成了兩半。",
       "description": "雨夜，一名身披短斗篷的過客敲響瓷環。第一道切口藏在路旁的凸面鏡裡，最後一道直達天際。當倒懸的城市越過頭頂，只有一點火還在往下落。",
       "status": "draft",
       "featured": false,
       "category": "動畫短片",
-      "tags": ["原創動畫", "動態分鏡", "都市奇幻", "無配音"],
+      "tags": ["原創動畫", "3D", "都市奇幻", "無配音"],
       "aspectRatio": "16:9",
       "width": 1920,
       "height": 1080,
       "fps": 60,
+      "renderer": "three",
+      "rebuildPreviewOnQualityChange": true,
       "duration": 52,
-      "posterTime": 36.9,
+      "posterTime": 17.43,
       "theme": "cinema-dark",
       "hasVoiceover": false,
       "audio": {
@@ -29,7 +31,7 @@
       "generation": {
         "model": "Codex",
         "prompt": "無字、無配音。以一位原創施術者的手指與剪影，帶出從無形到切開畫幅的斬擊。鏡像都市和黑石祭壇展開時，火種從指尖落下，沿舊有切痕引燃城市。",
-        "notes": "製作中。此版為每秒十二格的無聲動態分鏡。"
+        "notes": "製作中。雨城及人物場景初剪，領域和火焰段落仍為色塊分鏡。可在幕後左右比對分鏡與試鏡。"
       }
     },
     {
