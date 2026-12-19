@@ -1,12 +1,12 @@
 // 水塔洩流。每個頂點依離開切口後的時間，沿圓柱法線拋射。
 // 孔洞、反光和水沫都以水粒發射時刻取樣，紋理會跟著水走。
 import { THREE as T } from '../../engine/three.js';
-import { moved } from './fracture.js?v=4b36f9546f4d';
-import { screen } from './model.js?v=4b36f9546f4d';
-import { paper, grainField, S, dot, clamp, frac, TAU, line, poly, bell } from './ink.js?v=4b36f9546f4d';
-import { drum,seam } from './damage.js?v=4b36f9546f4d';
-import { hits } from './shots.js?v=4b36f9546f4d';
-import { dust } from './fragments.js?v=4b36f9546f4d';
+import { moved } from './fracture.js?v=26b90a1fd3ef';
+import { screen } from './model.js?v=26b90a1fd3ef';
+import { paper, grainField, S, dot, clamp, frac, TAU, line, poly, bell } from './ink.js?v=26b90a1fd3ef';
+import { drum,seam } from './damage.js?v=26b90a1fd3ef';
+import { hits } from './shots.js?v=26b90a1fd3ef';
+import { dust } from './fragments.js?v=26b90a1fd3ef';
 const {hypot,sin,cos,abs,min,max,atan2,PI}=Math;
 function froth(){
   const c=paper(512,512);

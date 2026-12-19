@@ -1,8 +1,8 @@
 // 水上的黑石壇沿舊城建築的中軸線抬升。最外層先動，中心最後一階才與火浪合攏。
-import { Model, swatch as p } from './model.js?v=4b36f9546f4d';
-import { M } from './materials.js?v=4b36f9546f4d';
-import { cables } from './street.js?v=4b36f9546f4d';
-import { TAU, S, lerp, createPRNG } from './ink.js?v=4b36f9546f4d';
+import { Model, swatch as p } from './model.js?v=26b90a1fd3ef';
+import { M } from './materials.js?v=26b90a1fd3ef';
+import { cables } from './street.js?v=26b90a1fd3ef';
+import { TAU, S, lerp, createPRNG } from './ink.js?v=26b90a1fd3ef';
 const {cos,sin}=Math;
 export const shrineZ=-45;
 const obsidian=p(0x25263a,M.black), slate=p(0x53516a,M.stone),brass=p(0xcf8e71,M.brass);

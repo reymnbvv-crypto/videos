@@ -14,6 +14,19 @@ export function paper(w,h,read=false) {
   return canvas.getContext('2d', {willReadFrequently:read});
 }
 
+// Chromium 在手指和水珠邊緣的曲線裁切偶爾會多清掉一列背景像素。
+// 先在透明前景完成抗鋸齒，再以相同解析度和座標將它疊回不透明的底片。
+export function inkLayer(c,paint,...args) {
+  // 裁切密集時，沿用同一張透明畫布可能改變下一格的筆觸邊緣。
+  const {width,height}=c.canvas;
+  const ink=paper(width,height,true);
+  ink.setTransform(c.getTransform());
+  const result=paint(ink,...args);
+  c.save();c.resetTransform();c.drawImage(ink.canvas,0,0);c.restore();
+  ink.canvas.width=0;
+  return result;
+}
+
 export function stops(gradient, colors) {
   colors.forEach((value,i) => Array.isArray(value)
     ? gradient.addColorStop(value[0],value[1]) : gradient.addColorStop(i/(colors.length-1),value));

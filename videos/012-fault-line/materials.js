@@ -1,6 +1,6 @@
 // 將街屋、辦公室、瀝青和金屬細節畫進同一張材質圖。各區塊不使用字型。
 import { THREE as T } from '../../engine/three.js';
-import { paper, grad, fill, line, poly, dot, createPRNG, grainField } from './ink.js?v=4b36f9546f4d';
+import { paper, grad, fill, line, poly, dot, createPRNG, grainField } from './ink.js?v=26b90a1fd3ef';
 const tile=512;
 const { floor, min, max }=Math;
 export const M={ paint:0, offices:1, louver:2, flats:3, stone:4, steel:5, road:6,

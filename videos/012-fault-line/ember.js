@@ -1,8 +1,8 @@
 // 瓷環的光先爬過食指，最後縮成一顆火種。失重的雨珠往鏡頭後方移，火種下墜。
-import { TAU, frac, S, halo, draw, dot, ramp, lerp } from './ink.js?v=4b36f9546f4d';
-import { hits } from './shots.js?v=4b36f9546f4d';
-import { screen } from './model.js?v=4b36f9546f4d';
-import { shock } from './blades.js?v=4b36f9546f4d';
+import { TAU, frac, S, halo, draw, dot, ramp, lerp, inkLayer } from './ink.js?v=26b90a1fd3ef';
+import { hits } from './shots.js?v=26b90a1fd3ef';
+import { screen } from './model.js?v=26b90a1fd3ef';
+import { shock } from './blades.js?v=26b90a1fd3ef';
 const {PI,sin,cos,max}=Math;
 
 function coal(c,art,x,y,w,t,blown=0) {
@@ -53,7 +53,15 @@ export function kindle(c,art,t,{tip,ring}){
   halo(c,x,y,246,'255,79,0',hot*(1-S(.03,.79,age)));
   halo(c,x,y,618,'255,124,28',hot*(1-S(.05,.32,age)),.025,-.13);
   if(age<0)return;
-  c.save();
+  if(age<.72)inkLayer(c,wick,ring,tip,travel,age);
+  halo(c,X,Y,138,'255,107,7',.89);
+  halo(c,X,Y,395,'255,62,7',.86,.052,.11);
+  const w=32*S(.25,.834,age);
+  coal(c,art,X+w*.36,Y+7+37*S(.79,.95,age),w,t);
+}
+
+// 兩道半透明的細線沿指節前進。單獨上墨，避免同一筆的內外邊緣刮到背景。
+function wick(c,[x,y],[a,b],travel,age){
   c.globalAlpha=1-S(.31,.72,age);
   const p=new Path2D();
   for(let j=0;j<=56;j++){
@@ -63,11 +71,6 @@ export function kindle(c,art,t,{tip,ring}){
   }
   draw(c,p,null,'#ff4213',13);
   draw(c,p,null,'#ffeb77',5.8);
-  c.restore();
-  halo(c,X,Y,138,'255,107,7',.89);
-  halo(c,X,Y,395,'255,62,7',.86,.052,.11);
-  const w=32*S(.25,.834,age);
-  coal(c,art,X+w*.36,Y+7+37*S(.79,.95,age),w,t);
 }
 
 export function descend(c,art,cam,t) {

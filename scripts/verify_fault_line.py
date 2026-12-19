@@ -55,8 +55,11 @@ CHECK = """async ({width, stamps}) => {
       const ms=performance.now()-start;
       if (ctx.isContextLost()) throw Error('畫布失效');
       let bright=0, dark=255;
+      // 裁切錯誤有時只影響一行或一列像素，透明度不可隔點抽查。
+      for(let i=3;i<data.length;i+=4) {
+        if(data[i]!==255) throw Error('畫面未完整合成 '+t+' 秒，像素 '+(i>>2));
+      }
       for(let i=0;i<data.length;i+=4*101) {
-        if (data[i+3]!==255) throw Error('畫面未完整合成 '+t);
         const brightness=(data[i]+data[i+1]+data[i+2])/3;
         bright=Math.max(bright,brightness); dark=Math.min(dark,brightness);
       }

@@ -1,8 +1,8 @@
 // 一層樓高 3.6 米。前排辦公室有實際進深，從斜切口能看見樓板、隔間和燈槽。
-import { Model, swatch as p, place } from './model.js?v=4b36f9546f4d';
-import { M } from './materials.js?v=4b36f9546f4d';
-import { blocks, block } from './city.js?v=4b36f9546f4d';
-import { S, createPRNG } from './ink.js?v=4b36f9546f4d';
+import { Model, swatch as p, place } from './model.js?v=26b90a1fd3ef';
+import { M } from './materials.js?v=26b90a1fd3ef';
+import { blocks, block } from './city.js?v=26b90a1fd3ef';
+import { S, createPRNG } from './ink.js?v=26b90a1fd3ef';
 
 const rim=p(0x718192,M.steel), mullion=p(0x3b455c,M.alloy);
 const concrete=p(0xc4cbdd,M.stone),floor=p(0xb4b4be,M.slab);

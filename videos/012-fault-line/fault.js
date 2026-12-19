@@ -1,8 +1,8 @@
 // 最後一刀只借兩格反相。把原景轉網點，按同一個世界平面裁開正負兩側。
-import { paper, grad, fill, halo, poly, line, draw, dot, lamp, clamp, frac, S, TAU } from './ink.js?v=4b36f9546f4d';
-import { horizon } from './damage.js?v=4b36f9546f4d';
-import { projected, basis } from './blades.js?v=4b36f9546f4d';
-import { hits } from './shots.js?v=4b36f9546f4d';
+import { paper, grad, fill, halo, poly, line, draw, dot, lamp, clamp, frac, S, TAU } from './ink.js?v=26b90a1fd3ef';
+import { horizon } from './damage.js?v=26b90a1fd3ef';
+import { projected, basis } from './blades.js?v=26b90a1fd3ef';
+import { hits } from './shots.js?v=26b90a1fd3ef';
 const {PI,sin,cos,abs,max}=Math;
 const soot='#060510',snow='#fffeee';
 

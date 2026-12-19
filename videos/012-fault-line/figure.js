@@ -1,6 +1,6 @@
 // 人物採逐層描繪的背面原畫。足底為局部原點，身高 800 單位、頭長約 104。
 // 衣襬上的每一條折線固定在肩胛，風隨布料離肩的距離傳到末端。
-import { bell, draw, dot, line, grad, halo, poly } from './ink.js?v=4b36f9546f4d';
+import { bell, draw, dot, line, grad, halo, poly } from './ink.js?v=26b90a1fd3ef';
 const {sin,cos}=Math;
 const coal='#050811', wine='#661933',steel='#34475d', navy='#121a2c';
 function shoes(c,direction,swivel,edge){

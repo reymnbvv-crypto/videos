@@ -8,7 +8,7 @@
 - **全片無字**　不顯示片名、領域或招式名稱、字幕、擬聲字、片尾字卡或浮水印。招牌、路標、樓面和倒影都避開文字與數字。漫畫衝擊格只靠線條、網點與明暗。製片文件中的段落名稱只供溝通，正式片的 `subtitles.json` 使用空陣列。
 - **斬擊採 C 混合演出**　普通斬擊幾乎無形，連斬才逐漸出現收尖的墨線和飛白。全幅黑白漫畫與畫面沿刀路錯開的效果只用於最後一刀。
 - **收尾方向**　鏡像都市與暗紅祭壇融合，領域持續展開時就從指尖落下火種。讓既有建築切痕逐漸發光，帶出最後的火浪。
-- **狀態**　製作中。全片 52 秒，領域於第 32 秒開始擴張，第 38 秒開始灶開，第 44 秒兩者同時到達高潮。
+- **狀態**　待驗收。全片 52 秒，領域於第 32 秒開始擴張，第 38 秒開始灶開，第 44 秒兩者同時到達高潮。
 - **成片規格**　`012-fault-line`，16:9、1920 × 1080、60 fps。以 `cinema-dark` 為底，雨夜青灰色、墨黑陰影，塔頂紅燈引導視線。火焰出現時才大面積轉為熾白與橙金。
 - **人物設定**　非對稱短雨披，右手食指戴有一道細縫的白瓷指環。只看到濕衣背影、指節特寫與火光勾出的側影。輕敲指環出第一刀，翻掌展開領域，最後轉開瓷環，讓一點火掉進積水。指環的聲音貫穿三次動作。
 - **驗證限制**　先測耗時。預估需數小時的完整算圖不列入驗證流程，改採劇院抽格、短段動態與獨立聲音檢查。
@@ -20,8 +20,8 @@
 - [x] 確認全片無字、鏡像都市與祭壇融合、領域展開途中啟動灶開，採用指尖火種。
 - [x] 確認斬擊可見程度採 C，施術細節、鏡頭與音效編排可自行設計。
 - [x] 進入製作後先排全長低幀率動態分鏡與聲音時間表，試看最後一刀的錯位與火種落下時的背景運動。
-- [ ] 定稿後製作正式影片、聲音分軌與片庫資料。
-- [ ] 執行 `scripts/verify.py --video 012-fault-line`，檢視關鍵格、倒拖結果、音畫同步與實際輸出音軌。
+- [x] 定稿後製作正式影片、聲音分軌與片庫資料。
+- [x] 執行 `scripts/verify.py --video 012-fault-line`，檢視關鍵格、倒拖結果、音畫同步與實際輸出音軌。
 - [ ] 初版保留待驗收。使用者確認完成後再移除工作區、補正式作品介紹並更新進度。
 
 ## 3. 外部素材清點
@@ -74,3 +74,46 @@
 - **M3　實體斬擊、連斬與錯層**　完成切面封口、分塊、碎屑與水幕。12 個斜面切出 43 塊辦公樓立面。第 1650、1651 格為黑白網點衝擊，回彩後到第 1680 格才開始滑落。幾何測試、35 點倒拖、劇院六格及 96 格 1080p60 連斬試片通過，EGL 該段約 1.39 格／秒。
 - **M4　鏡城、火種與餘雨**　完成 22 鏡。祭壇升起時轉動指環，火種點亮三處舊切面，再推向水面人影。依回饋重做水塔上下半筒、補強環與內側水位，25 條垂直測線均直抵底板。劇院六格、幾何、40 點倒拖及 72 格 1080p60 火浪試片通過。
 - **M5　原創配樂與聲音**　《逆雨》、雨城與動作聲均可獨立試聽，三條 48 kHz 分軌與劇院六格驗證通過。兩版等響度對照後採分段平衡，12 刀定位全數吻合。匯出無損混音 −17.0 LUFS、−2.4 dBTP，補償劇院 480 個取樣的延遲，52 段均對齊原始混音。
+- **M6　雙畫質放映與 4K 劇照**　全片 52 秒、22 鏡、3,120 格。原生畫面和 48 kHz 混音已輸出。網站 1080p60 與 720p60 共用母片 AAC，無字幕。第 717 格可檢視中空水塔，30 張 4K 劇照提供 11 組對照。劇院六格、倒拖構圖、幾何、全長解碼與播放、切換畫質和三軌試聽均已驗證。雲端 Chromium 仍有顯示掉格，詳見製片紀錄。
+
+## 7. 交接與重製
+
+- 全片無聲畫面在 `renders/012/Fault-Line-picture.mp4`，原生有聲成片在 `renders/012/Fault-Line.mp4`，均留在本機。`Fault-Line-PCM.mov` 以相同 H.264 畫面搭配 48 kHz、32 位元浮點立體聲混音，逐個取樣與 `Fault-Line.mix.wav` 相同。`Fault-Line-Tank.mp4` 是 8.25 至 12 秒的單鏡，225 格畫面逐格相同，聲音頭尾淡入淡出。劇院直接從 `video.js` 取景。放映版走 `#/video/012-fault-line?watch=1`，選鏡資料只用於播放器。兩種畫質均無字幕或嵌字。
+- 網站 1080p60 為 99,288,382 bytes，720p60 為 45,995,228 bytes，皆採 H.264 High、BT.709、AAC 48 kHz。全長各與等尺寸的原生參考畫面逐格比較，亮度 SSIM 平均分別為 0.92953、0.94606。差異最大的路面在 14.6 秒附近。快速移動時柏油細粒略為柔化。兩個尺寸都已目視檢查水塔內壁、道路、漫畫網點與背影。兩版 AAC 封包與母片相同。
+- 第 717 格（11.95 秒）可以看見水塔的中空內壁與水面。幕後跳轉會把時間向上取至四位小數，以免回到前一格。第 1650、1651 格可分別停在兩格漫畫，第 2759 格為封面。放映頁的「4K 劇照」開啟最接近目前時間的原圖。按「對照」可切換噴流與退水、漫畫黑白兩格、斷面與回燃等 11 組畫面。
+- 30 張劇照由相同場景直接輸出為 3840 × 2160 的 WebP。`renders/012/Fault-Line-4K-stills.zip` 只收錄原圖，`Fault-Line-Gallery.zip` 含可離線使用的 `index.html` 與縮圖。都以原片格號為檔名前四碼。
+- 首次匯出以 0、12、19.25、25、33.5、41.5、44、48、52 秒為界，依序輸出 `renders/012/picture/reel-00.mp4` 至 `reel-07.mp4`。使用 `scripts/render_mp4.py` 加上 `--start`、`--duration`、`--crf 12 --no-audio --gl-egl`，最後由 FFmpeg concat 複製畫面封包。首輪輸出耗時 47 分 47 秒。後來在 4K 翻掌及 1080p 火浪邊緣發現透明細線，已將手部、指尖光線和雨滴分開合成。以關鍵格為界，局部重算第 0–89、1080–1154、1902–2009、2115–2489、2640–2814 格。這 823 格以外的 2,297 格與 AAC 音軌均與原檔逐包一致。全片 3,120 格時間戳驗證通過。重製時請使用目前版本。
+- 播放測試使用本機 HTTP 和無頭 Chromium。強制 EGL 的劇院測試在桌機視窗與手機模擬視窗分別有 202、62 格未顯示。另開乾淨的瀏覽器，用預設圖形模式直接進入放映頁，記錄 `getVideoPlaybackQuality()`。以下各次均播到 52 秒，全片不曾停下來等載入。數字代表這部雲端主機的單次顯示結果。檔案均有完整的 3,120 格，未用實體手機測試。
+
+| 播放方式 | 影片解析度 | 顯示尺寸 | 未顯示格數 |
+| --- | --- | --- | ---: |
+| 桌機視窗 | 1080p60 | 1102 × 620 | 56 |
+| 手機直放模擬 | 720p60 | 366 × 206 | 9 |
+| 全螢幕 | 1080p60 | 1920 × 1080 | 16 |
+| 全螢幕 | 720p60 | 1920 × 1080 | 42 |
+
+- 如需從乾淨的儲存庫重製，可依下列指令一次製成無聲畫面，再加入已校時的 48 kHz 音軌。原始樂器只在首次重製配樂時下載。EGL 選項依實際顯示驅動調整。
+
+```sh
+python3 videos/012-fault-line/audio/compose.py --compare
+python3 scripts/verify_fault_line_audio.py --compare --mix --gl-egl
+python3 scripts/render_mp4.py --video 012-fault-line --no-subtitles --no-audio --gl-egl --crf 12 --output renders/012/Fault-Line-picture.mp4
+ffmpeg -i renders/012/Fault-Line-picture.mp4 -i renders/012/Fault-Line.mix.wav -map 0:v:0 -map 1:a:0 -map_metadata -1 -map_chapters -1 -c:v copy -c:a aac -b:a 320k -movflags +faststart renders/012/Fault-Line.mp4
+ffmpeg -i renders/012/Fault-Line.mp4 -i renders/012/Fault-Line.mix.wav -map 0:v:0 -map 1:a:0 -map_metadata -1 -map_chapters -1 -c copy -movflags +faststart renders/012/Fault-Line-PCM.mov
+python3 scripts/screening_mp4.py --video 012-fault-line --input renders/012/Fault-Line.mp4 --bitrate 6700 --hd-bitrate 14900 --detailed
+python3 scripts/pack_fault_line_stills.py --gl-egl
+python3 scripts/pack_fault_line_stills.py --site
+```
+
+驗證用下列指令，直接讀現有檔案和少量單格，不重新算整片。
+
+```sh
+node scripts/verify_fault_line_geometry.mjs
+python3 scripts/verify_fault_line.py --gl-egl
+python3 scripts/verify_fault_line.py --gl-egl --width 1920 0.75 18.625 32.75 33.283333 36.50 36.65 38.8 45.35
+python3 scripts/verify_fault_line_audio.py --mp4 renders/012/Fault-Line.mp4 --mp4 videos/012-fault-line/media/screening-1080.mp4
+python3 scripts/verify_fault_line_screening.py --gl-egl --full
+python3 scripts/inspect_quality.py videos/012-fault-line/media/screening-1080.mp4 renders/012/Fault-Line.mp4
+python3 scripts/inspect_quality.py videos/012-fault-line/media/screening.mp4 renders/012/Fault-Line.mp4
+python3 scripts/verify.py --video 012-fault-line --screenshot-dir renders/012/m6 --gl-egl
+```

@@ -1,27 +1,27 @@
 import { createThreeLayer, THREE as T } from '../../engine/three.js';
 import { drawThemeBackground,getTheme } from '../../engine/themes.js';
-import { shots,shotAt,hits } from './shots.js?v=4b36f9546f4d';
-import { W,H,S,paper,atmosphere,weather,rain,develop,halo } from './ink.js?v=4b36f9546f4d';
-import { cityInk } from './materials.js?v=4b36f9546f4d';
-import { skylineLens,towerLight } from './city.js?v=4b36f9546f4d';
+import { shots,shotAt,hits } from './shots.js?v=26b90a1fd3ef';
+import { W,H,S,paper,inkLayer,atmosphere,weather,rain,develop,halo } from './ink.js?v=26b90a1fd3ef';
+import { cityInk } from './materials.js?v=26b90a1fd3ef';
+import { skylineLens,towerLight } from './city.js?v=26b90a1fd3ef';
 
-import { mirror } from './mirror.js?v=4b36f9546f4d';
-import { facadeCamera } from './facade.js?v=4b36f9546f4d';
-import { gesture,openingPalm } from './hand.js?v=4b36f9546f4d';
-import { figure } from './figure.js?v=4b36f9546f4d';
-import { place, screen } from './model.js?v=4b36f9546f4d';
-import { viaduct,underpass,driving,headlight } from './viaduct.js?v=4b36f9546f4d';
-import { streetCamera,streetLights } from './street.js?v=4b36f9546f4d';
+import { mirror } from './mirror.js?v=26b90a1fd3ef';
+import { facadeCamera } from './facade.js?v=26b90a1fd3ef';
+import { gesture,openingPalm } from './hand.js?v=26b90a1fd3ef';
+import { figure } from './figure.js?v=26b90a1fd3ef';
+import { place, screen } from './model.js?v=26b90a1fd3ef';
+import { viaduct,underpass,driving,headlight } from './viaduct.js?v=26b90a1fd3ef';
+import { streetCamera,streetLights } from './street.js?v=26b90a1fd3ef';
 
-import { splitShelter,splitRoof,splitFacade,splitCity,fall,bridge,tumble,separate,seam,awning,drum,grid,horizon } from './damage.js?v=4b36f9546f4d';
+import { splitShelter,splitRoof,splitFacade,splitCity,fall,bridge,tumble,separate,seam,awning,drum,grid,horizon } from './damage.js?v=26b90a1fd3ef';
 
-import { withDebris,dust,sparks } from './fragments.js?v=4b36f9546f4d';
-import { streetLines,officeLines,roadLines } from './blades.js?v=4b36f9546f4d';
-import { waterfall,waterSpray,flick,puddle } from './torrent.js?v=4b36f9546f4d';
-import { divide,impact } from './fault.js?v=4b36f9546f4d';
-import { reveal } from './domain.js?v=4b36f9546f4d';
-import { heldRain } from './stillness.js?v=4b36f9546f4d';
-import { setHeat,burn } from './afterglow.js?v=4b36f9546f4d';
+import { withDebris,dust,sparks } from './fragments.js?v=26b90a1fd3ef';
+import { streetLines,officeLines,roadLines } from './blades.js?v=26b90a1fd3ef';
+import { waterfall,waterSpray,flick,puddle } from './torrent.js?v=26b90a1fd3ef';
+import { divide,impact } from './fault.js?v=26b90a1fd3ef';
+import { reveal } from './domain.js?v=26b90a1fd3ef';
+import { heldRain } from './stillness.js?v=26b90a1fd3ef';
+import { setHeat,burn } from './afterglow.js?v=26b90a1fd3ef';
 const scenery={
   awning:withDebris(splitShelter,'awning'),tank:withDebris(m=>({...splitRoof(m),...waterfall()}),'tank'),
   sky:withDebris(splitCity,'sky'),office:withDebris(splitFacade,'office'),
@@ -145,10 +145,10 @@ export function render(c,t,env,state) {
     if(id==='turn'){
       halo(c,1461,97,1580,'255,36,6',.63*S(32.51,33.53,t));
       if(!hidden?.rain)heldRain(c,art,t,id);
-      openingPalm(c,id,t);
+      inkLayer(c,openingPalm,id,t);
       if(!hidden?.rain)heldRain(c,art,t,id,1);
     }else {
-      const tip=gesture(c,id,t);
+      const tip=inkLayer(c,gesture,id,t);
       flick(c,art,...tip,t);
     }
   }else if(id==='witness'){

@@ -1,8 +1,8 @@
 // 算圖前只切一次。每個封閉凸體保留紋理座標，斷面在自己的局部座標排 UV。
 // 以平面兩側的位元組合合批，讓窗框、玻璃、樓板和室內陳設依附同一塊量體。
 import { THREE as T } from '../../engine/three.js';
-import { Model, V, swatch } from './model.js?v=4b36f9546f4d';
-import { M } from './materials.js?v=4b36f9546f4d';
+import { Model, V, swatch } from './model.js?v=26b90a1fd3ef';
+import { M } from './materials.js?v=26b90a1fd3ef';
 
 const eps=1e-6, {abs,atan2}=Math;
 export function plane(a,b,c,d,order=1,base=0xbcd3da,grain=M.slab,scale=4) {

@@ -11,10 +11,11 @@
 - `upload/`：一級外部素材統一收件匣（僅永久保留 `upload/README.md`，素材經取用最佳化移轉後即清空不留存）。
 - `workspace/`：`README.md` 規範與範本；存放製作中影片之專屬臨時工作區 `workspace/<NNN-slug>/`（含 `PLAN.md` 與選配暫存素材），待使用者明確確認完成後刪除並於正式資料夾補上 `README.md`。
 - `scripts/`：`pack_practice.py`（《紙鯨》離線練習包）、`setup_voiceover.sh`、`setup_bgm.sh`、`compose_bgm.py`（FluidSynth＋NumPy 雙引擎離線作曲與外部音樂標準化入庫，含史詩混合交響音色）、`prepare_assets.py`（`upload/` 圖片縮放轉 WebP／數據檔歸檔並自動清除原檔）、`verify*.py`、`tts.py`、`benchmark.py`、`render_mp4.py`（FFmpeg 算圖與無損混音）、`inspect_quality.py`（逐格量測壓縮損失）、`screening_mp4.py` 與 `mp4_tracks.py`（網站版轉檔、原畫質離線章節與字幕封裝）、`fixtures/orbit/`（3D 校準場景）。
-- `videos/`：`manifest.json` 索引、`012-fault-line`（《錯層》，52 秒無字動畫，`draft`）、`011-grid-and-light`（《格律與光》，15 秒純 Canvas 2D 審美 Showreel，`published`，含正式 `README.md`、120 BPM 自製配樂與斜切亮暗封面）、`010-cloud-city`（《雲山巨城》，54 秒 Three.js 連續航拍，`published`，含正式介紹、Blender 模型、4K 圖錄與聲音分軌）、`009-paper-whale`（三分鐘 3D 動畫《紙鯨》，`published`，含正式 `README.md`）、`008-dorm-unflushed-life`（16:9 虛構敘事・170.5s `yunxi` 動態敘事人聲＋`corridor-capers`＋17 張連環 AI WebP 插畫・`published` 含正式 `README.md`）、`007-f1-2025-title-race`（9:16 炭黑夜賽・116.4s 無旁白＋`apex-overdrive`＋6 張實選圖＋24 站 CSV 滿版動態追焦總分攀升圖 v2・`published` 含正式 `README.md`）、`006-climate-hygiene`（16:9 暖白雜誌風・274.0s `yunxi` 原聲＋`atelier-breeze`・`published` 含正式 `README.md`）、`005-media-bgm-showcase`（16:9 科普藍・56.5s `yunxi` 原聲＋圖片/CSV/6版型/原創 BGM 新系統校準示範片・`draft` 含正式 `README.md`）、`004-sword-duel`（16:9 暗夜剪影流光・34s 劍決動作片 v2・`published` 含正式 `README.md`）、`003-etops-history`（16:9 航空航圖藍・273.5s `published` 含正式 `README.md`）、`001-quantum-superposition`、`002-deep-work-rule`、`000-studio-welcome`。
+- `videos/`：`manifest.json` 索引、`012-fault-line`（《錯層》，52 秒無字動畫，`draft`，雙畫質放映、4K 劇照、分鏡及三條聲音分軌）、`011-grid-and-light`（《格律與光》，15 秒純 Canvas 2D 審美 Showreel，`published`，含正式 `README.md`、120 BPM 自製配樂與斜切亮暗封面）、`010-cloud-city`（《雲山巨城》，54 秒 Three.js 連續航拍，`published`，含正式介紹、Blender 模型、4K 圖錄與聲音分軌）、`009-paper-whale`（三分鐘 3D 動畫《紙鯨》，`published`，含正式 `README.md`）、`008-dorm-unflushed-life`（16:9 虛構敘事・170.5s `yunxi` 動態敘事人聲＋`corridor-capers`＋17 張連環 AI WebP 插畫・`published` 含正式 `README.md`）、`007-f1-2025-title-race`（9:16 炭黑夜賽・116.4s 無旁白＋`apex-overdrive`＋6 張實選圖＋24 站 CSV 滿版動態追焦總分攀升圖 v2・`published` 含正式 `README.md`）、`006-climate-hygiene`（16:9 暖白雜誌風・274.0s `yunxi` 原聲＋`atelier-breeze`・`published` 含正式 `README.md`）、`005-media-bgm-showcase`（16:9 科普藍・56.5s `yunxi` 原聲＋圖片/CSV/6版型/原創 BGM 新系統校準示範片・`draft` 含正式 `README.md`）、`004-sword-duel`（16:9 暗夜剪影流光・34s 劍決動作片 v2・`published` 含正式 `README.md`）、`003-etops-history`（16:9 航空航圖藍・273.5s `published` 含正式 `README.md`）、`001-quantum-superposition`、`002-deep-work-rule`、`000-studio-welcome`。
 - `.gitignore` / `.nojekyll` / `PROGRESS.md`：忽略 Python 快取及 `renders/` 本機算圖成品、停用 GitHub Pages Jekyll 慢速建置與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
+- **《錯層》M6　雙畫質放映與 4K 劇照**　全片 52 秒、22 鏡、3,120 格。原生畫面和 48 kHz 混音已輸出。網站 1080p60 與 720p60 共用母片 AAC，無字幕。第 717 格可檢視中空水塔，30 張 4K 劇照提供 11 組對照。劇院六格、倒拖構圖、幾何、全長解碼與播放、切換畫質和三軌試聽均已驗證。雲端 Chromium 仍有顯示掉格，詳見製片紀錄。
 - **《錯層》M5　原創配樂與聲音**　《逆雨》、雨城與動作聲均可獨立試聽，三條 48 kHz 分軌與劇院六格驗證通過。兩版等響度對照後採分段平衡，12 刀定位全數吻合。匯出無損混音 −17.0 LUFS、−2.4 dBTP，補償劇院 480 個取樣的延遲，52 段均對齊原始混音。
 - **《錯層》M4　鏡城、火種與餘雨**　完成 22 鏡。祭壇升起時轉動指環，火種點亮三處舊切面，再推向水面人影。依回饋重做水塔上下半筒、補強環與內側水位，25 條垂直測線均直抵底板。劇院六格、幾何、40 點倒拖及 72 格 1080p60 火浪試片通過。
 - **《錯層》M3　實體斬擊、連斬與錯層**　完成切面封口、分塊、碎屑與水幕。12 個斜面切出 43 塊辦公樓立面。第 1650、1651 格為黑白網點衝擊，回彩後到第 1680 格才開始滑落。幾何測試、35 點倒拖、劇院六格及 96 格 1080p60 連斬試片通過，EGL 該段約 1.39 格／秒。
@@ -70,7 +71,7 @@
 - **`008-dorm-unflushed-life`《宿舍拉屎哥的一生》正式結案（完成）**：新增原創幽默懸疑曲《深夜走廊檔案》（`corridor-capers`，35.56s 無縫循環）與 4 組敘事 SFX（`door-knock`／`cctv-beep`／`tension-sting`／`footstep-sneak`）；完成 17 張高一致度校園漫畫×白圓臉表情包 16:9 WebP 插畫歸檔並清空 `upload/`、親聽複檢修正 8 處發音之 `yunxi` 動態敘事旁白（`170.03s`／27 句一致字幕），以及全 8 幕 `video.js`（開頭 JS「宿舍拉屎哥」超大縮入進場、Canvas 精準對位中英雙語紅紙公告、監視器 `REC` 紅框鎖定、三連敲門物理微震與右下角常駐半透明「虛構劇情，請勿當真」水印）；獲使用者確認結案後已刪除臨時工作區 `workspace/008-dorm-unflushed-life/` 並補齊 `videos/008-dorm-unflushed-life/README.md`。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- 012《錯層》製作中。22 鏡和聲音已完成。M6 接續分段匯出、全片解碼、片庫放映及行動裝置驗證。
+- 012《錯層》待驗收。[直接播放](https://reymnbvv-crypto.github.io/videos/#/video/012-fault-line?watch=1)或[看第 717 格](https://reymnbvv-crypto.github.io/videos/videos/012-fault-line/stills/index.html?t=11.95)。保留影片草稿與製片資料夾，收到使用者明確確認後再結案。
 
 ## 4. 活躍文件導航
-- [012《錯層》分鏡與聲音提案](workspace/012-fault-line/PLAN.md)
+- [012《錯層》分鏡、製片與驗證紀錄](workspace/012-fault-line/PLAN.md)

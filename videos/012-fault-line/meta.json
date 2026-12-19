@@ -1,6 +1,8 @@
 {
   "id": "012-fault-line",
-  "moduleVersion": "4b36f9546f4d",
+  "moduleVersion": "26b90a1fd3ef",
+  "screening": {"src": "media/screening.mp4", "width": 1280, "height": 720, "fps": 60, "chapters": "media/chapters.vtt", "bytes": 45995228, "hd": {"src": "media/screening-1080.mp4", "width": 1920, "height": 1080, "fps": 60, "bytes": 99288382}, "version": "0f7ff1ec3eb8"},
+  "stills": {"title": "4K 劇照", "version": "43c067fc29d0"},
   "title": "錯層",
   "subtitle": "一聲輕響，鏡中的塔燈分成了兩半。",
   "description": "雨夜，一名身披短斗篷的過客敲響瓷環。第一道切口藏在路旁的凸面鏡裡，最後一道直達天際。當倒懸的城市越過頭頂，只有一點火還在往下落。",
@@ -15,7 +17,8 @@
   "renderer": "three",
   "rebuildPreviewOnQualityChange": true,
   "duration": 52,
-  "posterTime": 17.43,
+  "posterTime": 45.983333333333334,
+  "posterSrc": "media/poster.webp",
   "theme": "cinema-dark",
   "hasVoiceover": false,
   "audio": {

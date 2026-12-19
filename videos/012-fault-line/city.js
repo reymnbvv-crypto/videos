@@ -1,7 +1,7 @@
 // 近景有層板、立柱、窗格與機房，遠處用不同輪廓的連棟量體建立霧中視差。
-import { Model, swatch as p, place, screen } from './model.js?v=4b36f9546f4d';
-import { M } from './materials.js?v=4b36f9546f4d';
-import { createPRNG, lamp, S } from './ink.js?v=4b36f9546f4d';
+import { Model, swatch as p, place, screen } from './model.js?v=26b90a1fd3ef';
+import { M } from './materials.js?v=26b90a1fd3ef';
+import { createPRNG, lamp, S } from './ink.js?v=26b90a1fd3ef';
 const {floor,abs,max}=Math;
 const basalt=p(0x8a9baf,M.stone), concrete=p(0xd3ebef,M.stone);
 const lead=0x121828,steel=p(0x93adbc,M.steel),rib=p(0xd4dfef,M.louver);

@@ -1,7 +1,7 @@
 // 漣漪經過前仍落雨，圈內的水珠折射上下顛倒的樓影。
-import { TAU, frac, S, fill, stops, draw, dot, paper, rain, clamp } from './ink.js?v=4b36f9546f4d';
-import { screen } from './model.js?v=4b36f9546f4d';
-import { extent } from './water.js?v=4b36f9546f4d';
+import { TAU, frac, S, fill, stops, draw, dot, paper, inkLayer, rain, clamp } from './ink.js?v=26b90a1fd3ef';
+import { screen } from './model.js?v=26b90a1fd3ef';
+import { extent } from './water.js?v=26b90a1fd3ef';
 const {sin,cos,abs,max,min}=Math;
 
 export function perimeter(c,art,cam,t){
@@ -60,14 +60,18 @@ function pearl(c,plate,x,y,r,spin,refraction,warm){
 }
 
 export function heldRain(c,art,t,id,layer=0){
+  if(t>=46.72)return;
+  const plate=art.lenses??=paper(640,360);
+  plate.drawImage(c.canvas,0,0,640,360);
+  inkLayer(c,drawRain,art,t,id,layer,plate.canvas);
+}
+
+function drawRain(c,art,t,id,layer,plate){
   const macro=id==='ember',up=id==='turn',warm=!up||t>33.04;
   const rise=id==='rise'||id==='bloom'||id==='wave';
-  if(t>=46.72)return;
   const travel=macro?S(39.75,41.08,t):rise?S(35.25,38,t):S(38,39.75,t);
   const dissolve=1-S(40.98,41.52,t)+S(41.53,41.54,t)-S(44.01,45.89,t);
   c.save();
-  const plate=art.lenses??=paper(640,360);
-  plate.drawImage(c.canvas,0,0,640,360);
   const count=macro?198:rise?252:137;
   const speed=up?min(t,32.65)+.25*S(32.65,33.15,t):33;
   for(let i=0;i<count;i++) {
@@ -99,7 +103,7 @@ export function heldRain(c,art,t,id,layer=0){
     let alpha=up?S(32.52,33.22,t):dissolve;
     if(!macro)alpha*=rise?.62:.81;
     c.globalAlpha=alpha;
-    pearl(c,plate.canvas,X,Y,size,v*TAU,size>9,warm);
+    pearl(c,plate,X,Y,size,v*TAU,size>9,warm);
   }
   c.restore();
 }

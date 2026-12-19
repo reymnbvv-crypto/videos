@@ -1,8 +1,8 @@
 // 黑水的倒影以鏡射攝影機重新投影，保留上下不同的透視。
 // 反射只需要半尺寸。漣漪從靴底擴張，火種落水後才有第二道波前。
 import { THREE as T } from '../../engine/three.js';
-import { V } from './model.js?v=4b36f9546f4d';
-import { grainField,paper,clamp,S } from './ink.js?v=4b36f9546f4d';
+import { V } from './model.js?v=26b90a1fd3ef';
+import { grainField,paper,clamp,S } from './ink.js?v=26b90a1fd3ef';
 const {sin,min,max,round,PI}=Math;
 
 export function fieldTexture(){

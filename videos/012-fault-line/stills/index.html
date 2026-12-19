@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect width='64' height='64' fill='%230a0e16'/%3E%3Cpath d='M1 51 63 13' stroke='%23ff5355' stroke-width='4'/%3E%3C/svg%3E">
+<title>錯層　4K 劇照</title>
+<style>
+:root{--ink:#0a0d13;--hair:#2b303a;--text:#f1f0ec;--sub:#a4afbf;--red:#ff7064;--code:ui-monospace,Consolas,'Liberation Mono',monospace;--gutter:clamp(14px,2.5vw,56px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--text);font:15px/1.5 system-ui,'Noto Sans CJK TC',sans-serif}
+main{max-width:min(2080px,calc(max(465px,100svh - 215px)*16/9 + clamp(220px,19vw,325px) + 2*var(--gutter) + 20px));margin:auto;padding:0 var(--gutter) 20px}
+h1,h2,p,figure{margin:0}
+h1,h2{font-family:'Noto Serif CJK TC','Songti TC','PMingLiU',serif;letter-spacing:.1em}
+h1{font-size:32px;letter-spacing:.15em}
+h2{font-size:clamp(21px,1.9vw,32px)}
+a,button{color:inherit;font:inherit;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--hair);padding:6px 13px;background:none;text-decoration:none;cursor:pointer;white-space:nowrap;border-radius:5px;min-height:38px}
+a:hover,button:hover,button[aria-pressed=true]{border-color:var(--sub);background:#1b212e}
+:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
+header,.brand,.controls,.row,.credit{display:flex;align-items:center}
+header,.row{justify-content:space-between;gap:12px}
+header{min-height:82px}
+.brand{gap:14px}
+.brand svg{width:43px;height:43px}
+.brand span{font-size:15px;letter-spacing:.12em;color:var(--sub)}
+.controls{gap:8px}
+#play{background:var(--text);color:#12151e;border-color:transparent}
+#play:hover{background:#fcdfcd}
+.spread{display:grid;grid-template-columns:minmax(0,1fr) clamp(220px,19vw,325px);gap:20px}
+#viewer{position:relative;width:100%;aspect-ratio:16/9;background:#030407;overflow:hidden;touch-action:pan-y pinch-zoom;cursor:zoom-in;isolation:isolate}
+#main{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
+#viewer.close{touch-action:none;cursor:grab}
+#viewer.close:active{cursor:grabbing}
+#viewer.close #main{width:min(3840px,300%)}
+#viewer:fullscreen{display:grid;place-items:center;cursor:default}
+#viewer:fullscreen #main{width:100%;height:100%;object-fit:contain}
+#busy{position:absolute;left:0;bottom:0;width:100%;height:2px;background:var(--red);opacity:0}
+[aria-busy=true] #busy{opacity:1}
+.tray{position:relative}
+#strip{position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;gap:9px 7px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#4b5360 transparent;padding:2px 6px 3px 2px}
+#strip button{display:block;position:relative;border-radius:0;padding:0;min-height:0;border:0;opacity:.72}
+#strip button:is(:hover,:focus-visible,[aria-current=true]){opacity:1}
+#strip [aria-current=true]{outline:2px solid var(--red);outline-offset:1px}
+#strip img{display:block;width:100%;height:auto;aspect-ratio:16/9}
+.row{padding:17px 0 12px}
+.credit{gap:15px}
+.credit p,#count{font:14px/1.45 var(--code);color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums}
+#count{color:var(--red);font-size:16px}
+#prev,#next{width:43px;padding:0}
+#prev svg{transform:rotate(180deg)}
+#pair{color:#ffb7aa}
+#pair[hidden],#full[hidden]{display:none}
+#note{color:var(--sub);font-size:15px;letter-spacing:.03em}
+#alert{color:#ffabaa}
+#study{border:0;padding:0 0 0 9px;font-size:14px;min-height:20px;color:var(--text)}
+#study:hover{background:none;color:var(--red)}
+@media(max-width:960px){
+  main{max-width:none}
+  header{min-height:68px}
+  .spread{display:flex;flex-direction:column;gap:12px}
+  #strip{position:relative;inset:auto;display:flex;flex-direction:row;overflow-x:auto;overflow-y:hidden;gap:7px;padding:3px 3px 7px}
+  #strip button{flex:0 0 clamp(94px,21vw,132px)}
+  .row{flex-wrap:wrap;padding-top:12px}
+}
+@media(max-width:675px){
+  header{gap:6px}
+  .brand{gap:7px}
+  .brand svg{width:30px;height:30px}
+  h1{font-size:22px}
+  .brand span{font-size:12px;letter-spacing:.03em}
+  .controls{gap:6px}
+  a,button{font-size:14px;min-height:39px;padding:6px 9px}
+  #download svg,#play svg{display:none}
+  .credit{gap:11px}
+  .credit p{font-size:12px}
+  .credit p:last-child{margin-left:auto}
+  .row .controls,.credit{width:100%}
+  #prev{margin-left:auto}
+  #note{font-size:14px}
+}
+@media(max-width:389px){.brand svg{display:none}a,button{padding-inline:7px;font-size:13px}.credit{gap:7px}.credit p{font-size:11px}#count{font-size:13px}h2{font-size:19px}}
+@media(orientation:landscape) and (max-height:540px){
+  main{max-width:none;padding:0 12px 12px}
+  header{min-height:48px}
+  h1{font-size:22px}
+  .brand svg{width:30px;height:30px}
+  .spread{display:grid;grid-template-columns:minmax(0,min(calc((100svh - 140px)*16/9),100% - 174px)) minmax(0,1fr);gap:12px}
+  #strip{position:absolute;inset:0;display:grid;overflow-y:auto;overflow-x:hidden}
+  .row{padding:7px 0;flex-wrap:nowrap}
+  #note{font-size:13px}
+  .credit,.row .controls{width:auto}
+  .credit p:last-child{display:none}
+  button,a{font-size:13px;min-height:35px;padding-inline:8px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 44 44" aria-hidden="true"><path d="M4 24A17 17 0 0 1 35 12M40 20A17 17 0 0 1 9 32"/><path d="M1 32 43 12" stroke="#ff655a" stroke-width="2.7"/></svg>
+      <h1>錯層</h1><span>4K 劇照</span>
+    </div>
+    <nav class="controls" aria-label="影片與原圖">
+      <a id="download" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下載原圖</a>
+      <a id="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 20 12 6 20Z" fill="currentColor"/></svg>回到正片</a>
+    </nav>
+  </header>
+  <section class="spread" aria-label="劇照瀏覽器">
+    <figure id="viewer" tabindex="0" role="button" aria-label="選取畫面細節放大，再按一下還原">
+      <img id="main" width="3840" height="2160" alt="" draggable="false">
+      <span id="busy" aria-hidden="true"></span>
+    </figure>
+    <div class="tray"><nav id="strip" aria-label="選取劇照"></nav></div>
+  </section>
+  <div class="row">
+    <div class="credit" aria-live="polite"><span id="count"></span><h2 id="title"></h2><p id="clock"></p></div>
+    <div class="controls">
+      <button type="button" id="pair"></button>
+      <button type="button" id="zoom" aria-pressed="false">放大</button>
+      <button type="button" id="full" aria-label="全螢幕" title="全螢幕"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+      <button type="button" id="prev" aria-label="上一張" title="上一張"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      <button type="button" id="next" aria-label="下一張" title="下一張"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+  </div>
+  <p id="alert" role="alert"></p>
+  <p id="note"><span id="hint"></span><a id="study">看這一鏡的幕後 ↗</a></p>
+</main>
+<script>
+const plates = [[75,"瓷環","3db416d95c5b"],[109,"鏡中塔燈","687d1a150e98"],[352,"街角","3b0dd6228075"],[585,"湧流","0987d3da76c2"],[717,"中空鋼筒","ad981d2ef416"],[764,"越橋","d9103b6652eb"],[930,"墜落","d78aca66d473"],[1046,"見證者","3fe0daa94fd0"],[1138,"撥指","59a09b23750f"],[1276,"裂帛","7d4ce0dfe1c6"],[1310,"交錯","aa3cdb0a50a4"],[1392,"幕牆崩解","da212209927f"],[1491,"碎鏡","99726f34ad25"],[1534,"空城","75897ca164aa"],[1650,"錯層・黑","a354a4b89a84"],[1651,"錯層・白","0e3a80d9aa5c"],[1910,"倒城初現","0f7e697aa9f2"],[1997,"止雨","bce0c6064ee8"],[2057,"擴張","403380836df1"],[2276,"鏡城","d6b06786639e"],[2366,"指尖的火","044e5fa7bf50"],[2437,"落下","f6d0c63b6737"],[2518,"橋的餘溫","0eaa1a1f6575"],[2564,"舊傷","e2ab509ad75f"],[2632,"傳火","f03420fd278e"],[2727,"火浪","ecc2b4728875"],[2759,"逆風","4385697597ea"],[2827,"烈焰","98c83774506d"],[2910,"餘燼","07daf7d41305"],[3091,"餘雨","10cea8346468"]];
+const find = id=>document.getElementById(id);
+const box=find('viewer'), shot=find('main'), strip=find('strip');
+const local=location.protocol==='file:';
+const theater=(local?'https://reymnbvv-crypto.github.io/videos/':'../../../')+'#/video/012-fault-line?';
+const fmt=(n,size=2)=>String(n).padStart(size,'0');
+const filename=([n,title])=>fmt(n,4)+'-'+title+'.webp';
+const src=(item,dir)=>dir+'/'+filename(item)+(local?'':'?v='+item[2]);
+const pairs=[
+  [75,2366,'瓷環的兩次反光，先是冷白，後是火色。'],
+  [109,2910,'同一面凸鏡，塔頂的紅燈從裂口滑了出去。'],
+  [585,717,'水簾退下後，沿鋼筒的切口往裡看，可以看見補強環和水面。'],
+  [930,2518,'沿著高架橋的斷面找出火光最先經過的地方。'],
+  [1046,2759,'一陣雨，一陣熱風。注意背影腳下的倒影。'],
+  [1392,2564,'火光沿著十二刀劈出的樓板邊緣亮起。'],
+  [1491,1534,'前一張的塔燈在碎鏡裡，下一張的塔燈在遠處的城市。'],
+  [1650,1651,'黑白兩格相隔六十分之一秒。切換畫面，看天際線如何沿斜面錯開。'],
+  [1910,2632,'沿天際線的斷口看過去，火光會一路燒到遠處。'],
+  [1997,2437,'雨滴懸停在空中，只有火種繼續下墜。'],
+  [2276,2727,'祭壇在兩座城市之間升起，火浪從同一處湧出。'],
+];
+let position=0, drag=null;
+const tiles=plates.map((item,i)=>{
+  const button=document.createElement('button');
+  const thumb=document.createElement('img');
+  thumb.src=src(item,'thumb');
+  thumb.alt=item[1];
+  thumb.width=384;
+  thumb.height=216;
+  button.title=item[1];
+  button.onclick=()=>show(i);
+  button.append(thumb);
+  strip.append(button);
+  return button;
+});
+function centerTile(){
+  const tile=tiles[position];
+  strip.scrollLeft=tile.offsetLeft+(tile.offsetWidth-strip.clientWidth)/2;
+  strip.scrollTop=tile.offsetTop+(tile.offsetHeight-strip.clientHeight)/2;
+}
+function magnify(on,x=.5,y=.5) {
+  if(document.fullscreenElement)return;
+  box.classList.toggle('close',on);
+  box.scrollLeft=on ? (box.scrollWidth-box.clientWidth)*x : 0;
+  box.scrollTop=on ? (box.scrollHeight-box.clientHeight)*y : 0;
+  find('zoom').textContent=on?'還原':'放大';
+  find('zoom').setAttribute('aria-pressed',String(on));
+}
+function show(i,save=true){
+  magnify(false);
+  position=(i+plates.length)%plates.length;
+  const item=plates[position],[n,title]=item;
+  const seconds=Math.ceil(n*10000/60)/10000;
+  if(save){
+    try{history.replaceState(null,'','#f='+n)}catch{}
+  }
+  for(const [j,tile] of tiles.entries()) tile.setAttribute('aria-current',String(j===position));
+  centerTile();
+  find('count').textContent=fmt(position+1)+' / '+plates.length;
+  find('title').textContent=title;
+  find('clock').textContent=fmt(Math.floor(n/3600))+':'+(n/60%60).toFixed(3).padStart(6,'0')+' · F'+fmt(n,4);
+  find('play').href=theater+'watch=1&t='+seconds;
+  find('study').href=theater+'tab=study&t='+seconds;
+  const pair=pairs.find(([a,b])=>a===n||b===n);
+  find('hint').textContent=pair?.[2]??'點一下畫面放大，拖動即可查看細節。';
+  find('pair').hidden=!pair;
+  if(pair){
+    const other=plates.findIndex(([f])=>f===(n===pair[0]?pair[1]:pair[0]));
+    find('pair').textContent='對照'+plates[other][1];
+    find('pair').onclick=()=>show(other);
+  }
+  find('alert').textContent='';
+  find('download').href=src(item,'frames');
+  find('download').download='錯層-'+filename(item);
+  box.setAttribute('aria-busy','true');
+  shot.alt=title;
+  const full=new Image();
+  shot.src=tiles[position].firstChild.src;
+  full.onload=()=>{
+    if(plates[position]!==item)return;
+    shot.src=full.src;
+    box.setAttribute('aria-busy','false');
+  };
+  full.onerror=()=>{
+    if(plates[position]!==item)return;
+    box.setAttribute('aria-busy','false');
+    find('alert').textContent='原圖未載入，目前顯示縮圖。請重新選取這一張。';
+  };
+  full.src=src(item,'frames');
+}
+function openLink(){
+  const frame=Number(new URLSearchParams(location.hash.slice(1)).get('f'));
+  const t=Number(new URLSearchParams(location.search).get('t'));
+  const at=frame||t*60||0;
+  const dist=i=>Math.abs(plates[i][0]-at);
+  show(plates.reduce((best,_,i)=>dist(i)<dist(best)?i:best,0),false);
+}
+const enlarged=()=>box.classList.contains('close');
+find('prev').onclick=()=>show(position-1);
+find('next').onclick=()=>show(position+1);
+find('zoom').onclick=()=>magnify(!enlarged());
+find('full').hidden=!document.fullscreenEnabled;
+find('full').onclick=()=>{
+  magnify(false);
+  box.requestFullscreen().catch(()=>{find('alert').textContent='目前無法開啟全螢幕。'});
+};
+box.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  box.setPointerCapture(e.pointerId);
+  drag={x:e.clientX,y:e.clientY,left:box.scrollLeft,top:box.scrollTop};
+});
+box.addEventListener('pointermove',e=>{
+  if(!e.isPrimary||!drag||!enlarged())return;
+  box.scrollLeft=drag.left+drag.x-e.clientX;
+  box.scrollTop=drag.top+drag.y-e.clientY;
+});
+box.addEventListener('pointercancel',()=>{drag=null});
+box.addEventListener('pointerup',e=>{
+  if(!e.isPrimary||!drag)return;
+  const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+  drag=null;
+  if(Math.hypot(dx,dy)<7){
+    if(document.fullscreenElement){document.exitFullscreen();return}
+    const rect=box.getBoundingClientRect();
+    magnify(!enlarged(),(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height);
+  }else if(!enlarged()&&Math.abs(dx)>36&&Math.abs(dx)>Math.abs(dy)) show(position+(dx<0?1:-1));
+});
+addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey)return;
+  const key=e.key;
+  if(key==='ArrowLeft')show(position-1);
+  else if(key==='ArrowRight')show(position+1);
+  else if(key==='Home')show(0);
+  else if(key==='End')show(plates.length-1);
+  else if(key==='Escape')magnify(false);
+  else if((key===' '||key==='Enter')&&e.target===box)magnify(!enlarged());
+  else return;
+  e.preventDefault();
+  if(strip.contains(document.activeElement))tiles[position].focus({preventScroll:true});
+});
+addEventListener('hashchange',openLink);
+addEventListener('resize',centerTile);
+openLink();
+</script>
+</body>
+</html>

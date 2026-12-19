@@ -1,6 +1,6 @@
 // 場景單位為公尺。每一個封閉件由多個帶 UV 的凸面組成，可在合批以前切開。
 import { THREE as T } from '../../engine/three.js';
-import { TAU } from './ink.js?v=4b36f9546f4d';
+import { TAU } from './ink.js?v=26b90a1fd3ef';
 export const V=T.Vector3;
 
 const { sin,cos,abs }=Math;
