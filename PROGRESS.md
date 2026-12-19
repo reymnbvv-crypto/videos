@@ -11,10 +11,11 @@
 - `upload/`：一級外部素材統一收件匣（僅永久保留 `upload/README.md`，素材經取用最佳化移轉後即清空不留存）。
 - `workspace/`：`README.md` 規範與範本；存放製作中影片之專屬臨時工作區 `workspace/<NNN-slug>/`（含 `PLAN.md` 與選配暫存素材），待使用者明確確認完成後刪除並於正式資料夾補上 `README.md`。
 - `scripts/`：`pack_practice.py`（《紙鯨》離線練習包）、`setup_voiceover.sh`、`setup_bgm.sh`、`compose_bgm.py`（FluidSynth＋NumPy 雙引擎離線作曲與外部音樂標準化入庫，含史詩混合交響音色）、`prepare_assets.py`（`upload/` 圖片縮放轉 WebP／數據檔歸檔並自動清除原檔）、`verify*.py`、`tts.py`、`benchmark.py`、`render_mp4.py`（FFmpeg 算圖與無損混音）、`inspect_quality.py`（逐格量測壓縮損失）、`screening_mp4.py` 與 `mp4_tracks.py`（網站版轉檔、原畫質離線章節與字幕封裝）、`fixtures/orbit/`（3D 校準場景）。
-- `videos/`：`manifest.json` 索引、`011-grid-and-light`（《格律與光》，15 秒純 Canvas 2D 審美 Showreel，`published`，含正式 `README.md`、120 BPM 自製配樂與斜切亮暗封面）、`010-cloud-city`（《雲山巨城》，54 秒 Three.js 連續航拍，`published`，含正式介紹、Blender 模型、4K 圖錄與聲音分軌）、`009-paper-whale`（三分鐘 3D 動畫《紙鯨》，`published`，含正式 `README.md`）、`008-dorm-unflushed-life`（16:9 虛構敘事・170.5s `yunxi` 動態敘事人聲＋`corridor-capers`＋17 張連環 AI WebP 插畫・`published` 含正式 `README.md`）、`007-f1-2025-title-race`（9:16 炭黑夜賽・116.4s 無旁白＋`apex-overdrive`＋6 張實選圖＋24 站 CSV 滿版動態追焦總分攀升圖 v2・`published` 含正式 `README.md`）、`006-climate-hygiene`（16:9 暖白雜誌風・274.0s `yunxi` 原聲＋`atelier-breeze`・`published` 含正式 `README.md`）、`005-media-bgm-showcase`（16:9 科普藍・56.5s `yunxi` 原聲＋圖片/CSV/6版型/原創 BGM 新系統校準示範片・`draft` 含正式 `README.md`）、`004-sword-duel`（16:9 暗夜剪影流光・34s 劍決動作片 v2・`published` 含正式 `README.md`）、`003-etops-history`（16:9 航空航圖藍・273.5s `published` 含正式 `README.md`）、`001-quantum-superposition`、`002-deep-work-rule`、`000-studio-welcome`。
+- `videos/`：`manifest.json` 索引、`012-fault-line`（《錯層》，52 秒無字動畫，`draft`）、`011-grid-and-light`（《格律與光》，15 秒純 Canvas 2D 審美 Showreel，`published`，含正式 `README.md`、120 BPM 自製配樂與斜切亮暗封面）、`010-cloud-city`（《雲山巨城》，54 秒 Three.js 連續航拍，`published`，含正式介紹、Blender 模型、4K 圖錄與聲音分軌）、`009-paper-whale`（三分鐘 3D 動畫《紙鯨》，`published`，含正式 `README.md`）、`008-dorm-unflushed-life`（16:9 虛構敘事・170.5s `yunxi` 動態敘事人聲＋`corridor-capers`＋17 張連環 AI WebP 插畫・`published` 含正式 `README.md`）、`007-f1-2025-title-race`（9:16 炭黑夜賽・116.4s 無旁白＋`apex-overdrive`＋6 張實選圖＋24 站 CSV 滿版動態追焦總分攀升圖 v2・`published` 含正式 `README.md`）、`006-climate-hygiene`（16:9 暖白雜誌風・274.0s `yunxi` 原聲＋`atelier-breeze`・`published` 含正式 `README.md`）、`005-media-bgm-showcase`（16:9 科普藍・56.5s `yunxi` 原聲＋圖片/CSV/6版型/原創 BGM 新系統校準示範片・`draft` 含正式 `README.md`）、`004-sword-duel`（16:9 暗夜剪影流光・34s 劍決動作片 v2・`published` 含正式 `README.md`）、`003-etops-history`（16:9 航空航圖藍・273.5s `published` 含正式 `README.md`）、`001-quantum-superposition`、`002-deep-work-rule`、`000-studio-welcome`。
 - `.gitignore` / `.nojekyll` / `PROGRESS.md`：忽略 Python 快取及 `renders/` 本機算圖成品、停用 GitHub Pages Jekyll 慢速建置與跨對話進度交接紀錄。
 
 ## 2. 已完成功能
+- **《錯層》M1　剪接與動態分鏡**　22 鏡共用 shots.js 的絕對時間與斬擊格號。無聲分鏡 960 × 540、12 fps，完整匯出 624 格並查看色塊構圖。劇院六格、倒拖步進及版號驗證通過。
 - **《格律與光》2D 前端審美 Showreel 直接發布結案**　2026-12-18 依使用者要求直接製作、發布並結案（[`videos/011-grid-and-light/README.md`](videos/011-grid-and-light/README.md)）。全片 15.00 秒、120 BPM（900 格），零外部圖片素材：串連 PRNG 棉紙纖維／陽極碳黑紋理、12 欄瑞士網格與套色遮罩大標、彈性便當格與模擬游標三連點擊、數學置中貝茲切線與過衝頻閃競速軌、45.6% 斜切亮暗雙世界磨砂光學掃描（純海報封面 `10.75s`），並以純 Python `audio/compose.py` 合成 `-16.4 LUFS` 原創對拍配樂。已通過 `version_video.py`（`d97c1865f16a`）、0 像素誤差決定性比對、`scripts/verify.py` 與全五幕截圖視覺自檢。
 - **《雲山巨城》正式結案**　2026-12-13 使用者確認完成。影片和片庫皆為 `published`，移除臨時工作區，補上[作品介紹與十段航線](videos/010-cloud-city/README.md)。正片沿用即時劇院，場景版號 `cf48d3437245`。依使用者決定未重啟長時間檢查或全長母帶，未掛載網站 MP4。
 - **[航拍技術手記](https://reymnbvv-crypto.github.io/videos/docs/examples/cloud-city/)**　從 `#/guide` 進入。三組初版機位對照、定稿逐格仰角和航速、四段分軌試聽、兩面旗、超採樣與 MP4 黑閃實驗。結案時複驗版號、航線、圖錄及劇院六格。`verify_guide.py` 涵蓋十章和手記的觸控、版面及試聽區間。
@@ -65,7 +66,7 @@
 - **`008-dorm-unflushed-life`《宿舍拉屎哥的一生》正式結案（完成）**：新增原創幽默懸疑曲《深夜走廊檔案》（`corridor-capers`，35.56s 無縫循環）與 4 組敘事 SFX（`door-knock`／`cctv-beep`／`tension-sting`／`footstep-sneak`）；完成 17 張高一致度校園漫畫×白圓臉表情包 16:9 WebP 插畫歸檔並清空 `upload/`、親聽複檢修正 8 處發音之 `yunxi` 動態敘事旁白（`170.03s`／27 句一致字幕），以及全 8 幕 `video.js`（開頭 JS「宿舍拉屎哥」超大縮入進場、Canvas 精準對位中英雙語紅紙公告、監視器 `REC` 紅框鎖定、三連敲門物理微震與右下角常駐半透明「虛構劇情，請勿當真」水印）；獲使用者確認結案後已刪除臨時工作區 `workspace/008-dorm-unflushed-life/` 並補齊 `videos/008-dorm-unflushed-life/README.md`。
 
 ## 3. 進行中與待辦事項（Next Steps）
-- 012《錯層》（暫名）討論中，本輪只更新企劃。暫排 52 秒，混合畫風、原創施術者，全片無字、無配音，重視音效。斬擊採 C，從無形到連斬墨線，最後一刀切開整幅漫畫畫面。鏡像都市與暗紅祭壇仍在展開時，指尖火種落下，建築切痕依序發光。其他創意細節可自行發揮。雲端採抽格、短段及獨立音軌驗證，避免耗時數小時的全片算圖。
+- 012《錯層》製作中。下一步建立雨城、人物與攝影機。保留混合斬擊、領域與點火重疊的構想，避免耗時數小時的驗證。
 
 ## 4. 活躍文件導航
 - [012《錯層》分鏡與聲音提案](workspace/012-fault-line/PLAN.md)
